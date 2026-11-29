@@ -27,7 +27,7 @@
     "@tanstack/react-form": "1.33.5",
     "better-auth": "1.7.21",
     "effect": "4.1.4",
-    "expo": "~58.0.24",
+    "expo": "~58.1.0",
     "expo-build-properties": "~58.0.12",
     "expo-constants": "~58.0.16",
     "expo-crypto": "~58.0.8",
