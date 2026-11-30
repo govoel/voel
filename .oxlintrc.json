@@ -129,6 +129,13 @@
       "rules": {
         "import/no-relative-parent-imports": "off"
       }
+    },
+    {
+      // Ambient declarations for React Native's untyped deep imports.
+      "files": ["packages/native-navigation/src/react-native.d.ts"],
+      "rules": {
+        "import/unambiguous": "off"
+      }
     }
   ]
 }

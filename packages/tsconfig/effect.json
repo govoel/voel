@@ -5,6 +5,7 @@
     "plugins": [
       {
         "name": "@effect/language-service",
+        "allowedExperimentalApis": ["@effect/ui", "@effect/ui-native"],
         "allowedUnstableApis": [
           "@effect/atom-react",
           "@effect/platform-bun",
