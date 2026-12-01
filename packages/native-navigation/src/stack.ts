@@ -1,9 +1,9 @@
-import * as Native from '@effect/ui-native/Native';
-import * as Component from '@effect/ui/Component';
-import * as UiSchema from '@effect/ui/UiSchema';
+import { Component, UiSchema } from '@effect/ui';
+import { Native } from '@effect/ui-native';
 import { Array, Option, Schema } from 'effect';
 
 import {
+  SearchText,
   fill,
   headerConfig,
   headerSubview,
@@ -17,9 +17,9 @@ import {
   searchBar,
   topAppBar,
 } from './native.ts';
+import type { Draw } from './screen-state.ts';
 import { TrackCovered, screenStateLayer } from './screen-state.ts';
 
-// A button in the header: an SF Symbol on iOS, an app drawable on Android.
 class HeaderAction extends Schema.Struct({
   id: Schema.String,
   label: Schema.String,
@@ -39,7 +39,6 @@ const Header = Schema.Union([
   }),
 ]);
 
-/** What the header reports: a pressed action, or the search field's text. */
 export const HeaderEvent = UiSchema.TaggedEnum({
   PressedAction: { id: Schema.String },
   ChangedSearch: { text: Schema.String },
@@ -54,10 +53,6 @@ const Presentation = Schema.Literals([
   'formSheet',
   'fullScreenModal',
 ]);
-
-// Requirements of drawn screens are erased at this props boundary (as the kit's
-// `Stack` does); the app's mount still has to provide them.
-type Draw = (s: Native.H<never>) => Native.NoTextInput<never, unknown>;
 
 class StackScreenProps extends Schema.Struct({
   covered: Schema.Boolean,
@@ -98,6 +93,9 @@ const screenDefaults = {
   gestureResponseDistance: { start: -1, end: -1, top: -1, bottom: -1 },
 } as const;
 
+const topAppBarHeight = 64;
+const dockedSearchHeight = 72;
+
 const StackScreen = Component.provide(
   Native.component({
     name: 'StackScreen',
@@ -109,18 +107,14 @@ const StackScreen = Component.provide(
     init: () => null,
     update: {
       DismissedNatively: ($, { count }) => $.emit(StackScreenEvents.Dismissed({ count })),
-      // Android's toolbar back arrow only asks: native keeps the screen until state pops it.
       ClickedHeaderBack: ($) => $.emit(StackScreenEvents.RequestedBack()),
       ReportedHeader: ($, { event }) => $.emit(StackScreenEvents.Header({ event })),
     },
     view: (s) => {
       const { covered, presentation, header, gestureEnabled, canGoBack, draw } = s.props;
       const headerShown = header._tag === 'Shown';
-      // Drawn screens send this screen no messages, and their requirements come from the mount.
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- As the kit's `Stack` draws its screens.
       const drawn = draw(s as unknown as Native.H<never>) as Native.NoTextInput<never>;
-      // Android draws a Material 3 Expressive bar of our own on the screen, under the status bar,
-      // in place of RNS's AppCompat toolbar.
       const ownBar = os === 'android' && header._tag === 'Shown';
       const reported = (event: HeaderEvent) => StackScreenMessage.ReportedHeader({ event });
       const content =
@@ -130,8 +124,11 @@ const StackScreen = Component.provide(
                 .prop('edges', { top: true, right: false, bottom: false, left: false })
                 .children(
                   topAppBar(s)
-                    // A docked search field sits under the bar.
-                    .style({ height: Option.isSome(header.search) ? 136 : 64 })
+                    .style({
+                      height: Option.isSome(header.search)
+                        ? topAppBarHeight + dockedSearchHeight
+                        : topAppBarHeight,
+                    })
                     .props({
                       title: header.title,
                       backVisible: canGoBack,
@@ -185,6 +182,10 @@ const StackScreen = Component.provide(
                   title: header.title,
                   largeTitle: header.largeTitle,
                   consumeTopInset: true,
+                  // UIKit's own back button is a bare chevron; the title stays in its long-press menu.
+                  // RNS otherwise titles it with the previous screen's, which iOS 27 animates a
+                  // second time after a push onto a screen with bar button items.
+                  backButtonDisplayMode: 'minimal',
                   headerRightBarButtonItems: Array.map(
                     header.actions,
                     ({ id, label, sfSymbol }) => ({
@@ -212,10 +213,10 @@ const StackScreen = Component.provide(
                         searchBar(s)
                           .props({
                             placeholder,
-                            text,
                             placement: 'integrated',
                             hideWhenScrolling: false,
                           })
+                          .onMount(SearchText({ text }))
                           .on('changeText', ({ text: typed }) =>
                             reported(HeaderEvent.ChangedSearch({ text: typed ?? '' }))
                           )
@@ -278,7 +279,6 @@ export const ScreenStack = <Msg, E extends { readonly id: string }>(
     readonly screen: (entry: E) => StackScreenOptions;
     readonly onDismissed: (dismissal: { readonly id: string; readonly count: number }) => Msg;
     readonly onRequestedBack: (request: { readonly id: string }) => Msg;
-    // Needed once a header has actions or a search field.
     readonly onHeader?: (report: { readonly id: string; readonly event: HeaderEvent }) => Msg;
   }
 ) => {

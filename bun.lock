@@ -222,8 +222,8 @@
       "name": "@repo/native-navigation",
       "version": "0.0.0",
       "devDependencies": {
-        "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@2f268dc",
-        "@effect/ui-native": "https://pkg.pr.new/Effect-TS/ui/@effect/ui-native@2f268dc",
+        "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@9a74c82",
+        "@effect/ui-native": "https://pkg.pr.new/Effect-TS/ui/@effect/ui-native@9a74c82",
         "@effect/vitest": "4.1.4",
         "@repo/tsconfig": "workspace:*",
         "bun-types": "1.4.4",
@@ -234,8 +234,8 @@
         "vitest": "5.1.0",
       },
       "peerDependencies": {
-        "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@2f268dc",
-        "@effect/ui-native": "https://pkg.pr.new/Effect-TS/ui/@effect/ui-native@2f268dc",
+        "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@9a74c82",
+        "@effect/ui-native": "https://pkg.pr.new/Effect-TS/ui/@effect/ui-native@9a74c82",
         "effect": "4.1.4",
         "react-native": "0.88.1",
         "react-native-screens": "4.30.1",
@@ -480,9 +480,9 @@
 
     "@effect/tsgo-win32-x64": ["@effect/tsgo-win32-x64@0.68.1", "", { "os": "win32", "cpu": "x64" }, "sha512-HjvFHWpyyAIJ1yozzi8PCPo2KOZ4tCjyFCxgWhNOH4hmvbKtLFBl/Iw6t6LtIbeOkdDDkGLD2Q3lxmLRKE7hgw=="],
 
-    "@effect/ui": ["@effect/ui@https://pkg.pr.new/Effect-TS/ui/@effect/ui@2f268dc", { "peerDependencies": { "effect": "^4.1.4" } }, "sha512-KEw0owCl4dfad4+v3gFLw8j8vIMoyro6TSXL2h/4TDjONa+Huo0b2sF1BBHTHMc+h0xpfSfHTJRZJVgWpnQ5Xg=="],
+    "@effect/ui": ["@effect/ui@https://pkg.pr.new/Effect-TS/ui/@effect/ui@9a74c82", { "peerDependencies": { "effect": "^4.1.4" } }, "sha512-NWpUOSgnBrGWucyyeeN10r/F8CuUrTZjkt6h518n++mvXsNNBkvVKx79VgTYmpD5DbsN2J5M42Yug7NpJtD5YA=="],
 
-    "@effect/ui-native": ["@effect/ui-native@https://pkg.pr.new/Effect-TS/ui/@effect/ui-native@2f268dc", { "peerDependencies": { "@effect/ui": "^0.0.0", "effect": "^4.1.4", "flow-remove-types": "^2.343.0", "react-native": ">=0.88.0", "sucrase": "^3.35.1", "vite": "^8.0.0" }, "optionalPeers": ["flow-remove-types", "sucrase", "vite"] }, "sha512-zDDSK8oFV204WcgR4lGeUkGeEigyzh1CaIm6K89Tuu5Sgw72OR4Wgr+s2GNHMTxLaPTcwToZ5KP8NGB94ASiyg=="],
+    "@effect/ui-native": ["@effect/ui-native@https://pkg.pr.new/Effect-TS/ui/@effect/ui-native@9a74c82", { "peerDependencies": { "@effect/ui": "^0.0.0", "effect": "^4.1.4", "flow-remove-types": "^2.343.0", "react-native": ">=0.83.0", "react-native-macos": ">=0.83.0", "sucrase": "^3.35.1", "vite": "^8.0.0" }, "optionalPeers": ["flow-remove-types", "react-native-macos", "sucrase", "vite"] }, "sha512-r4x86GSUDauAxWAN0ysx5oKGDx4AMjKs4sKUcYhvk1XW/mxNJmuTVzT8Bt4+Sw81S6de2KehZmtFV9U6gHXKBA=="],
 
     "@effect/vitest": ["@effect/vitest@4.1.4", "", { "peerDependencies": { "effect": "^4.1.4", "vitest": ">=5.0.0 <6.0.0" } }, "sha512-AKpZ6zKihCRhY7hDbiQ2yp/krw+afIkxDRjFMwwzMiyhd0iYk0WaHa9J6GGC7TUF/C7HP2dZyMVq5xC0Qm/2/g=="],
 

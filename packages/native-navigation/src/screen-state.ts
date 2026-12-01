@@ -1,4 +1,5 @@
-import * as Mount from '@effect/ui/Mount';
+import { Mount } from '@effect/ui';
+import type { Native } from '@effect/ui-native';
 import { Context, Effect, Layer, Option, Schema, Stream } from 'effect';
 
 interface Screen {
@@ -19,7 +20,10 @@ class ScreenState extends Context.Service<ScreenState, Screen>()(
   '@effect/ui-native/kit/Stack/ScreenState'
 ) {}
 
-// Fresh per screen: each screen gets its own `Screen`, under the one around it.
+// Requirements of drawn screens are erased at this props boundary (as the kit's
+// `Stack` does); the app's mount still has to provide them.
+export type Draw = (s: Native.H<never>) => Native.NoTextInput<never, unknown>;
+
 export const screenStateLayer = Layer.fresh(
   Layer.effect(
     ScreenState,

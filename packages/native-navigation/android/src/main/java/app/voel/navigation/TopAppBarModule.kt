@@ -44,7 +44,6 @@ class TopAppBarAction : Record {
 
   @Field val label: String = ""
 
-  // An app drawable, such as a Material Symbol copied in at prebuild.
   @Field val drawable: String = ""
 }
 
@@ -58,7 +57,6 @@ class TopAppBarModule : Module() {
       Prop("backVisible") { view: TopAppBarView, value: Boolean -> view.backVisible.value = value }
       Prop("actions") { view: TopAppBarView, value: List<TopAppBarAction> -> view.actions.value = value }
       Prop("searchPlaceholder") { view: TopAppBarView, value: String? -> view.searchPlaceholder.value = value }
-      // Only sets the field when it differs from what was typed, so typing isn't echoed back.
       Prop("searchText") { view: TopAppBarView, value: String? ->
         if (value != null && value != view.searchText.value) view.searchText.value = value
       }
@@ -66,8 +64,6 @@ class TopAppBarModule : Module() {
   }
 }
 
-// A Material 3 Expressive top app bar. Fixed, not collapsing; the status bar
-// inset is left to the view around it.
 @SuppressLint("ViewConstructor")
 class TopAppBarView(context: Context, appContext: AppContext) : ExpoView(context, appContext) {
   val title = mutableStateOf("")
@@ -77,7 +73,6 @@ class TopAppBarView(context: Context, appContext: AppContext) : ExpoView(context
   val searchPlaceholder = mutableStateOf<String?>(null)
   val searchText = mutableStateOf("")
 
-  // Sent as React Native events, as react-native-screens sends its own, to the view's tag.
   private fun send(name: String, data: Map<String, String> = emptyMap()) {
     val reactContext = context as? ReactContext ?: return
     val body = Arguments.createMap().apply { data.forEach { (key, value) -> putString(key, value) } }
@@ -122,7 +117,6 @@ class TopAppBarView(context: Context, appContext: AppContext) : ExpoView(context
 
   @Composable
   private fun Bar() {
-    // Re-read the theme when the configuration's night mode flips, as the activity handles it itself.
     val uiMode = LocalConfiguration.current.uiMode
     val colorScheme = remember(uiMode) { themeColorScheme(context) }
     MaterialExpressiveTheme(colorScheme = colorScheme) {
@@ -164,7 +158,6 @@ class TopAppBarView(context: Context, appContext: AppContext) : ExpoView(context
     }
   }
 
-  // A docked Material 3 search field under the bar. Its text stays native; JS hears each change.
   @Composable
   private fun SearchField(placeholder: String) {
     SearchBar(

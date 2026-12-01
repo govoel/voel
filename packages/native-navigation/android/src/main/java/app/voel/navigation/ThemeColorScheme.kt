@@ -8,8 +8,6 @@ import androidx.appcompat.R as AppCompatR
 import com.google.android.material.R as MaterialR
 import com.google.android.material.color.MaterialColors
 
-// The activity's Material 3 theme as a Compose color scheme, so Compose views
-// follow the same build-time scheme as the rest of the app.
 internal fun themeColorScheme(context: Context): ColorScheme {
   fun color(attr: Int) = Color(MaterialColors.getColor(context, attr, 0))
   return lightColorScheme(

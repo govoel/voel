@@ -15,8 +15,8 @@
     "test": "bun --bun run vitest"
   },
   "devDependencies": {
-    "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@2f268dc",
-    "@effect/ui-native": "https://pkg.pr.new/Effect-TS/ui/@effect/ui-native@2f268dc",
+    "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@9a74c82",
+    "@effect/ui-native": "https://pkg.pr.new/Effect-TS/ui/@effect/ui-native@9a74c82",
     "@effect/vitest": "4.1.4",
     "@repo/tsconfig": "workspace:*",
     "bun-types": "1.4.4",
@@ -27,8 +27,8 @@
     "vitest": "5.1.0"
   },
   "peerDependencies": {
-    "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@2f268dc",
-    "@effect/ui-native": "https://pkg.pr.new/Effect-TS/ui/@effect/ui-native@2f268dc",
+    "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@9a74c82",
+    "@effect/ui-native": "https://pkg.pr.new/Effect-TS/ui/@effect/ui-native@9a74c82",
     "effect": "4.1.4",
     "react-native": "0.88.1",
     "react-native-screens": "4.30.1"

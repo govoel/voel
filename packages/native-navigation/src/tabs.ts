@@ -1,23 +1,18 @@
+import { Component } from '@effect/ui';
+import { Native } from '@effect/ui-native';
 import { PlatformColor } from '@effect/ui-native/kit';
-import * as Native from '@effect/ui-native/Native';
-import * as Component from '@effect/ui/Component';
 import { Array, Schema } from 'effect';
 
 import type { TabSelectedEvent } from './native.ts';
 import { os, tabsHost, tabsScreen } from './native.ts';
+import type { Draw } from './screen-state.ts';
 import { TrackCovered, screenStateLayer } from './screen-state.ts';
 
-// Requirements of drawn screens are erased at this props boundary (as the kit's
-// `Stack` does); the app's mount still has to provide them.
 const ColorScheme = Schema.Literals(['light', 'dark']);
 
-type Draw = (s: Native.H<never>) => Native.NoTextInput<never, unknown>;
-
 class Icon extends Schema.Struct({
-  // SF Symbol names, on iOS.
   sfSymbol: Schema.String,
   sfSymbolSelected: Schema.String,
-  // A drawable resource of the app, on Android, such as a Material Symbol's vector drawable.
   drawable: Schema.String,
 }) {}
 

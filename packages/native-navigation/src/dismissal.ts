@@ -13,7 +13,6 @@ export const afterDismissal = <E extends { readonly id: string }>(
   Option.match(
     Array.findFirstIndex(entries, (entry) => entry.id === dismissal.id),
     {
-      // Already gone: state got there first.
       onNone: () => entries,
       onSome: (index) => [
         Array.headNonEmpty(entries),

@@ -2,13 +2,16 @@ import { defineRule } from '@oxlint/plugins';
 import { String, pipe } from 'effect';
 
 const isEffectModule = (moduleName: string) =>
-  moduleName === 'effect' || pipe(moduleName, String.startsWith('effect/'));
+  moduleName === 'effect' ||
+  pipe(moduleName, String.startsWith('effect/')) ||
+  pipe(moduleName, String.startsWith('@effect/'));
 
 export const noEffectNamespaceImportRule = defineRule({
   meta: {
     type: 'problem',
     docs: {
-      description: 'Disallow namespace imports from Effect modules.',
+      description:
+        'Disallow namespace imports from Effect modules, including `@effect/*` packages.',
     },
   },
   createOnce: (context) => ({
