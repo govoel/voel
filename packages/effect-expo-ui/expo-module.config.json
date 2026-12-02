@@ -1,0 +1,5 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": { "modules": ["VoelNavigationModule"] },
+  "android": { "modules": ["app.voel.ui.NavigationModule"] }
+}

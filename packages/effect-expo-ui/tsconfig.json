@@ -1,0 +1,14 @@
+{
+  "extends": ["expo/tsconfig.base.json", "@repo/tsconfig/effect.json"],
+  "compilerOptions": {
+    "plugins": [
+      {
+        "name": "@effect/language-service",
+        "allowedUnstableApis": ["effect/ui"],
+        "allowedExperimentalApis": ["@effect/ui-native"],
+        "diagnostics": false
+      }
+    ]
+  },
+  "include": ["src/**/*.ts"]
+}
