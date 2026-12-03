@@ -1,6 +1,7 @@
 package app.voel.ui
 
 import android.util.Log
+import androidx.compose.foundation.focusGroup
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -13,7 +14,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.navigationevent.NavigationEventDispatcherOwner
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import androidx.navigation3.runtime.NavEntry
@@ -81,8 +86,8 @@ private fun FunctionalComposableScope.StackContent(
     })
   }
   // Only explicit, versioned commands can change native state. Model observations cannot.
-  LaunchedEffect(props.commandRevision) {
-    controller.applyCommand(props.commandPath, props.commandRevision)
+  LaunchedEffect(props.commandRevision, props.retainedPath) {
+    controller.applyCommand(props.commandPath, props.commandRevision, props.retainedPath)
       .onFailure { Log.e("VoelNavigation", "Rejected stack command", it) }
   }
   LaunchedEffect(props.activity) {
@@ -115,12 +120,24 @@ private fun FunctionalComposableScope.StackContent(
       NavigationBackHandler(scenes, navigation, onBackCompleted = controller::back)
     }
   }
-  // Keep inactive tab compositions/state alive, but do not place them: no pixels,
-  // hit targets or accessibility nodes. Alpha/zIndex alone still steal Back/input.
-  NavDisplay(scenes, navigation, modifier = Modifier.layout { measurable, constraints ->
-    val placeable = measurable.measure(constraints)
-    layout(placeable.width, placeable.height) {
-      if (props.activity != "hidden") placeable.placeRelative(0, 0)
+  // Background content is still drawn: block pointer/focus/accessibility separately.
+  // Hidden content stays composed but is not placed. Alpha/zIndex is insufficient.
+  val interaction = if (props.activity == "active") Modifier else Modifier
+    .clearAndSetSemantics {}
+    .pointerInput(Unit) {
+      awaitPointerEventScope {
+        while (true) {
+          awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+        }
+      }
     }
-  })
+  NavDisplay(scenes, navigation, modifier = interaction
+    .focusProperties { onEnter = { if (props.activity != "active") cancelFocusChange() } }
+    .focusGroup()
+    .layout { measurable, constraints ->
+      val placeable = measurable.measure(constraints)
+      layout(placeable.width, placeable.height) {
+        if (props.activity != "hidden") placeable.placeRelative(0, 0)
+      }
+    })
 }

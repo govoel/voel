@@ -17,15 +17,25 @@ internal class StackController(
 
   init { require(initialPath.isNotEmpty()) }
 
-  fun applyCommand(requested: List<String>, commandRevision: Int): Result<Unit> {
-    if (commandRevision <= revision) return Result.success(Unit)
-    if (requested.firstOrNull() != path.first() || requested.distinct().size != requested.size) {
-      return Result.failure(IllegalArgumentException("Expected a nonempty, unique path with the same root; reset by mounting a new stack"))
+  fun applyCommand(requested: List<String>, commandRevision: Int, retained: List<String>): Result<Unit> {
+    if (commandRevision < revision) return Result.success(Unit)
+    val retainedIds = retained.toSet()
+    if (requested.firstOrNull() != path.first() || requested.distinct().size != requested.size ||
+      retained.firstOrNull() != path.first() || retainedIds.size != retained.size || !retainedIds.containsAll(requested)) {
+      return Result.failure(IllegalArgumentException("Expected unique paths with the same root and retained coverage; reset by mounting a new stack"))
     }
-    revision = commandRevision
-    // A delayed JS command must not reinsert entries already popped by native Back.
-    val next = requested.filterNot { it in removed }
-    moveTo(next)
+    // Ordered retained props acknowledge exits even when no new command is issued.
+    removed.retainAll(retainedIds)
+    exited.retainAll(retainedIds)
+    if (commandRevision > revision) {
+      revision = commandRevision
+      // Filter before retiring: a delayed command cannot undo native Back.
+      moveTo(requested.filterNot { it in removed })
+    }
+    // Push and pop may coalesce into one render: release retained entries that
+    // never reached native history, as well as entries that really departed.
+    if (removed.addAll(retained.filterNot { it in path })) publish()
+    finishUncomposed()
     return Result.success(Unit)
   }
 

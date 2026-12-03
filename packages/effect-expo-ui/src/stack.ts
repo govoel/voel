@@ -1,11 +1,11 @@
 import type { Native } from '@effect/ui-native';
-import { Array, Option, Schema, pipe } from 'effect';
+import { Array, Effect, Result, Schema } from 'effect';
 
 import { expoView } from './expo.ts';
 import type { EntryId } from './navigation.ts';
 import { NavigationSnapshot } from './navigation.ts';
 
-const decodeSnapshot = Schema.decodeUnknownOption(NavigationSnapshot);
+const decodeSnapshot = Schema.decodeUnknownResult(NavigationSnapshot);
 
 export const nativeStack = <Msg, R, Entry extends { readonly id: typeof EntryId.Type }>(
   h: Native.H<Msg>,
@@ -34,12 +34,25 @@ export const nativeStack = <Msg, R, Entry extends { readonly id: typeof EntryId.
       commandPath: Array.map(navigation.path, ({ id }) => id),
       commandRevision: navigation.revision,
       retainedPath: Array.map(navigation.rendered, ({ id }) => id),
-      activity,
+      ...(os === 'android' ? { activity } : { interactive: activity === 'active' }),
     },
   })
     .key(navigation.path[0].id)
     .on('navigation', (event) =>
-      pipe(decodeSnapshot(event), Option.map(onNavigation), Option.getOrUndefined)
+      Result.match(decodeSnapshot(event), {
+        onSuccess: onNavigation,
+        onFailure: (error) => {
+          Effect.runSync(
+            Effect.logError('VoelNavigation rejected native snapshot', {
+              root: navigation.path[0].id,
+              revision: navigation.revision,
+              error: error.message,
+              event,
+            })
+          );
+          return void 0;
+        },
+      })
     )
     .children(
       Array.map(navigation.rendered, (entry) =>

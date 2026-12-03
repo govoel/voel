@@ -14,7 +14,7 @@ final class StackProps: ExpoSwiftUI.ViewProps {
   @Field var commandPath: [String] = ["home"]
   @Field var retainedPath: [String] = ["home"]
   @Field var commandRevision: Int = 0
-  @Field var activity: String = "active"
+  @Field var interactive: Bool = true
   var onNavigation = EventDispatcher()
 }
 
@@ -34,24 +34,39 @@ private final class StackController: ObservableObject {
   private var commandRevision = -1
   private var removed: [String] = []
   private var exited: [String] = []
-  private var appearing = Set<String>()
+  // A replacement presentation can overlap teardown of the previous observer.
+  // Its late callbacks must not clear the new observer for the same entry ID.
+  private var appearing: [String: Set<ObjectIdentifier>] = [:]
   var notify: ([String: Any]) -> Void = { _ in }
 
   func applyCommand(_ requested: [String], revision: Int, retained: [String]) {
-    guard revision > commandRevision else { return }
+    guard revision >= commandRevision else { return }
+    let retainedIds = Set(retained)
     guard !requested.isEmpty, Set(requested).count == requested.count,
+      retainedIds.count == retained.count, retained.first == requested.first,
+      requested.allSatisfy({ retainedIds.contains($0) }),
       path.isEmpty || requested.first == path.first else {
       NSLog("VoelNavigation rejected stack command; reset by mounting a new stack")
       return
     }
-    commandRevision = revision
+    removed.removeAll { !retainedIds.contains($0) }
+    exited.removeAll { !retainedIds.contains($0) }
     if path.isEmpty {
       // A recreated native stack cannot still be animating an old instance's exits.
       removed = retained.filter { !requested.contains($0) }
       exited = removed
     }
-    let next = requested.filter { !removed.contains($0) }
-    withAnimation { moveTo(next) }
+    if revision > commandRevision {
+      commandRevision = revision
+      let next = requested.filter { !removed.contains($0) }
+      withAnimation { moveTo(next) }
+    }
+    let unseen = retained.filter { !path.contains($0) && !removed.contains($0) }
+    if !unseen.isEmpty {
+      removed.append(contentsOf: unseen)
+      publish()
+    }
+    finishDisappeared()
   }
 
   func nativePathChanged(_ destinations: [String]) {
@@ -59,10 +74,13 @@ private final class StackController: ObservableObject {
     moveTo([root] + destinations)
   }
 
-  func willAppear(_ id: String) { appearing.insert(id) }
+  func willAppear(_ id: String, observer: ObjectIdentifier) {
+    appearing[id, default: []].insert(observer)
+  }
 
-  func didDisappear(_ id: String) {
-    appearing.remove(id)
+  func didDisappear(_ id: String, observer: ObjectIdentifier) {
+    appearing[id]?.remove(observer)
+    if appearing[id]?.isEmpty == true { appearing.removeValue(forKey: id) }
     finishDisappeared()
   }
 
@@ -79,7 +97,7 @@ private final class StackController: ObservableObject {
   }
 
   private func finishDisappeared() {
-    let done = removed.filter { !appearing.contains($0) && !exited.contains($0) }
+    let done = removed.filter { appearing[$0] == nil && !exited.contains($0) }
     guard !done.isEmpty else { return }
     exited.append(contentsOf: done)
     publish()
@@ -98,6 +116,11 @@ private struct TransitionObserver: UIViewControllerRepresentable {
     ObserverController(id: id, stack: controller)
   }
   func updateUIViewController(_ controller: ObserverController, context: Context) {}
+  static func dismantleUIViewController(_ controller: ObserverController, coordinator: ()) {
+    // A hidden/replaced presentation can destroy this observer during a cancelled
+    // UIKit transition without viewDidDisappear or a successful completion.
+    controller.unmounted()
+  }
 
   final class ObserverController: UIViewController {
     private let entryId: String
@@ -109,6 +132,7 @@ private struct TransitionObserver: UIViewControllerRepresentable {
       super.init(nibName: nil, bundle: nil)
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) is unsupported") }
+    func unmounted() { stack.didDisappear(entryId, observer: ObjectIdentifier(self)) }
     override func loadView() {
       view = UIView()
       view.isUserInteractionEnabled = false
@@ -116,19 +140,19 @@ private struct TransitionObserver: UIViewControllerRepresentable {
     }
     override func viewWillAppear(_ animated: Bool) {
       super.viewWillAppear(animated)
-      stack.willAppear(entryId)
+      stack.willAppear(entryId, observer: ObjectIdentifier(self))
     }
     override func viewWillDisappear(_ animated: Bool) {
       super.viewWillDisappear(animated)
       view.window?.endEditing(true)
       transitionCoordinator?.animate(alongsideTransition: nil) { [weak self] context in
         guard let self, !context.isCancelled else { return }
-        self.stack.didDisappear(self.entryId)
+        self.stack.didDisappear(self.entryId, observer: ObjectIdentifier(self))
       }
     }
     override func viewDidDisappear(_ animated: Bool) {
       super.viewDidDisappear(animated)
-      stack.didDisappear(entryId)
+      stack.didDisappear(entryId, observer: ObjectIdentifier(self))
     }
   }
 }
@@ -140,13 +164,11 @@ struct Stack: ExpoSwiftUI.View {
   init(props: StackProps) { self.props = props }
 
   var body: some View {
-    SwiftUI.NavigationStack(path: Binding(
-      get: { Array(controller.path.dropFirst()) },
-      set: { if props.activity == "active" { controller.nativePathChanged($0) } }
-    )) {
-      destination(controller.path.first ?? props.commandPath.first ?? "home")
-        .navigationDestination(for: String.self) { destination($0) }
-    }
+    // TabView/sheet own visibility and modal accessibility. Keep one navigation
+    // identity so changing input ownership never resets native scroll/gesture state.
+    navigation
+    .disabled(!props.interactive)
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
     .onAppear {
       controller.notify = { props.onNavigation($0) }
       controller.applyCommand(props.commandPath, revision: props.commandRevision, retained: props.retainedPath)
@@ -154,11 +176,24 @@ struct Stack: ExpoSwiftUI.View {
     .onChange(of: props.commandRevision) { revision in
       controller.applyCommand(props.commandPath, revision: revision, retained: props.retainedPath)
     }
-    .allowsHitTesting(props.activity == "active")
-    .onChange(of: props.activity) { activity in
-      if activity != "active" {
+    .onChange(of: props.retainedPath) { retained in
+      controller.applyCommand(props.commandPath, revision: props.commandRevision, retained: retained)
+    }
+    .allowsHitTesting(props.interactive)
+    .onChange(of: props.interactive) { interactive in
+      if !interactive {
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
       }
+    }
+  }
+
+  private var navigation: some View {
+    SwiftUI.NavigationStack(path: Binding(
+      get: { Array(controller.path.dropFirst()) },
+      set: { if props.interactive { controller.nativePathChanged($0) } }
+    )) {
+      destination(controller.path.first ?? props.commandPath.first ?? "home")
+        .navigationDestination(for: String.self) { destination($0) }
     }
   }
 

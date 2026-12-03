@@ -8,7 +8,8 @@
     "./navigation": "./src/navigation.ts"
   },
   "scripts": {
-    "check-types": "tsc --noEmit"
+    "check-types": "tsc --noEmit",
+    "test": "vitest run"
   },
   "dependencies": {
     "@effect/ui-native": "https://pkg.pr.new/Effect-TS/effect/@effect/ui-native@124881f1801c570a47f761f0da358ac109691de9",
@@ -22,7 +23,8 @@
     "flow-remove-types": "2.343.0",
     "sucrase": "3.35.1",
     "typescript": "~6.0.3",
-    "vite": "8.3.8"
+    "vite": "8.3.8",
+    "vitest": "5.1.0"
   },
   "peerDependencies": {
     "expo": "58.0.24",
