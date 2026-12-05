@@ -127,7 +127,7 @@ export class TursoSyncClient extends CoreTursoSyncClient {
           : prepareCache.pipe(ScopedCache.get(sql), Effect.flatMap(execute));
 
       const operationSemaphore = yield* Semaphore.make(1);
-      const run = ({
+      const query = ({
         sql,
         params,
         unprepared = false,
@@ -156,7 +156,10 @@ export class TursoSyncClient extends CoreTursoSyncClient {
                   }),
                 }),
             }),
-        }).pipe(Effect.uninterruptible, Semaphore.withPermit(operationSemaphore));
+        });
+      const run = (input: Parameters<typeof query>[0]) =>
+        query(input).pipe(Effect.uninterruptible, Semaphore.withPermit(operationSemaphore));
+      const control = (sql: string) => query({ sql, params: [], unprepared: true });
 
       const runRaw = (sql: string, params: ReadonlyArray<unknown>) =>
         prepareCache.pipe(
@@ -234,6 +237,35 @@ export class TursoSyncClient extends CoreTursoSyncClient {
           },
           executeStream(_sql, _params) {
             return Stream.die('executeStream not implemented');
+          },
+          executeBatch(statements) {
+            // Holds the operation permit for the whole batch so nothing else runs
+            // between its statements. Inside `withTransaction` the batch runs in a
+            // savepoint, so a failure only undoes the batch's own statements.
+            return Effect.suspend(() => {
+              const nested = db.inTransaction;
+              const savepoint = 'effect_turso_batch';
+              const rollback = Effect.suspend(() => {
+                if (!db.inTransaction) {
+                  return Effect.void;
+                }
+                return nested
+                  ? control(`ROLLBACK TO SAVEPOINT ${savepoint}`).pipe(
+                      Effect.andThen(control(`RELEASE SAVEPOINT ${savepoint}`))
+                    )
+                  : control('ROLLBACK');
+              });
+              return control(nested ? `SAVEPOINT ${savepoint}` : 'BEGIN IMMEDIATE').pipe(
+                Effect.andThen(
+                  Effect.forEach(statements, ([sql, params]) => query({ sql, params }), {
+                    concurrency: 1,
+                  }).pipe(
+                    Effect.tap(control(nested ? `RELEASE SAVEPOINT ${savepoint}` : 'COMMIT')),
+                    Effect.onError(() => Effect.orDie(rollback))
+                  )
+                )
+              );
+            }).pipe(Effect.uninterruptible, Semaphore.withPermit(operationSemaphore));
           },
         } satisfies SqlConnection.Connection,
       };
