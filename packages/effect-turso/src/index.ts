@@ -365,10 +365,10 @@ export class TursoClient extends Context.Service<TursoClient>()('@repo/effect-tu
 
     yield* Effect.scoped(acquirer);
 
-    const spanAttributes: ReadonlyArray<readonly [string, unknown]> = [
-      ...Record.toEntries(options.spanAttributes ?? {}),
-      [ATTR_DB_SYSTEM_NAME, 'turso'],
-    ];
+    const spanAttributes = Record.toEntries({
+      [ATTR_DB_SYSTEM_NAME]: 'turso',
+      ...options.spanAttributes,
+    });
 
     const client = yield* SqlClient.make({
       driver: 'turso',
