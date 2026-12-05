@@ -6,15 +6,17 @@ export const materialSeedColor = '#00AAFF';
 
 export const useMaterialColors = () => useExpoMaterialColors({ seedColor: materialSeedColor });
 
+export const materialFontFamily = 'Google Sans';
+
 export const materialFonts = {
-  regular: { fontFamily: 'Google Sans', fontWeight: '400' },
-  medium: { fontFamily: 'Google Sans Medium', fontWeight: '500' },
-  bold: { fontFamily: 'Google Sans SemiBold', fontWeight: '600' },
-  heavy: { fontFamily: 'Google Sans Bold', fontWeight: '700' },
+  regular: { fontFamily: materialFontFamily, fontWeight: '400' },
+  medium: { fontFamily: materialFontFamily, fontWeight: '500' },
+  bold: { fontFamily: materialFontFamily, fontWeight: '600' },
+  heavy: { fontFamily: materialFontFamily, fontWeight: '700' },
 } as const satisfies Theme['fonts'];
 
 export const materialInputTextStyle = {
-  fontFamily: materialFonts.regular.fontFamily,
+  fontFamily: materialFontFamily,
   fontSize: 16,
   lineHeight: 24,
   letterSpacing: 0.5,

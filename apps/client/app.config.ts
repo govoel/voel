@@ -198,11 +198,6 @@ export default function app({ config }: ConfigContext): ExpoConfig {
                   weight: 400,
                   style: 'italic',
                 },
-              ],
-            },
-            {
-              fontFamily: 'Google Sans Medium',
-              fontDefinitions: [
                 {
                   path: 'node_modules/@expo-google-fonts/google-sans/500Medium/GoogleSans_500Medium.ttf',
                   weight: 500,
@@ -213,11 +208,6 @@ export default function app({ config }: ConfigContext): ExpoConfig {
                   weight: 500,
                   style: 'italic',
                 },
-              ],
-            },
-            {
-              fontFamily: 'Google Sans SemiBold',
-              fontDefinitions: [
                 {
                   path: 'node_modules/@expo-google-fonts/google-sans/600SemiBold/GoogleSans_600SemiBold.ttf',
                   weight: 600,
@@ -228,11 +218,6 @@ export default function app({ config }: ConfigContext): ExpoConfig {
                   weight: 600,
                   style: 'italic',
                 },
-              ],
-            },
-            {
-              fontFamily: 'Google Sans Bold',
-              fontDefinitions: [
                 {
                   path: 'node_modules/@expo-google-fonts/google-sans/700Bold/GoogleSans_700Bold.ttf',
                   weight: 700,
