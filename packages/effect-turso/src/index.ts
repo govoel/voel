@@ -361,10 +361,7 @@ export class TursoClient extends Context.Service<TursoClient>()('@repo/effect-tu
       timeToLive: options.connectionTTL ?? Duration.minutes(45),
       timeToLiveStrategy: 'creation',
     });
-    const acquirer = pool.pipe(
-      Pool.get,
-      Effect.tap((item) => item.acquire)
-    );
+    const acquirer = Effect.tap(Pool.get(pool), (item) => item.acquire);
 
     yield* Effect.scoped(acquirer);
 

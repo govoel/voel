@@ -18,6 +18,7 @@
   "rules": {
     "effecttsgo/api-stability-leak": "off",
     "effecttsgo/async-function": "off",
+    "effecttsgo/missed-pipeable-opportunity": "off",
     "effecttsgo/missing-pipeable-signature": "off",
 
     "eslint/no-restricted-properties": [

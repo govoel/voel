@@ -261,12 +261,12 @@ describe.each([
     });
     const users = [createdUser({ id: account.userId, username: 'admin' })];
     const request = mockCreateUserRequest({
-      respond: async () => firstSaved.pipe(Deferred.await, Effect.runPromise),
+      respond: async () => Effect.runPromise(Deferred.await(firstSaved)),
       users,
     });
     request
-      .mockImplementationOnce(async () => firstSaved.pipe(Deferred.await, Effect.runPromise))
-      .mockImplementationOnce(async () => secondSaved.pipe(Deferred.await, Effect.runPromise));
+      .mockImplementationOnce(async () => Effect.runPromise(Deferred.await(firstSaved)))
+      .mockImplementationOnce(async () => Effect.runPromise(Deferred.await(secondSaved)));
     native.hide.mockResolvedValue();
     const view = await renderScreen({
       children: (
@@ -294,10 +294,7 @@ describe.each([
 
     users.push(firstUser);
     await act(async () => {
-      await firstSaved.pipe(
-        Deferred.succeed(Response.json({ user: firstUser })),
-        Effect.runPromise
-      );
+      await Effect.runPromise(Deferred.succeed(firstSaved, Response.json({ user: firstUser })));
     });
     await screen.findByText('Saved users: admin, firstUser');
     expect(screen.getByText('Saving')).toBeOnTheScreen();
@@ -306,10 +303,7 @@ describe.each([
 
     users.push(secondUser);
     await act(async () => {
-      await secondSaved.pipe(
-        Deferred.succeed(Response.json({ user: secondUser })),
-        Effect.runPromise
-      );
+      await Effect.runPromise(Deferred.succeed(secondSaved, Response.json({ user: secondUser })));
     });
     await screen.findByText('Saved users: admin, firstUser, secondUser');
     expect(navigation.replace).toHaveBeenCalledExactlyOnceWith({
@@ -321,7 +315,7 @@ describe.each([
   it('preserves the next screen when a departed screen receives its response', async () => {
     const saved = await Effect.runPromise(Deferred.make<Response>());
     const request = mockCreateUserRequest({
-      respond: async () => saved.pipe(Deferred.await, Effect.runPromise),
+      respond: async () => Effect.runPromise(Deferred.await(saved)),
     });
     const view = await renderScreen({ children: <CreateUserScreen /> });
     await submitUser();
@@ -330,7 +324,7 @@ describe.each([
     });
     await view.rerender(<Text>Another screen</Text>);
     await act(async () => {
-      await saved.pipe(Deferred.succeed(createdUserResponse()), Effect.runPromise);
+      await Effect.runPromise(Deferred.succeed(saved, createdUserResponse()));
     });
     expect(screen.getByText('Another screen')).toBeOnTheScreen();
     expect(navigation.replace).not.toHaveBeenCalled();
@@ -340,7 +334,7 @@ describe.each([
   it('opens the created user, waiting for native dismissal on Android', async () => {
     const dismissed = await Effect.runPromise(Deferred.make<undefined>());
     mockCreateUserRequest({ respond: createdUserResponse });
-    native.hide.mockImplementation(async () => dismissed.pipe(Deferred.await, Effect.runPromise));
+    native.hide.mockImplementation(async () => Effect.runPromise(Deferred.await(dismissed)));
     await renderScreen({ children: <CreateUserScreen /> });
     await submitUser();
     if (platform === 'Android') {
@@ -350,7 +344,7 @@ describe.each([
       expect(screen.getByText('Saving')).toBeOnTheScreen();
       expect(navigation.replace).not.toHaveBeenCalled();
       await act(async () => {
-        await dismissed.pipe(Deferred.succeed(void 0), Effect.runPromise);
+        await Effect.runPromise(Deferred.succeed(dismissed, void 0));
       });
     }
     await waitFor(() => {
@@ -366,7 +360,7 @@ describe.each([
 it('preserves the next screen when Android finishes dismissing the departed screen', async () => {
   const dismissed = await Effect.runPromise(Deferred.make<undefined>());
   mockCreateUserRequest({ respond: createdUserResponse });
-  native.hide.mockImplementation(async () => dismissed.pipe(Deferred.await, Effect.runPromise));
+  native.hide.mockImplementation(async () => Effect.runPromise(Deferred.await(dismissed)));
   const view = await renderScreen({ children: <AndroidCreateUserScreen /> });
   await submitUser();
   await waitFor(() => {
@@ -374,7 +368,7 @@ it('preserves the next screen when Android finishes dismissing the departed scre
   });
   await view.rerender(<Text>Another screen</Text>);
   await act(async () => {
-    await dismissed.pipe(Deferred.succeed(void 0), Effect.runPromise);
+    await Effect.runPromise(Deferred.succeed(dismissed, void 0));
   });
   expect(screen.getByText('Another screen')).toBeOnTheScreen();
   expect(navigation.replace).not.toHaveBeenCalled();

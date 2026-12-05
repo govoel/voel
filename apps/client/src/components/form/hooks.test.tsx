@@ -92,12 +92,12 @@ describe('createEffectSchemaFormHook', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'first' }));
     await fireEvent.press(screen.getByRole('button', { name: 'second' }));
     await act(async () => {
-      await second.pipe(Deferred.succeed('Second saved'), Effect.runPromise);
+      await Effect.runPromise(Deferred.succeed(second, 'Second saved'));
     });
     await screen.findByText('second: Second saved');
     expect(screen.getByRole('button', { name: 'first' })).toBeDisabled();
     await act(async () => {
-      await first.pipe(Deferred.succeed('First saved'), Effect.runPromise);
+      await Effect.runPromise(Deferred.succeed(first, 'First saved'));
     });
     await screen.findByText('first: First saved');
     expect(screen.getByText('second: Second saved')).toBeOnTheScreen();

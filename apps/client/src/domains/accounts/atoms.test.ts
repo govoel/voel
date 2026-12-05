@@ -431,7 +431,7 @@ describe('accountsSheetAtom', () => {
               throw new Error(`Unexpected request: ${requestUrl.toString()}`);
             }
 
-            return getSessionResponse.pipe(Deferred.await, runPromise);
+            return runPromise(Deferred.await(getSessionResponse));
           });
           yield* Effect.addFinalizer(() =>
             Effect.sync(() => {

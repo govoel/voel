@@ -149,7 +149,7 @@ it('survives removal of its initiating subtree and navigates only after native d
   await fireEvent.press(screen.getByText('Account removed externally'));
   expect(screen.getByText('Remove Alice')).toBeVisible();
   await act(async () => {
-    await completed.pipe(Deferred.succeed(void 0), Effect.runPromise);
+    await Effect.runPromise(Deferred.succeed(completed, void 0));
   });
   await screen.findByText('Finish native dismissal');
   expect(screen.getByText('Management still mounted')).toBeVisible();

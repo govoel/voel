@@ -175,7 +175,7 @@ describe.each([
   it('keeps the reopened editor draft when a previous save finishes', async () => {
     const saved = await Effect.runPromise(Deferred.make<undefined>());
     const dismissed = await Effect.runPromise(Deferred.make<undefined>());
-    native.hide.mockImplementation(async () => dismissed.pipe(Deferred.await, Effect.runPromise));
+    native.hide.mockImplementation(async () => Effect.runPromise(Deferred.await(dismissed)));
     const onSaved = vi.fn<() => void>();
     const onDismissed = vi.fn<() => void>();
     await render(
@@ -201,14 +201,14 @@ describe.each([
         expect(native.hide).toHaveBeenCalledOnce();
       });
       await act(async () => {
-        await dismissed.pipe(Deferred.succeed(void 0), Effect.runPromise);
+        await Effect.runPromise(Deferred.succeed(dismissed, void 0));
       });
     }
     expect(onDismissed).toHaveBeenCalledOnce();
     await fireEvent.press(screen.getByText('Open A'));
     await fireEvent.changeText(screen.getByTestId('draft'), 'New draft');
     await act(async () => {
-      await saved.pipe(Deferred.succeed(void 0), Effect.runPromise);
+      await Effect.runPromise(Deferred.succeed(saved, void 0));
     });
     await waitFor(() => {
       expect(onSaved).toHaveBeenCalledOnce();
@@ -225,7 +225,7 @@ describe.each([
 
   it('retains a successful form until native dismissal completes', async () => {
     const dismissed = await Effect.runPromise(Deferred.make<undefined>());
-    native.hide.mockImplementation(async () => dismissed.pipe(Deferred.await, Effect.runPromise));
+    native.hide.mockImplementation(async () => Effect.runPromise(Deferred.await(dismissed)));
     const onSaved = vi.fn<() => void>();
     const onDismissed = vi.fn<() => void>();
     await render(
@@ -247,7 +247,7 @@ describe.each([
       // A swipe/back completion can race with programmatic hide completion.
       await fireEvent.press(screen.getByText('Swipe away'));
       await act(async () => {
-        await dismissed.pipe(Deferred.succeed(void 0), Effect.runPromise);
+        await Effect.runPromise(Deferred.succeed(dismissed, void 0));
       });
     }
     expect(screen.queryByText('A')).toBeNull();
@@ -257,7 +257,7 @@ describe.each([
 
 it('does not report dismissal after the Android presentation unmounts during hide', async () => {
   const dismissed = await Effect.runPromise(Deferred.make<undefined>());
-  native.hide.mockImplementation(async () => dismissed.pipe(Deferred.await, Effect.runPromise));
+  native.hide.mockImplementation(async () => Effect.runPromise(Deferred.await(dismissed)));
   const onDismissed = vi.fn<() => void>();
   const view = await render(
     <AndroidSheet onDismissed={onDismissed}>
@@ -272,7 +272,7 @@ it('does not report dismissal after the Android presentation unmounts during hid
   expect(native.hide).toHaveBeenCalledOnce();
   await view.rerender(<Text>Another presentation</Text>);
   await act(async () => {
-    await dismissed.pipe(Deferred.succeed(void 0), Effect.runPromise);
+    await Effect.runPromise(Deferred.succeed(dismissed, void 0));
   });
   expect(screen.getByText('Another presentation')).toBeOnTheScreen();
   expect(onDismissed).not.toHaveBeenCalled();

@@ -106,7 +106,7 @@ project(':expo') {
 
 export default function app({ config }: ConfigContext): ExpoConfig {
   // oxlint-disable-next-line effecttsgo/strict-effect-provide -- this config function is an application entry point
-  const env = Env.pipe(Effect.service, Effect.provide(Env.layer), Effect.runSync);
+  const env = Effect.runSync(Effect.service(Env).pipe(Effect.provide(Env.layer)));
 
   return withExpoInlineComposeModules({
     ...config,
