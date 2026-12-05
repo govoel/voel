@@ -127,7 +127,7 @@ export class TursoSyncClient extends CoreTursoSyncClient {
           : prepareCache.pipe(ScopedCache.get(sql), Effect.flatMap(execute));
 
       const operationSemaphore = yield* Semaphore.make(1);
-      const query = ({
+      const run = ({
         sql,
         params,
         unprepared = false,
@@ -157,9 +157,6 @@ export class TursoSyncClient extends CoreTursoSyncClient {
                 }),
             }),
         });
-      const run = (input: Parameters<typeof query>[0]) =>
-        query(input).pipe(Effect.uninterruptible, Semaphore.withPermit(operationSemaphore));
-      const control = (sql: string) => query({ sql, params: [], unprepared: true });
 
       const runRaw = (sql: string, params: ReadonlyArray<unknown>) =>
         prepareCache.pipe(
@@ -217,9 +214,11 @@ export class TursoSyncClient extends CoreTursoSyncClient {
         db,
         connection: {
           execute(sql, params, transformRows) {
-            return transformRows !== void 0
-              ? Effect.map(run({ sql, params }), transformRows)
-              : run({ sql, params });
+            const rows = run({ sql, params }).pipe(
+              Effect.uninterruptible,
+              Semaphore.withPermit(operationSemaphore)
+            );
+            return transformRows !== void 0 ? Effect.map(rows, transformRows) : rows;
           },
           executeRaw(sql, params) {
             return runRaw(sql, params);
@@ -231,9 +230,11 @@ export class TursoSyncClient extends CoreTursoSyncClient {
             return runValues({ sql, params, unprepared: true });
           },
           executeUnprepared(sql, params, transformRows) {
-            return transformRows !== void 0
-              ? Effect.map(run({ sql, params, unprepared: true }), transformRows)
-              : run({ sql, params, unprepared: true });
+            const rows = run({ sql, params, unprepared: true }).pipe(
+              Effect.uninterruptible,
+              Semaphore.withPermit(operationSemaphore)
+            );
+            return transformRows !== void 0 ? Effect.map(rows, transformRows) : rows;
           },
           executeStream(_sql, _params) {
             return Stream.die('executeStream not implemented');
@@ -247,17 +248,33 @@ export class TursoSyncClient extends CoreTursoSyncClient {
                   return Effect.void;
                 }
                 return nested
-                  ? control(`ROLLBACK TO SAVEPOINT ${savepoint}`).pipe(
-                      Effect.andThen(control(`RELEASE SAVEPOINT ${savepoint}`))
+                  ? run({
+                      sql: `ROLLBACK TO SAVEPOINT ${savepoint}`,
+                      params: [],
+                      unprepared: true,
+                    }).pipe(
+                      Effect.andThen(
+                        run({ sql: `RELEASE SAVEPOINT ${savepoint}`, params: [], unprepared: true })
+                      )
                     )
-                  : control('ROLLBACK');
+                  : run({ sql: 'ROLLBACK', params: [], unprepared: true });
               });
-              return control(nested ? `SAVEPOINT ${savepoint}` : 'BEGIN IMMEDIATE').pipe(
+              return run({
+                sql: nested ? `SAVEPOINT ${savepoint}` : 'BEGIN IMMEDIATE',
+                params: [],
+                unprepared: true,
+              }).pipe(
                 Effect.andThen(
-                  Effect.forEach(statements, ([sql, params]) => query({ sql, params }), {
+                  Effect.forEach(statements, ([sql, params]) => run({ sql, params }), {
                     concurrency: 1,
                   }).pipe(
-                    Effect.tap(control(nested ? `RELEASE SAVEPOINT ${savepoint}` : 'COMMIT')),
+                    Effect.tap(
+                      run({
+                        sql: nested ? `RELEASE SAVEPOINT ${savepoint}` : 'COMMIT',
+                        params: [],
+                        unprepared: true,
+                      })
+                    ),
                     Effect.onError(() => Effect.orDie(rollback))
                   )
                 )
