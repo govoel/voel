@@ -1,5 +1,6 @@
-import { NativeHome } from '#src/native-ui/index.tsx';
+import { TabScreenHeader } from '#src/components/tab-screen-header';
+import { TabScreenPage } from '#src/components/tab-screen-page';
 
 export default function HomeScreen() {
-  return <NativeHome />;
+  return <TabScreenPage header={<TabScreenHeader title="Home" />} />;
 }
