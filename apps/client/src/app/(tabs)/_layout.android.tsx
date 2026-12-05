@@ -1,7 +1,7 @@
 import { Stack } from 'expo-router';
 import { NativeTabs } from 'expo-router/native-tabs';
 
-import { materialFonts, useMaterialColors } from '#src/constants/material.ts';
+import { materialFontFamily, useMaterialColors } from '#src/constants/material.ts';
 import { MainShell } from '#src/domains/accounts/components/main-shell/index.tsx';
 
 export const unstable_settings = {
@@ -21,8 +21,8 @@ export default function TabsLayoutAndroid() {
         tintColor={colors.onSecondaryContainer}
         iconColor={{ default: colors.onSurfaceVariant, selected: colors.onSecondaryContainer }}
         labelStyle={{
-          default: { color: colors.onSurfaceVariant, fontFamily: materialFonts.regular.fontFamily },
-          selected: { color: colors.onSurface, fontFamily: materialFonts.regular.fontFamily },
+          default: { color: colors.onSurfaceVariant, fontFamily: materialFontFamily },
+          selected: { color: colors.onSurface, fontFamily: materialFontFamily },
         }}
         indicatorColor={colors.secondaryContainer}
         rippleColor={colors.primary}>
