@@ -96,6 +96,7 @@ export class TursoClient extends Context.Service<TursoClient>()('@repo/effect-tu
       });
     }
 
+    const beginTransaction = options.readonly === true ? 'BEGIN' : 'BEGIN IMMEDIATE';
     const compiler = Statement.makeCompilerSqlite(options.transformQueryNames);
     const defaultTransformRows =
       options.transformResultNames !== void 0
@@ -221,7 +222,7 @@ export class TursoClient extends Context.Service<TursoClient>()('@repo/effect-tu
                   }),
               });
             }),
-        }).pipe(Effect.uninterruptible, Semaphore.withPermit(operationSemaphore));
+        });
 
       const runRaw = (sql: string, params: ReadonlyArray<unknown>) =>
         prepareCache.pipe(
@@ -308,9 +309,11 @@ export class TursoClient extends Context.Service<TursoClient>()('@repo/effect-tu
 
       const connection = {
         execute(sql, params, transformRows) {
-          return transformRows !== void 0
-            ? Effect.map(run({ sql, params }), transformRows)
-            : run({ sql, params });
+          const rows = run({ sql, params }).pipe(
+            Effect.uninterruptible,
+            Semaphore.withPermit(operationSemaphore)
+          );
+          return transformRows !== void 0 ? Effect.map(rows, transformRows) : rows;
         },
         executeRaw(sql, params) {
           return runRaw(sql, params);
@@ -322,9 +325,11 @@ export class TursoClient extends Context.Service<TursoClient>()('@repo/effect-tu
           return runValues({ sql, params, unprepared: true });
         },
         executeUnprepared(sql, params, transformRows) {
-          return transformRows !== void 0
-            ? Effect.map(run({ sql, params, unprepared: true }), transformRows)
-            : run({ sql, params, unprepared: true });
+          const rows = run({ sql, params, unprepared: true }).pipe(
+            Effect.uninterruptible,
+            Semaphore.withPermit(operationSemaphore)
+          );
+          return transformRows !== void 0 ? Effect.map(rows, transformRows) : rows;
         },
         executeStream(sql, params, transformRows) {
           return transformRows !== void 0
@@ -333,6 +338,48 @@ export class TursoClient extends Context.Service<TursoClient>()('@repo/effect-tu
                 Stream.flattenIterable
               )
             : runStream(sql, params);
+        },
+        executeBatch(statements) {
+          return Effect.suspend(() => {
+            const nested = db.inTransaction;
+            const savepoint = 'effect_turso_batch';
+            const rollback = Effect.suspend(() => {
+              if (!db.inTransaction) {
+                return Effect.void;
+              }
+              return nested
+                ? run({
+                    sql: `ROLLBACK TO SAVEPOINT ${savepoint}`,
+                    params: [],
+                    unprepared: true,
+                  }).pipe(
+                    Effect.andThen(
+                      run({ sql: `RELEASE SAVEPOINT ${savepoint}`, params: [], unprepared: true })
+                    )
+                  )
+                : run({ sql: 'ROLLBACK', params: [], unprepared: true });
+            });
+            return run({
+              sql: nested ? `SAVEPOINT ${savepoint}` : beginTransaction,
+              params: [],
+              unprepared: true,
+            }).pipe(
+              Effect.andThen(
+                Effect.forEach(statements, ([sql, params]) => run({ sql, params }), {
+                  concurrency: 1,
+                }).pipe(
+                  Effect.tap(
+                    run({
+                      sql: nested ? `RELEASE SAVEPOINT ${savepoint}` : 'COMMIT',
+                      params: [],
+                      unprepared: true,
+                    })
+                  ),
+                  Effect.onError(() => Effect.orDie(rollback))
+                )
+              )
+            );
+          }).pipe(Effect.uninterruptible, Semaphore.withPermit(operationSemaphore));
         },
       } satisfies SqlConnection.Connection;
       const isTransaction = () => db.inTransaction;
@@ -376,7 +423,7 @@ export class TursoClient extends Context.Service<TursoClient>()('@repo/effect-tu
       borrower: (f) => Pool.use(pool, (item) => item.borrow(f)),
       compiler,
       transactionAcquirer: acquirer,
-      beginTransaction: options.readonly === true ? 'BEGIN' : 'BEGIN IMMEDIATE',
+      beginTransaction,
       // SqlClient erases the extra fields; every acquired connection comes from this pool.
       onCommitFailure: (connection) => {
         // oxlint-disable-next-line typescript/no-unsafe-type-assertion

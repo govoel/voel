@@ -156,7 +156,7 @@ export class TursoSyncClient extends CoreTursoSyncClient {
                   }),
                 }),
             }),
-        }).pipe(Effect.uninterruptible, Semaphore.withPermit(operationSemaphore));
+        });
 
       const runRaw = (sql: string, params: ReadonlyArray<unknown>) =>
         prepareCache.pipe(
@@ -214,9 +214,11 @@ export class TursoSyncClient extends CoreTursoSyncClient {
         db,
         connection: {
           execute(sql, params, transformRows) {
-            return transformRows !== void 0
-              ? Effect.map(run({ sql, params }), transformRows)
-              : run({ sql, params });
+            const rows = run({ sql, params }).pipe(
+              Effect.uninterruptible,
+              Semaphore.withPermit(operationSemaphore)
+            );
+            return transformRows !== void 0 ? Effect.map(rows, transformRows) : rows;
           },
           executeRaw(sql, params) {
             return runRaw(sql, params);
@@ -228,12 +230,56 @@ export class TursoSyncClient extends CoreTursoSyncClient {
             return runValues({ sql, params, unprepared: true });
           },
           executeUnprepared(sql, params, transformRows) {
-            return transformRows !== void 0
-              ? Effect.map(run({ sql, params, unprepared: true }), transformRows)
-              : run({ sql, params, unprepared: true });
+            const rows = run({ sql, params, unprepared: true }).pipe(
+              Effect.uninterruptible,
+              Semaphore.withPermit(operationSemaphore)
+            );
+            return transformRows !== void 0 ? Effect.map(rows, transformRows) : rows;
           },
           executeStream(_sql, _params) {
             return Stream.die('executeStream not implemented');
+          },
+          executeBatch(statements) {
+            return Effect.suspend(() => {
+              const nested = db.inTransaction;
+              const savepoint = 'effect_turso_batch';
+              const rollback = Effect.suspend(() => {
+                if (!db.inTransaction) {
+                  return Effect.void;
+                }
+                return nested
+                  ? run({
+                      sql: `ROLLBACK TO SAVEPOINT ${savepoint}`,
+                      params: [],
+                      unprepared: true,
+                    }).pipe(
+                      Effect.andThen(
+                        run({ sql: `RELEASE SAVEPOINT ${savepoint}`, params: [], unprepared: true })
+                      )
+                    )
+                  : run({ sql: 'ROLLBACK', params: [], unprepared: true });
+              });
+              return run({
+                sql: nested ? `SAVEPOINT ${savepoint}` : 'BEGIN IMMEDIATE',
+                params: [],
+                unprepared: true,
+              }).pipe(
+                Effect.andThen(
+                  Effect.forEach(statements, ([sql, params]) => run({ sql, params }), {
+                    concurrency: 1,
+                  }).pipe(
+                    Effect.tap(
+                      run({
+                        sql: nested ? `RELEASE SAVEPOINT ${savepoint}` : 'COMMIT',
+                        params: [],
+                        unprepared: true,
+                      })
+                    ),
+                    Effect.onError(() => Effect.orDie(rollback))
+                  )
+                )
+              );
+            }).pipe(Effect.uninterruptible, Semaphore.withPermit(operationSemaphore));
           },
         } satisfies SqlConnection.Connection,
       };

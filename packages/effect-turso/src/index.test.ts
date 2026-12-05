@@ -869,4 +869,102 @@ describe('TursoClient', () => {
       );
     }, Effect.provide(BunFileSystem.layer))
   );
+
+  it.effect(
+    'rolls back earlier batch statements when a later one fails',
+    Effect.fnUntraced(function* () {
+      const dir = yield* makeTempDir;
+      const sql = yield* TursoClient.make({ filename: `${dir}/test.db` });
+      yield* sql`
+        create table test (id integer primary key)
+      `;
+
+      const error = yield* Effect.flip(
+        sql.batch([
+          sql`
+            insert into
+              test (id)
+            values
+              (1)
+          `,
+          sql`
+            insert into
+              test (id)
+            values
+              (1)
+          `,
+        ])
+      );
+
+      expect(error.reason._tag).toBe('UniqueViolation');
+      const rows = yield* sql`
+        select
+          id
+        from
+          test
+      `;
+      expect(rows).toEqual([]);
+      yield* sql`
+        insert into
+          test (id)
+        values
+          (2)
+      `.pipe(sql.withTransaction);
+    }, Effect.provide(TestLayer))
+  );
+
+  it.effect(
+    'runs batches inside a transaction and undoes only a failed batch',
+    Effect.fnUntraced(function* () {
+      const dir = yield* makeTempDir;
+      const sql = yield* TursoClient.make({ filename: `${dir}/test.db` });
+      yield* sql`
+        create table test (id integer primary key)
+      `;
+
+      yield* Effect.gen(function* () {
+        yield* sql.batch([
+          sql`
+            insert into
+              test (id)
+            values
+              (1)
+          `,
+          sql`
+            insert into
+              test (id)
+            values
+              (2)
+          `,
+        ]);
+        const error = yield* Effect.flip(
+          sql.batch([
+            sql`
+              insert into
+                test (id)
+              values
+                (3)
+            `,
+            sql`
+              insert into
+                test (id)
+              values
+                (1)
+            `,
+          ])
+        );
+        expect(error.reason._tag).toBe('UniqueViolation');
+      }).pipe(sql.withTransaction);
+
+      const rows = yield* sql`
+        select
+          id
+        from
+          test
+        order by
+          id
+      `;
+      expect(rows).toEqual([{ id: 1 }, { id: 2 }]);
+    }, Effect.provide(TestLayer))
+  );
 });
