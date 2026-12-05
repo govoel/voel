@@ -6,6 +6,7 @@ import {
   Effect,
   Exit,
   Layer,
+  Number,
   Option,
   Pool,
   Predicate,
@@ -102,9 +103,9 @@ export class TursoClient extends Context.Service<TursoClient>()('@repo/effect-tu
         : void 0;
 
     const makeConnection = Effect.gen(function* () {
-      const busyTimeoutMillis = Math.min(
-        MAX_BUSY_TIMEOUT,
-        Math.max(0, Math.round(Duration.toMillis(options.busyTimeout ?? Duration.seconds(5))))
+      const busyTimeoutMillis = Number.clamp(
+        Math.round(Duration.toMillis(options.busyTimeout ?? Duration.seconds(5))),
+        { minimum: 0, maximum: MAX_BUSY_TIMEOUT }
       );
       const db = yield* Effect.acquireRelease(
         Effect.tryPromise({
@@ -186,8 +187,8 @@ export class TursoClient extends Context.Service<TursoClient>()('@repo/effect-tu
         execute: (statement: Effect.Success<ReturnType<typeof prepare>>) => Effect.Effect<A, E, R>;
       }) =>
         unprepared
-          ? Effect.scoped(Effect.flatMap(prepare(sql), execute))
-          : Effect.flatMap(ScopedCache.get(prepareCache, sql), execute);
+          ? prepare(sql).pipe(Effect.flatMap(execute), Effect.scoped)
+          : prepareCache.pipe(ScopedCache.get(sql), Effect.flatMap(execute));
 
       const operationSemaphore = yield* Semaphore.make(1);
       const run = ({
@@ -223,28 +224,33 @@ export class TursoClient extends Context.Service<TursoClient>()('@repo/effect-tu
         }).pipe(Effect.uninterruptible, Semaphore.withPermit(operationSemaphore));
 
       const runRaw = (sql: string, params: ReadonlyArray<unknown>) =>
-        Effect.flatMap(ScopedCache.get(prepareCache, sql), (statement) =>
-          Effect.withFiber((fiber) => {
-            const useSafeIntegers = Context.get(fiber.context, SqlClient.SafeIntegers);
-            return Effect.tryPromise({
-              try: async () => {
-                statement.safeIntegers(useSafeIntegers);
-                if (statement.columns().length > 0) {
-                  statement.raw(false);
-                  return statement.all(...params);
-                }
-                return statement.run(...params);
-              },
-              catch: (cause) =>
-                SqlError.SqlError.make({
-                  reason: classifyTursoError(cause, {
-                    message: 'Failed to execute statement',
-                    operation: 'execute',
+        prepareCache.pipe(
+          ScopedCache.get(sql),
+          Effect.flatMap((statement) =>
+            Effect.withFiber((fiber) => {
+              const useSafeIntegers = Context.get(fiber.context, SqlClient.SafeIntegers);
+              return Effect.tryPromise({
+                try: async () => {
+                  statement.safeIntegers(useSafeIntegers);
+                  if (statement.columns().length > 0) {
+                    statement.raw(false);
+                    return statement.all(...params);
+                  }
+                  return statement.run(...params);
+                },
+                catch: (cause) =>
+                  SqlError.SqlError.make({
+                    reason: classifyTursoError(cause, {
+                      message: 'Failed to execute statement',
+                      operation: 'execute',
+                    }),
                   }),
-                }),
-            });
-          })
-        ).pipe(Effect.uninterruptible, Semaphore.withPermit(operationSemaphore));
+              });
+            })
+          ),
+          Effect.uninterruptible,
+          Semaphore.withPermit(operationSemaphore)
+        );
 
       const runValues = ({
         sql,
@@ -430,11 +436,13 @@ export class TursoClient extends Context.Service<TursoClient>()('@repo/effect-tu
   }),
 }) {
   public static readonly layer = <R = never>(config: Parameters<typeof this.make<R>>[0]) =>
-    Layer.effectContext(
-      Effect.map(this.make(config), (client) =>
+    this.make(config).pipe(
+      Effect.map((client) =>
         Context.make(TursoClient, client).pipe(Context.add(SqlClient.SqlClient, client))
-      )
-    ).pipe(Layer.provide(Reactivity.layer));
+      ),
+      Layer.effectContext,
+      Layer.provide(Reactivity.layer)
+    );
 }
 
 /**

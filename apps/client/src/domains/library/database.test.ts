@@ -12,12 +12,13 @@ import {
   Layer,
   Option,
   Redacted,
+  Schema,
   Scope,
   Stream,
   pipe,
 } from 'effect';
 import { AsyncResult, Reactivity } from 'effect/reactivity';
-import { SqlError } from 'effect/sql';
+import { SqlError, SqlSchema } from 'effect/sql';
 import { TestClock } from 'effect/testing';
 
 import { Library, MediaType } from '@repo/spec-api/domains/library/schema.ts';
@@ -83,14 +84,18 @@ const setupLibrary = Effect.fnUntraced(function* (name: string) {
 });
 
 const libraryNames = (database: LibraryDatabase['Service']) =>
-  database<{ readonly name: string }>`
-    select
-      name
-    from
-      library
-    order by
-      name
-  `;
+  SqlSchema.findAll({
+    Request: Schema.Void,
+    Result: Schema.Struct({ name: Schema.String }),
+    execute: () => database`
+      select
+        name
+      from
+        library
+      order by
+        name
+    `,
+  })();
 
 it.layer(TestServerControllerClient.layer)('library database', (iit) => {
   iit.effect(

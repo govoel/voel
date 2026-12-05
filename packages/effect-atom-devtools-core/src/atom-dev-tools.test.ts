@@ -15,13 +15,11 @@ const runWithService = async <A, E>(
   registry: AtomRegistry.AtomRegistry,
   effect: Effect.Effect<A, E, AtomDevTools>
 ): Promise<A> =>
-  Effect.runPromise(
-    Effect.scoped(
-      effect.pipe(
-        Effect.provide(AtomDevTools.layer),
-        Effect.provideService(AtomRegistry.AtomRegistry, registry)
-      )
-    )
+  effect.pipe(
+    Effect.provide(AtomDevTools.layer),
+    Effect.provideService(AtomRegistry.AtomRegistry, registry),
+    Effect.scoped,
+    Effect.runPromise
   );
 
 const firstCatalog = (
@@ -322,13 +320,13 @@ describe('AtomDevTools', () => {
         const firstFiber = yield* collect(firstReady);
         const secondFiber = yield* collect(secondReady);
 
-        yield* Effect.all([firstReady.await, secondReady.await]);
+        yield* Effect.all([firstReady.await, secondReady.await], { concurrency: 1 });
         yield* service.activatePredefinedState(atomId, PredefinedStateId.make('equal'));
 
-        const [first, second] = yield* Effect.all([
-          Fiber.join(firstFiber),
-          Fiber.join(secondFiber),
-        ]);
+        const [first, second] = yield* Effect.all(
+          [Fiber.join(firstFiber), Fiber.join(secondFiber)],
+          { concurrency: 1 }
+        );
         for (const snapshots of [first, second]) {
           expect(
             Array.map(snapshots, ({ activePredefinedStateId }) => activePredefinedStateId)
@@ -362,13 +360,13 @@ describe('AtomDevTools', () => {
         const firstFiber = yield* collect(firstReady);
         const secondFiber = yield* collect(secondReady);
 
-        yield* Effect.all([firstReady.await, secondReady.await]);
+        yield* Effect.all([firstReady.await, secondReady.await], { concurrency: 1 });
         registry.set(atom, 1);
 
-        const [first, second] = yield* Effect.all([
-          Fiber.join(firstFiber),
-          Fiber.join(secondFiber),
-        ]);
+        const [first, second] = yield* Effect.all(
+          [Fiber.join(firstFiber), Fiber.join(secondFiber)],
+          { concurrency: 1 }
+        );
         expect(Array.map(first, ({ value }) => value)).toEqual(['0', '1']);
         expect(Array.map(second, ({ value }) => value)).toEqual(['0', '1']);
       })

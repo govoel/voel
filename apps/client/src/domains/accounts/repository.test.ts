@@ -14,7 +14,7 @@ import {
 } from 'effect';
 import { Aead, CryptoError } from 'effect/crypto';
 import { Reactivity } from 'effect/reactivity';
-import { SqlClient, SqlError, Statement } from 'effect/sql';
+import { SqlClient, SqlError, SqlSchema, Statement } from 'effect/sql';
 
 import { TursoSyncClient } from '@repo/effect-turso-sync-bun';
 
@@ -66,12 +66,15 @@ describe('AccountRepository', () => {
           `;
           yield* contender.withTransaction(
             Effect.gen(function* () {
-              const errors = yield* Effect.all([
-                repository.setActive(second).pipe(Effect.flip),
-                repository
-                  .writeAuthStorageItem({ key: first, name: 'voel_cookie', value: 'replacement' })
-                  .pipe(Effect.flip),
-              ]);
+              const errors = yield* Effect.all(
+                [
+                  repository.setActive(second).pipe(Effect.flip),
+                  repository
+                    .writeAuthStorageItem({ key: first, name: 'voel_cookie', value: 'replacement' })
+                    .pipe(Effect.flip),
+                ],
+                { concurrency: 1 }
+              );
               for (const error of errors) {
                 expect(error).toBeInstanceOf(AccountDatabaseError);
                 expect(error).toMatchObject({ cause: { reason: { _tag: 'LockTimeoutError' } } });
@@ -129,15 +132,19 @@ describe('AccountRepository', () => {
       }
       const readAuthStorageResult = yield* repository.readAuthStorage(first);
       expect(readAuthStorageResult).toEqual(replacement.authStorage);
-      const rows = yield* sql<{ authStorage: string }>`
-        select
-          *
-        from
-          account
-      `;
+      const rows = yield* SqlSchema.findAll({
+        Request: Schema.Void,
+        Result: Schema.toEncoded(DbAccount),
+        execute: () => sql`
+          select
+            *
+          from
+            account
+        `,
+      })();
       for (const row of rows) {
         expect(row.authStorage).not.toContain('credential');
-        const decoded = yield* Schema.decodeUnknownEffect(DbAccount)(row);
+        const decoded = yield* Schema.decodeEffect(DbAccount)(row);
         const key = AccountKey.make(Struct.pick(decoded, ['serverUrl', 'userId']));
         const findByKeyResult2 = yield* repository.findByKey(key);
         const summary = Option.getOrThrow(findByKeyResult2);

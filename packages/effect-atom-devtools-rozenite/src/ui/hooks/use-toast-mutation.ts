@@ -25,7 +25,7 @@ export const useToastMutation = <A, E, W>(
         addToast({
           id,
           title,
-          description: Inspectable.toStringUnknown(Cause.squash(exit.cause)),
+          description: exit.cause.pipe(Cause.squash, Inspectable.toStringUnknown),
           type: 'error',
           priority: 'high',
         });

@@ -108,7 +108,9 @@ const TestAccountsAtomsLayer = Layer.fromBuild(
       scheduleTask,
     });
 
-    return yield* Layer.effectDiscard(Atom.mount(AppRuntime)).pipe(
+    return yield* AppRuntime.pipe(
+      Atom.mount,
+      Layer.effectDiscard,
       Layer.provideMerge(registryLayer),
       (layer) => Layer.buildWithMemoMap(layer, memoMap, scope)
     );

@@ -25,8 +25,9 @@ const RozeniteRpcServerProtocolLayer = Layer.effect(
   })
 );
 
-export const RpcServerLayer = Layer.effectDiscard(
-  Layer.build(AtomDevToolsRpcServer.pipe(Layer.provide(RozeniteRpcServerProtocolLayer))).pipe(
-    Effect.forkScoped
-  )
+export const RpcServerLayer = AtomDevToolsRpcServer.pipe(
+  Layer.provide(RozeniteRpcServerProtocolLayer),
+  Layer.build,
+  Effect.forkScoped,
+  Layer.effectDiscard
 );

@@ -1,6 +1,7 @@
 import { expect, it } from '@effect/vitest';
-import { Array, Effect, Exit, Fiber, Layer, Option, Redacted, Scope, Stream } from 'effect';
+import { Array, Effect, Exit, Fiber, Layer, Option, Redacted, Schema, Scope, Stream } from 'effect';
 import { AsyncResult, Reactivity } from 'effect/reactivity';
+import { SqlSchema } from 'effect/sql';
 
 import { MainDatabase } from '#src/database/main/index.ts';
 import { AuthClientMap } from '#src/domains/accounts/auth-client/index.ts';
@@ -46,12 +47,16 @@ it.layer(TestServerControllerClient.layer)('AccountManager', (iit) => {
         });
         const storage = yield* repository.readAuthStorage(key);
         expect(storage['voel_cookie']).toContain('auth.session_token');
-        const rows = yield* sql<{ authStorage: string }>`
-          select
-            "authStorage"
-          from
-            account
-        `;
+        const rows = yield* SqlSchema.findAll({
+          Request: Schema.Void,
+          Result: Schema.Struct({ authStorage: Schema.String }),
+          execute: () => sql`
+            select
+              "authStorage"
+            from
+              account
+          `,
+        })();
         expect(rows[0]?.authStorage).not.toContain('auth.session_token');
         yield* Effect.gen(function* () {
           const clients = yield* AuthClientMap;

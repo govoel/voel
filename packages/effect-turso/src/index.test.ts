@@ -58,10 +58,13 @@ describe('TursoClient', () => {
   it.effect(
     'rejects multiple connections for in-memory databases',
     Effect.fnUntraced(function* () {
-      const errors = yield* Effect.all([
-        Effect.flip(TursoClient.make<never>({ filename: ':memory:', minConnections: 2 })),
-        Effect.flip(TursoClient.make<never>({ filename: ':memory:', maxConnections: 2 })),
-      ]);
+      const errors = yield* Effect.all(
+        [
+          Effect.flip(TursoClient.make<never>({ filename: ':memory:', minConnections: 2 })),
+          Effect.flip(TursoClient.make<never>({ filename: ':memory:', maxConnections: 2 })),
+        ],
+        { concurrency: 1 }
+      );
 
       for (const error of errors) {
         expect(error).toBeInstanceOf(TursoConfigError);

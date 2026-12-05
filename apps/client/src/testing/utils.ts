@@ -74,7 +74,8 @@ export const setupTestServerWithUsers = Effect.fnUntraced(function* <
   const password = Redacted.make('ha!niceTry');
   const usernames = yield* Effect.forEach(
     Array.makeBy(userCount, (index) => index),
-    (index) => makeUsername(index === 0 ? 'test.admin' : `test.user.${index}`)
+    (index) => makeUsername(index === 0 ? 'test.admin' : `test.user.${index}`),
+    { concurrency: 1 }
   );
   const adminUsername = Array.headNonEmpty(usernames);
   const adminAuthClient = yield* makeAuthClient({ serverUrl });
@@ -127,7 +128,8 @@ export const signInTestServerUsers = Effect.fnUntraced(function* <const UserCoun
       const activeAccountKey = Option.getOrThrow(state);
       const findByKeyResult = yield* accountRepository.findByKey(activeAccountKey);
       return Option.getOrThrow(findByKeyResult);
-    })
+    }),
+    { concurrency: 1 }
   );
 
   if (!Predicate.isTupleOf(accounts, userCount)) {

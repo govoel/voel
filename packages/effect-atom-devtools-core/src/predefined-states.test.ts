@@ -1,5 +1,5 @@
-import { describe, expect, it } from '@effect/vitest';
-import { Effect, Option } from 'effect';
+import { describe, expect, expectTypeOf, it } from '@effect/vitest';
+import { Effect, Function, Option } from 'effect';
 import { Atom, AtomRegistry } from 'effect/reactivity';
 
 import {
@@ -34,8 +34,7 @@ describe('makeWithPredefinedStates', () => {
         { id: PredefinedStateId.make('alternate'), label: 'Alternate', atom: alternate },
       ])
     );
-    const writable: Atom.Writable<number, number> = atom;
-    void writable;
+    expectTypeOf(atom).toExtend<Atom.Writable<number, number>>();
 
     expect(hasPredefinedStates(atom)).toBe(true);
   });
@@ -178,13 +177,7 @@ describe('internal atoms', () => {
 
 const withPredefinedStates = makeWithPredefinedStates({ enabled: true });
 const writableNumber = Atom.make(1);
-const writableWithStringInput = Atom.writable(
-  () => 1,
-  (_context, _value: string) => {
-    void _context;
-    void _value;
-  }
-);
+const writableWithStringInput = Atom.writable<number, string>(() => 1, Function.constVoid);
 const readOnlyNumber = Atom.make(() => 1);
 
 withPredefinedStates(writableNumber, () => [
@@ -197,13 +190,7 @@ withPredefinedStates(writableWithStringInput, () => [
   {
     id: PredefinedStateId.make('valid'),
     label: 'Valid',
-    atom: Atom.writable(
-      () => 2,
-      (_context, _value: string) => {
-        void _context;
-        void _value;
-      }
-    ),
+    atom: Atom.writable<number, string>(() => 2, Function.constVoid),
   },
 ]);
 
@@ -211,13 +198,7 @@ const decoratedWritable = withPredefinedStates(writableWithStringInput, () => [
   {
     id: PredefinedStateId.make('valid'),
     label: 'Valid',
-    atom: Atom.writable(
-      () => 2,
-      (_context, _value: string) => {
-        void _context;
-        void _value;
-      }
-    ),
+    atom: Atom.writable<number, string>(() => 2, Function.constVoid),
   },
 ]);
 if (!hasPredefinedStates(decoratedWritable)) {
@@ -226,8 +207,7 @@ if (!hasPredefinedStates(decoratedWritable)) {
 const state = Option.getOrThrow(
   Option.fromNullishOr(decoratedWritable[PredefinedStatesTypeId].getStates()[0])
 );
-const stateAtom: Atom.Writable<number, string> = state.atom;
-void stateAtom;
+expectTypeOf(state.atom).toExtend<Atom.Writable<number, string>>();
 
 withPredefinedStates(writableNumber, () => [
   // @ts-expect-error A writable decorated atom requires a writable state atom.

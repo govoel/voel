@@ -6,6 +6,7 @@ import {
   Effect,
   Exit,
   Layer,
+  Number,
   Option,
   Predicate,
   ScopedCache,
@@ -73,10 +74,10 @@ export class TursoSyncClient extends CoreTursoSyncClient {
       })
     );
 
-    const busyTimeoutMillis = Math.min(
-      MAX_BUSY_TIMEOUT,
-      Math.max(0, Math.round(Duration.toMillis(Duration.seconds(5))))
-    );
+    const busyTimeoutMillis = Number.clamp(Math.round(Duration.toMillis(Duration.seconds(5))), {
+      minimum: 0,
+      maximum: MAX_BUSY_TIMEOUT,
+    });
     yield* Effect.tryPromise({
       try: async () => db.exec(`PRAGMA busy_timeout = ${busyTimeoutMillis}`),
       catch: (cause) =>
@@ -125,8 +126,8 @@ export class TursoSyncClient extends CoreTursoSyncClient {
       execute: (statement: Effect.Success<ReturnType<typeof prepare>>) => Effect.Effect<A, E, R>;
     }) =>
       unprepared
-        ? Effect.scoped(Effect.flatMap(prepare(sql), execute))
-        : Effect.flatMap(ScopedCache.get(prepareCache, sql), execute);
+        ? prepare(sql).pipe(Effect.flatMap(execute), Effect.scoped)
+        : prepareCache.pipe(ScopedCache.get(sql), Effect.flatMap(execute));
 
     // Statements are cached and mutate their result mode before execution.
     // Serialize access so concurrent uses cannot leak those modes.
@@ -160,24 +161,29 @@ export class TursoSyncClient extends CoreTursoSyncClient {
       }).pipe(Effect.uninterruptible, Semaphore.withPermit(operationSemaphore));
 
     const runRaw = (sql: string, params: ReadonlyArray<unknown>) =>
-      Effect.flatMap(ScopedCache.get(prepareCache, sql), (statement) =>
-        Effect.tryPromise({
-          try: async () => {
-            if (statement.columns().length > 0) {
-              statement.raw(false);
-              return statement.all(...params);
-            }
-            return statement.run(...params);
-          },
-          catch: (cause) =>
-            SqlError.SqlError.make({
-              reason: classifyTursoError(cause, {
-                message: 'Failed to execute statement',
-                operation: 'execute',
+      prepareCache.pipe(
+        ScopedCache.get(sql),
+        Effect.flatMap((statement) =>
+          Effect.tryPromise({
+            try: async () => {
+              if (statement.columns().length > 0) {
+                statement.raw(false);
+                return statement.all(...params);
+              }
+              return statement.run(...params);
+            },
+            catch: (cause) =>
+              SqlError.SqlError.make({
+                reason: classifyTursoError(cause, {
+                  message: 'Failed to execute statement',
+                  operation: 'execute',
+                }),
               }),
-            }),
-        })
-      ).pipe(Effect.uninterruptible, Semaphore.withPermit(operationSemaphore));
+          })
+        ),
+        Effect.uninterruptible,
+        Semaphore.withPermit(operationSemaphore)
+      );
 
     const runValues = ({
       sql,
@@ -267,10 +273,11 @@ export class TursoSyncClient extends CoreTursoSyncClient {
   });
 
   public static readonly layerNoDeps = <R = never>(config: TursoSyncClientOptions<R>) =>
-    Layer.effectContext(
-      Effect.map(this.make(config), (client) =>
+    this.make(config).pipe(
+      Effect.map((client) =>
         Context.make(TursoSyncClient, client).pipe(Context.add(SqlClient.SqlClient, client))
-      )
+      ),
+      Layer.effectContext
     );
 
   public static readonly layer = <R = never>(config: TursoSyncClientOptions<R>) =>

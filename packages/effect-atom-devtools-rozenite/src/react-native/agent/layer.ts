@@ -125,6 +125,8 @@ const AgentToolsRegistrationLayer = Layer.effectDiscard(
   })
 );
 
-export const AgentToolsLayer = Layer.effectDiscard(
-  Layer.build(AgentToolsRegistrationLayer).pipe(Effect.forkScoped)
+export const AgentToolsLayer = AgentToolsRegistrationLayer.pipe(
+  Layer.build,
+  Effect.forkScoped,
+  Layer.effectDiscard
 );

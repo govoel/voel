@@ -28,8 +28,8 @@ bun opensrc path effect-ts/effect-smol
 bun opensrc path effect @expo/ui
 
 # Specific versions
-bun opensrc path effect@4.1.4
-bun opensrc path Effect-TS/effect@effect@4.1.4
+bun opensrc path effect@4.2.0
+bun opensrc path Effect-TS/effect@effect@4.2.0
 opensrc path owner/repo@v1.0.0
 opensrc path owner/repo#main
 ```
