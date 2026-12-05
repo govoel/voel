@@ -7,7 +7,7 @@ import { getDefaultConfig } from 'expo/metro-config';
 import { Env } from './env.mts';
 
 // oxlint-disable-next-line effecttsgo/strict-effect-provide -- this config module is an application entry point
-const env = Effect.runSync(Effect.service(Env).pipe(Effect.provide(Env.layer)));
+const env = Env.pipe(Effect.service, Effect.provide(Env.layer), Effect.runSync);
 
 const config = withRozenite(getDefaultConfig(import.meta.dirname), {
   enabled: env.rozeniteEnabled,

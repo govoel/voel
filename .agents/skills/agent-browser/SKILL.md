@@ -13,10 +13,10 @@ Fast browser automation CLI for AI agents. Chrome/Chromium via CDP with accessib
 This file is a discovery stub, not the usage guide. Before running any `agent-browser` command, load the actual workflow content from the CLI:
 
 ```bash
-bun agent-browser skills get core             # start here — workflows, common patterns, troubleshooting
+bun agent-browser skills get core             # start here: the loop, waits, common tasks, troubleshooting
 ```
 
-Load the references listed by the core guide as needed. Use `bun agent-browser skills get core --full` only when you need all references and templates at once.
+The core guide ends with a table of references to load for detailed commands and flags. Use `bun agent-browser skills get core --full` only when you need every reference at once; it is several times larger.
 
 The CLI serves skill content that always matches the installed version, so instructions never go stale. The content in this stub cannot change between releases, which is why it just points at `skills get core`.
 
@@ -29,9 +29,10 @@ bun agent-browser skills get electron          # Electron desktop apps (VS Code,
 bun agent-browser skills get slack             # Slack workspace automation
 bun agent-browser skills get dogfood           # Exploratory testing / QA / bug hunts
 bun agent-browser skills get derive-client     # Record a HAR, derive a standalone API client for a site
-bun agent-browser skills get webmcp-gen        # Build and validate experimental WebMCP tools for a page
+bun agent-browser skills get webmcp-gen        # Build and validate WebMCP tools for a page
+bun agent-browser skills get modern-web-guidance  # Apply Modern Web Guidance, then verify the page
 bun agent-browser skills get vercel-sandbox    # agent-browser inside Vercel Sandbox microVMs
-bun agent-browser skills get protected-vercel-deployments  # Access protected Vercel deployments
+bun agent-browser skills get vercel            # Protected Vercel deployments and flag overrides
 bun agent-browser skills get agentcore         # AWS Bedrock AgentCore cloud browsers
 ```
 

@@ -36,7 +36,9 @@ const makeManagementTestLayer = () =>
           Atom.initialValue(Atom.runtime.memoMap, memoMap),
         ],
       });
-      return yield* Layer.effectDiscard(Atom.mount(AppRuntime)).pipe(
+      return yield* AppRuntime.pipe(
+        Atom.mount,
+        Layer.effectDiscard,
         Layer.provideMerge(registry),
         (layer) => Layer.buildWithMemoMap(layer, memoMap, scope)
       );
@@ -85,8 +87,10 @@ it.layer(TestServerControllerClient.layer)('library management', (iit) => {
         const server = yield* setupTestServerWithUsers({ userCount: 1 });
         const [account] = yield* signInTestServerUsers(manager, server);
         const client = yield* ApiClientMap.use((clients) => clients.acquire(account.key));
-        const created = yield* Effect.forEach(Array.range(1, 21), (n) =>
-          client.library.create({ payload: createInput(String(n)) })
+        const created = yield* Effect.forEach(
+          Array.range(1, 21),
+          (n) => client.library.create({ payload: createInput(String(n)) }),
+          { concurrency: 1 }
         );
         const query = listLibrariesAtom(account.key);
         yield* Atom.mount(query);

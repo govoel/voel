@@ -59,14 +59,18 @@ export class TestServerControllerClient extends Context.Service<TestServerContro
             Effect.forkScoped
           );
 
-          return yield* Effect.raceFirst(
-            Deferred.await(ready),
-            server.exitCode.pipe(
-              Effect.flatMap((code) =>
-                Effect.die(new Error(`Test server exited before readiness (code ${code})`))
+          return yield* ready.pipe(
+            Deferred.await,
+            Effect.raceFirst(
+              server.exitCode.pipe(
+                Effect.flatMap((code) =>
+                  Effect.die(new Error(`Test server exited before readiness (code ${code})`))
+                )
               )
-            )
-          ).pipe(Effect.timeout('10 seconds'), TestClock.withLive);
+            ),
+            Effect.timeout('10 seconds'),
+            TestClock.withLive
+          );
         }),
       };
     }),

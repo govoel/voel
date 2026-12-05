@@ -53,10 +53,7 @@ export const ExpoAeadLayer = Layer.effect(
   Effect.gen(function* () {
     const { generateKey, encrypt, decrypt } = yield* Aead.Aead;
     const crypto = yield* Effect.promise(async () => import('expo-crypto'));
-    const keys = new WeakMap<
-      Aead.Key,
-      Awaited<ReturnType<typeof crypto.AESEncryptionKey.import>>
-    >();
+    const keys = new WeakMap<Aead.Key, InstanceType<typeof crypto.AESEncryptionKey>>();
     const getNativeKey = Effect.fnUntraced(function* ({
       method,
       key,
@@ -67,6 +64,7 @@ export const ExpoAeadLayer = Layer.effect(
       let nativeKey = keys.get(key);
       if (nativeKey === void 0) {
         const bytes = yield* Aead.toBytes(key);
+        // oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment -- expo-crypto's AES functions accept the native key that `AESEncryptionKey.import` returns.
         nativeKey = yield* Effect.tryPromise({
           try: async () => {
             try {

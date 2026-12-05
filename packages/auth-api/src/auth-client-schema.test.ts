@@ -62,7 +62,7 @@ describe('AuthClientSchema.request', () => {
         return { data: 'ok', error: null };
       },
     });
-    expect(await Effect.runPromise(Effect.flip(request(-1)))).toMatchObject({
+    expect(await request(-1).pipe(Effect.flip, Effect.runPromise)).toMatchObject({
       _tag: 'AuthError',
       reason: { _tag: 'InvalidAuthInputError' },
     });
@@ -102,7 +102,7 @@ describe('AuthClientSchema.request', () => {
         Result: Schema.String,
         execute,
       });
-      expect(await Effect.runPromise(Effect.flip(request()))).toMatchObject({
+      expect(await request().pipe(Effect.flip, Effect.runPromise)).toMatchObject({
         _tag: 'AuthError',
         reason,
       });

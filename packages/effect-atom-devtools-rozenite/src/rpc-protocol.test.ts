@@ -4,6 +4,7 @@ import {
   Deferred,
   Effect,
   Exit,
+  Number,
   Option,
   Queue,
   Random,
@@ -299,19 +300,17 @@ describe('Rozenite RPC session reload integration', () => {
 
           const handlers = ReloadTestRpc.toLayer({
             Events: () =>
-              Stream.unwrap(
-                Ref.updateAndGet(handlerCount, (count) => count + 1).pipe(
-                  Effect.map((handlerId) =>
-                    Stream.make(`event-${handlerId}`).pipe(
-                      Stream.concat(Stream.never),
-                      Stream.ensuring(
-                        handlerId === 1
-                          ? Deferred.succeed(firstHandlerFinalized, true)
-                          : Effect.void
-                      )
+              handlerCount.pipe(
+                Ref.updateAndGet(Number.increment),
+                Effect.map((handlerId) =>
+                  Stream.make(`event-${handlerId}`).pipe(
+                    Stream.concat(Stream.never),
+                    Stream.ensuring(
+                      handlerId === 1 ? Deferred.succeed(firstHandlerFinalized, true) : Effect.void
                     )
                   )
-                )
+                ),
+                Stream.unwrap
               ),
           });
 
@@ -364,17 +363,17 @@ describe('Rozenite RPC session reload integration', () => {
 
         const handlers = ReloadTestRpc.toLayer({
           Events: () =>
-            Stream.unwrap(
-              Ref.updateAndGet(handlerCount, (count) => count + 1).pipe(
-                Effect.map((handlerId) =>
-                  Stream.make(`event-${handlerId}`).pipe(
-                    Stream.concat(Stream.never),
-                    Stream.ensuring(
-                      handlerId === 1 ? Deferred.succeed(firstHandlerFinalized, true) : Effect.void
-                    )
+            handlerCount.pipe(
+              Ref.updateAndGet(Number.increment),
+              Effect.map((handlerId) =>
+                Stream.make(`event-${handlerId}`).pipe(
+                  Stream.concat(Stream.never),
+                  Stream.ensuring(
+                    handlerId === 1 ? Deferred.succeed(firstHandlerFinalized, true) : Effect.void
                   )
                 )
-              )
+              ),
+              Stream.unwrap
             ),
         });
 

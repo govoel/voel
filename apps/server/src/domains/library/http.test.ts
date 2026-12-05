@@ -55,10 +55,7 @@ const testLayer = LibraryHandlersLayerNoDeps.pipe(
   Layer.provideMerge(TestScheduler.layer)
 );
 
-const wireTestLayer = ApiRoutesLayerNoDeps.pipe(
-  Layer.provideMerge(LibraryService.layerNoDeps.pipe(Layer.provideMerge(testDependenciesLayer))),
-  Layer.provideMerge(HttpRouter.layer)
-);
+const wireTestLayer = LibraryService.layerNoDeps.pipe(Layer.provideMerge(testDependenciesLayer));
 
 const createInput = (
   name: string,
@@ -431,8 +428,8 @@ const makeWireTransport = Effect.fnUntraced(function* (
   const headers = Option.isSome(user)
     ? (yield* makeAuthedClient(user.value)).headers
     : Headers.empty;
-  const toHttpEffectResult = yield* HttpRouter.toHttpEffect(Layer.empty);
-  const handler = HttpEffect.toWebHandler(toHttpEffectResult);
+  const app = yield* HttpRouter.toHttpEffect(ApiRoutesLayerNoDeps);
+  const handler = HttpEffect.toWebHandler(app);
   const http = HttpClient.make((request, _url, signal) =>
     HttpClientRequest.toWeb(request, { signal }).pipe(
       Effect.flatMap((webRequest) => Effect.promise(async () => handler(webRequest))),

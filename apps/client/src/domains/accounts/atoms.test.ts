@@ -108,7 +108,9 @@ const TestAccountsAtomsLayer = Layer.fromBuild(
       scheduleTask,
     });
 
-    return yield* Layer.effectDiscard(Atom.mount(AppRuntime)).pipe(
+    return yield* AppRuntime.pipe(
+      Atom.mount,
+      Layer.effectDiscard,
       Layer.provideMerge(registryLayer),
       (layer) => Layer.buildWithMemoMap(layer, memoMap, scope)
     );
@@ -429,7 +431,7 @@ describe('accountsSheetAtom', () => {
               throw new Error(`Unexpected request: ${requestUrl.toString()}`);
             }
 
-            return runPromise(Deferred.await(getSessionResponse));
+            return getSessionResponse.pipe(Deferred.await, runPromise);
           });
           yield* Effect.addFinalizer(() =>
             Effect.sync(() => {

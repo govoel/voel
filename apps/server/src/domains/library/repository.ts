@@ -16,7 +16,10 @@ class LibraryRow extends Schema.Struct({
   type: Schema.toEncoded(Library.fields.type),
   name: Schema.toEncoded(Library.fields.name),
   storagePluginId: Schema.toEncoded(Library.fields.storagePluginId),
-  storagePluginSettings: Schema.fromJsonString(Schema.toEncoded(StoragePluginSettingsPersisted)),
+  storagePluginSettings: StoragePluginSettingsPersisted.pipe(
+    Schema.toEncoded,
+    Schema.fromJsonString
+  ),
 }).pipe(
   Schema.decodeTo(
     Schema.Struct({

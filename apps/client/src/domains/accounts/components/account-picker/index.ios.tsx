@@ -38,7 +38,7 @@ export const AccountPicker = ({
           keyExtractor={(account) => Effect.runSync(AccountKey.encodeIdentity(account.key))}>
           {({ item }) => (
             <Button
-              modifiers={[tint('primary'), disabled(AsyncResult.isWaiting(setActiveAccount))]}
+              modifiers={[tint('primary'), setActiveAccount.pipe(AsyncResult.isWaiting, disabled)]}
               onPress={() => {
                 void selectAccount({
                   input: item.key,

@@ -120,7 +120,7 @@ export class AuthClient extends Context.Service<AuthClient>()('@repo/auth-api/cl
             }
 
             if (waiting) {
-              return AsyncResult.waitingFrom(Option.some(previous));
+              return previous.pipe(Option.some, AsyncResult.waitingFrom);
             }
 
             const session = Option.fromNullishOr(state.data);

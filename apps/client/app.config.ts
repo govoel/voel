@@ -1,7 +1,7 @@
 // oxlint-disable-next-line import/no-nodejs-modules, effecttsgo/node-builtin-import
 import { readFileSync } from 'node:fs';
 
-import { Array, Effect, Match, Option, String, pipe } from 'effect';
+import { Array, Effect, Match, Number, Option, String, pipe } from 'effect';
 import expoBuildProperties from 'expo-build-properties/plugin';
 import expoFont from 'expo-font/plugin';
 import expoImage from 'expo-image/plugin';
@@ -50,8 +50,16 @@ const getExpoUiAndroidDependencyVersion = (coordinate: `${string}:${string}`) =>
     () => new Error(`Could not find ${coordinate} in @expo/ui android/build.gradle`)
   );
   const dependency = pipe(expoUiAndroidBuildGradle, String.slice(dependencyStart));
-  const dependencyEnd = Math.min(
-    ...Array.getSomes(Array.map(["'", '"'], (quote) => pipe(dependency, String.indexOf(quote))))
+  const dependencyEnd = pipe(
+    ["'", '"'],
+    Array.map((quote) => pipe(dependency, String.indexOf(quote))),
+    Array.getSomes,
+    Array.match({
+      onEmpty: () => {
+        throw new Error(`Could not find the end of ${coordinate} in @expo/ui android/build.gradle`);
+      },
+      onNonEmpty: Array.min(Number.Order),
+    })
   );
 
   return pipe(dependency, String.slice(0, dependencyEnd));
@@ -98,7 +106,7 @@ project(':expo') {
 
 export default function app({ config }: ConfigContext): ExpoConfig {
   // oxlint-disable-next-line effecttsgo/strict-effect-provide -- this config function is an application entry point
-  const env = Effect.runSync(Effect.service(Env).pipe(Effect.provide(Env.layer)));
+  const env = Env.pipe(Effect.service, Effect.provide(Env.layer), Effect.runSync);
 
   return withExpoInlineComposeModules({
     ...config,

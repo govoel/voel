@@ -17,13 +17,13 @@
     "test": "bun test"
   },
   "dependencies": {
-    "@better-auth/expo": "1.7.21",
-    "better-auth": "1.7.21",
-    "effect": "4.1.4"
+    "@better-auth/expo": "1.7.29",
+    "better-auth": "1.7.29",
+    "effect": "4.2.0"
   },
   "devDependencies": {
     "@repo/tsconfig": "workspace:*",
-    "bun-types": "1.4.4",
+    "bun-types": "1.4.5",
     "typescript": "7.0.2"
   }
 }

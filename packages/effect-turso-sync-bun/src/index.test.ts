@@ -356,7 +356,9 @@ describe('TursoSyncClient', () => {
         const exit = yield* Fiber.join(queued);
         expect(Exit.isFailure(exit)).toBe(true);
         if (Exit.isFailure(exit)) {
-          expect(Option.getOrThrow(Cause.findErrorOption(exit.cause))._tag).toBe('TimeoutError');
+          expect(exit.cause.pipe(Cause.findErrorOption, Option.getOrThrow)._tag).toBe(
+            'TimeoutError'
+          );
         }
       }).pipe(Effect.ensuring(Deferred.succeed(release, true)));
 

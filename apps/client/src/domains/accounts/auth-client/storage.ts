@@ -42,7 +42,7 @@ export const makeAccountAuthStorage = Effect.fnUntraced(function* (key: AccountK
   yield* Effect.acquireRelease(
     Effect.sync(() =>
       reactivity.registerUnsafe(['account'], () => {
-        runSync(Cache.invalidateAll(cache));
+        runSync(cache.pipe(Cache.invalidateAll));
       })
     ),
     Effect.sync
@@ -51,7 +51,7 @@ export const makeAccountAuthStorage = Effect.fnUntraced(function* (key: AccountK
   return {
     getItem: synchronousAccess,
     setItem: synchronousAccess,
-    getItemAsync: async (name) => runPromise(Cache.get(cache, name)),
+    getItemAsync: async (name) => cache.pipe(Cache.get(name), runPromise),
     setItemAsync: async (name, value) =>
       runPromise(
         repository

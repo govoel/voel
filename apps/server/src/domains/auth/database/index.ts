@@ -59,24 +59,22 @@ export class AuthDatabase extends Context.Service<AuthDatabase>()(
 ) {
   public static readonly layerNoDeps = AuthMigrations.layer.pipe(
     Layer.provideMerge(
-      Layer.effect(
-        this,
-        Effect.service(ApiConfig).pipe(
-          Effect.flatMap((config) => this.make({ filename: config.db.authFilename }))
-        )
+      ApiConfig.pipe(
+        Effect.service,
+        Effect.flatMap((config) => this.make({ filename: config.db.authFilename })),
+        Layer.effect(this)
       )
     ),
     Layer.provide(
-      Layer.effect(
-        SqlClient.SqlClient,
-        Effect.service(ApiConfig).pipe(
-          Effect.flatMap((config) => TursoClient.make({ filename: config.db.authFilename })),
-          Effect.catchTags({
-            SqlError: (cause) => DatabaseInitializationError.make({ cause, database: 'auth' }),
-            TursoConfigError: (cause) =>
-              DatabaseInitializationError.make({ cause, database: 'auth' }),
-          })
-        )
+      ApiConfig.pipe(
+        Effect.service,
+        Effect.flatMap((config) => TursoClient.make({ filename: config.db.authFilename })),
+        Effect.catchTags({
+          SqlError: (cause) => DatabaseInitializationError.make({ cause, database: 'auth' }),
+          TursoConfigError: (cause) =>
+            DatabaseInitializationError.make({ cause, database: 'auth' }),
+        }),
+        Layer.effect(SqlClient.SqlClient)
       )
     )
   );

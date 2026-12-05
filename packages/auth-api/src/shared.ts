@@ -142,7 +142,7 @@ export class AuthListUsersInput extends Schema.Struct({
 export class AuthUpdateUserInput extends Schema.Struct({
   name: Schema.optional(NameInput),
   username: Schema.optional(UsernameInput),
-  image: Schema.optional(Schema.NullOr(Schema.String)),
+  image: Schema.String.pipe(Schema.NullOr, Schema.optional),
 }) {}
 
 export class AuthChangePasswordInput extends Schema.Struct({

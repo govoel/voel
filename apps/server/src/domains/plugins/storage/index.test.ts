@@ -90,21 +90,30 @@ const settingsLayer = Layer.succeed(StoragePluginSettings, {
   decodeFormSubmission: () => Effect.succeed(request.settings),
 });
 
-const snapshotMetadata = Effect.all({
-  annotations: References.CurrentLogAnnotations,
-  spans: References.CurrentLogSpans,
-  level: References.CurrentLogLevel,
-});
+const snapshotMetadata = Effect.all(
+  {
+    annotations: References.CurrentLogAnnotations,
+    spans: References.CurrentLogSpans,
+    level: References.CurrentLogLevel,
+  },
+  { concurrency: 1 }
+);
 
-const snapshotContext = Effect.all({
-  metadata: snapshotMetadata,
-  services: Effect.all({
-    privateService: Effect.serviceOption(PrivateService),
-    moduleMap: Effect.serviceOption(StoragePluginModuleMap),
-    sharedModuleMap: Effect.serviceOption(PluginModuleMap),
-    builder: Effect.serviceOption(StoragePluginBuilder),
-  }),
-});
+const snapshotContext = Effect.all(
+  {
+    metadata: snapshotMetadata,
+    services: Effect.all(
+      {
+        privateService: Effect.serviceOption(PrivateService),
+        moduleMap: Effect.serviceOption(StoragePluginModuleMap),
+        sharedModuleMap: Effect.serviceOption(PluginModuleMap),
+        builder: Effect.serviceOption(StoragePluginBuilder),
+      },
+      { concurrency: 1 }
+    ),
+  },
+  { concurrency: 1 }
+);
 
 const noPrivateServices = {
   privateService: Option.none(),
@@ -790,10 +799,13 @@ it.effect(
                     name: 'directory',
                     label: 'Directory',
                     placeholder: '',
-                    initialValue: Option.match(Option.filter(current, Predicate.isString), {
-                      onNone: () => '',
-                      onSome: (value) => value,
-                    }),
+                    initialValue: current.pipe(
+                      Option.filter(Predicate.isString),
+                      Option.match({
+                        onNone: () => '',
+                        onSome: (value) => value,
+                      })
+                    ),
                   },
                 ],
               } satisfies typeof StoragePluginSettingsForms.Encoded;
