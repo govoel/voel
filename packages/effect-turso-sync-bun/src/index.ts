@@ -240,9 +240,6 @@ export class TursoSyncClient extends CoreTursoSyncClient {
         return Stream.die('executeStream not implemented');
       },
       executeBatch(statements) {
-        // Holds the operation permit for the whole batch so nothing else runs
-        // between its statements. Inside `withTransaction` the batch runs in a
-        // savepoint, so a failure only undoes the batch's own statements.
         return Effect.suspend(() => {
           const nested = db.inTransaction;
           const savepoint = 'effect_turso_batch';

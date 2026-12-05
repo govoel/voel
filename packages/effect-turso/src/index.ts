@@ -339,9 +339,6 @@ export class TursoClient extends Context.Service<TursoClient>()('@repo/effect-tu
             : runStream(sql, params);
         },
         executeBatch(statements) {
-          // Holds the operation permit for the whole batch so nothing else runs
-          // between its statements. Inside `withTransaction` the batch runs in a
-          // savepoint, so a failure only undoes the batch's own statements.
           return Effect.suspend(() => {
             const nested = db.inTransaction;
             const savepoint = 'effect_turso_batch';

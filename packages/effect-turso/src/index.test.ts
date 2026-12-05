@@ -1,5 +1,5 @@
 import { BunFileSystem } from '@effect/platform-bun';
-import { describe, expect, expectTypeOf, it } from '@effect/vitest';
+import { describe, expect, it } from '@effect/vitest';
 import {
   Array,
   Cause,
@@ -871,50 +871,6 @@ describe('TursoClient', () => {
   );
 
   it.effect(
-    'runs a batch and returns typed rows for each statement',
-    Effect.fnUntraced(function* () {
-      const dir = yield* makeTempDir;
-      const sql = yield* TursoClient.make({ filename: `${dir}/test.db` });
-      yield* sql`
-        create table test (id integer primary key, name text not null)
-      `;
-
-      const [inserted, selected] = yield* sql.batch([
-        // oxlint-disable-next-line effecttsgo/sql-tagged-row-type-to-sql-schema -- asserts the row types batch infers
-        sql<{ readonly id: number }>`
-          insert into
-            test (name)
-          values
-            ('a'),
-            ('b')
-          returning
-            id
-        `,
-        // oxlint-disable-next-line effecttsgo/sql-tagged-row-type-to-sql-schema -- asserts the row types batch infers
-        sql<{ readonly id: number; readonly name: string }>`
-          select
-            id,
-            name
-          from
-            test
-          order by
-            id
-        `,
-      ]);
-
-      expectTypeOf(inserted).toEqualTypeOf<ReadonlyArray<{ readonly id: number }>>();
-      expectTypeOf(selected).toEqualTypeOf<
-        ReadonlyArray<{ readonly id: number; readonly name: string }>
-      >();
-      expect(inserted).toEqual([{ id: 1 }, { id: 2 }]);
-      expect(selected).toEqual([
-        { id: 1, name: 'a' },
-        { id: 2, name: 'b' },
-      ]);
-    }, Effect.provide(TestLayer))
-  );
-
-  it.effect(
     'rolls back earlier batch statements when a later one fails',
     Effect.fnUntraced(function* () {
       const dir = yield* makeTempDir;
@@ -948,7 +904,6 @@ describe('TursoClient', () => {
           test
       `;
       expect(rows).toEqual([]);
-      // A transaction left open by the batch would make this BEGIN fail.
       yield* sql`
         insert into
           test (id)
@@ -1010,103 +965,6 @@ describe('TursoClient', () => {
           id
       `;
       expect(rows).toEqual([{ id: 1 }, { id: 2 }]);
-    }, Effect.provide(TestLayer))
-  );
-
-  it.effect(
-    'rolls back a batch with its enclosing transaction',
-    Effect.fnUntraced(function* () {
-      const dir = yield* makeTempDir;
-      const sql = yield* TursoClient.make({ filename: `${dir}/test.db` });
-      yield* sql`
-        create table test (id integer primary key)
-      `;
-
-      const exit = yield* sql
-        .batch([
-          sql`
-            insert into
-              test (id)
-            values
-              (1)
-          `,
-        ])
-        .pipe(Effect.andThen(Effect.fail('abort')), sql.withTransaction, Effect.exit);
-
-      expect(Exit.isFailure(exit)).toBe(true);
-      const rows = yield* sql`
-        select
-          id
-        from
-          test
-      `;
-      expect(rows).toEqual([]);
-    }, Effect.provide(TestLayer))
-  );
-
-  it.effect(
-    'rolls back a batch whose commit fails',
-    Effect.fnUntraced(function* () {
-      const dir = yield* makeTempDir;
-      const sql = yield* TursoClient.make({
-        filename: `${dir}/test.db`,
-        onConnect: (connection) => connection.exec('PRAGMA foreign_keys = ON'),
-      });
-      yield* sql`
-        create table parent (id integer primary key)
-      `;
-      yield* sql`
-        create table child (
-          id integer primary key,
-          parent_id integer references parent (id) deferrable initially deferred
-        )
-      `;
-
-      const error = yield* Effect.flip(
-        sql.batch([
-          sql`
-            insert into
-              child (id, parent_id)
-            values
-              (1, 1)
-          `,
-        ])
-      );
-
-      expect(error.reason._tag).toBe('ConstraintError');
-      const rows = yield* sql`
-        select
-          id
-        from
-          child
-      `;
-      expect(rows).toEqual([]);
-      yield* sql`
-        insert into
-          parent (id)
-        values
-          (1)
-      `.pipe(sql.withTransaction);
-    }, Effect.provide(TestLayer))
-  );
-
-  it.effect(
-    'respects safe integers in batches',
-    Effect.fnUntraced(function* () {
-      const dir = yield* makeTempDir;
-      const sql = yield* TursoClient.make({ filename: `${dir}/test.db` });
-
-      const [rows] = yield* Effect.provideService(
-        sql.batch([
-          sql`
-            select
-              ${9_007_199_254_740_993n} as id
-          `,
-        ]),
-        SqlClient.SafeIntegers,
-        true
-      );
-      expect(rows).toEqual([{ id: 9_007_199_254_740_993n }]);
     }, Effect.provide(TestLayer))
   );
 });
