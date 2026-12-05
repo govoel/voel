@@ -6,7 +6,6 @@ export const materialSeedColor = '#00AAFF';
 
 export const useMaterialColors = () => useExpoMaterialColors({ seedColor: materialSeedColor });
 
-// Registered as one family with every weight and italic face by the `expo-font` plugin in `app.config.ts`.
 export const materialFontFamily = 'Google Sans';
 
 export const materialFonts = {
