@@ -14,5 +14,11 @@
     "builtin": true,
     "node": true
   },
-  "overrides": [{ "files": ["./fingerprint.config.cjs"], "rules": { "import/unambiguous": "off" } }]
+  "overrides": [
+    { "files": ["./fingerprint.config.cjs"], "rules": { "import/unambiguous": "off" } },
+    {
+      "files": ["src/native-ui/**"],
+      "rules": { "effecttsgo/unstable-api-usage": "off" }
+    }
+  ]
 }
