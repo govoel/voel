@@ -14,5 +14,10 @@
     "builtin": true,
     "node": true
   },
-  "overrides": [{ "files": ["./fingerprint.config.cjs"], "rules": { "import/unambiguous": "off" } }]
+  "overrides": [
+    {
+      "files": ["./babel.config.cjs", "./fingerprint.config.cjs"],
+      "rules": { "import/unambiguous": "off" }
+    }
+  ]
 }

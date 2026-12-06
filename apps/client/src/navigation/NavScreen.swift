@@ -7,7 +7,6 @@ final class NavScreenController: UIViewController {
 
   override func viewDidLayoutSubviews() {
     super.viewDidLayoutSubviews()
-    screen?.frame = view.bounds
     attachContentScrollView()
   }
 
@@ -75,7 +74,8 @@ final class NavScreenView: ExpoView {
   required init(appContext: AppContext? = nil) {
     super.init(appContext: appContext)
     controller.screen = self
-    controller.view.backgroundColor = .systemBackground
+    controller.view = self
+    backgroundColor = .systemBackground
     controller.navigationItem.backButtonDisplayMode = .minimal
   }
 

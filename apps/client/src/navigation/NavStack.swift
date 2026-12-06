@@ -39,7 +39,6 @@ final class NavStackView: ExpoView, UINavigationControllerDelegate {
       return
     }
     screen.stack = self
-    screen.controller.view.addSubview(screen)
     screens.insert(screen, at: min(index, screens.count))
     scheduleUpdate()
   }
@@ -52,6 +51,8 @@ final class NavStackView: ExpoView, UINavigationControllerDelegate {
     screen.stack = nil
     // Fabric requires an unmounted view to have no superview.
     screen.removeFromSuperview()
+    // The screen and its controller retain each other.
+    screen.controller.view = nil
     scheduleUpdate()
   }
 
