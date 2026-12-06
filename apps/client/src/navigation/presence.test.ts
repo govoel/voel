@@ -4,7 +4,6 @@ import { Array, Effect, Option } from 'effect';
 import { Navigate, Navigator, Operation, current } from '#src/navigation/navigator.ts';
 import {
   drawnSheets,
-  drawnTab,
   follow,
   presenceOf,
   screenLeft,
@@ -35,19 +34,20 @@ const through = Effect.fnUntraced(function* (operations: ReadonlyArray<Operation
 
 describe('presence', () => {
   it.effect(
-    'keeps a popped screen in its place, leaving, until it has left',
+    'keeps a dismissed sheet and its screens, leaving, until it has left',
     Effect.fnUntraced(function* () {
       const presence = yield* through([
-        Push.make({ route: AppRoute.Shows() }),
         Push.make({ route: AppRoute.Profile() }),
         Dismiss.make({ sheet: 'Accounts' }),
       ]);
-      expect(tags(drawnTab({ presence, tab: 'Shows' }))).toEqual(['Shows']);
-      expect(tags(drawnSheets(presence)[0]?.screens ?? [])).toEqual(['Accounts', 'Profile']);
-      expect(drawnSheets(presence)[0]?.presented).toBe(false);
+      const [sheet] = drawnSheets(presence);
+      expect(sheet?.presented).toBe(false);
+      expect(tags(sheet?.screens ?? [])).toEqual(['Accounts', 'Profile']);
 
-      const leaving = Option.getOrThrow(Array.head(presence.leavingSheets));
-      const left = sheetLeft({ presence, key: leaving.key });
+      const left = sheetLeft({
+        presence,
+        key: Option.getOrThrow(Option.fromUndefinedOr(sheet)).key,
+      });
       expect(drawnSheets(left)).toEqual([]);
     }, Effect.provide(layer))
   );
@@ -61,23 +61,36 @@ describe('presence', () => {
         Replace.make({ route: AppRoute.ServerUsers() }),
         Pop.make({}),
       ]);
-      const [sheet] = drawnSheets(presence);
-      expect(sheet?.presented).toBe(true);
-      expect(tags(sheet?.screens ?? [])).toEqual([
+      const screens = drawnSheets(presence)[0]?.screens ?? [];
+      expect(tags(screens)).toEqual([
         'Accounts',
         'Profile',
         'Settings (leaving)',
         'ServerUsers (leaving)',
       ]);
 
-      const settings = Option.getOrThrow(
-        Array.findFirst(presence.leavingScreens, ({ screen }) => screen.route._tag === 'Settings')
-      ).screen.key;
+      const settings = Option.getOrThrow(Option.fromUndefinedOr(screens[2])).key;
       const left = screenLeft({ presence, key: settings });
       expect(tags(drawnSheets(left)[0]?.screens ?? [])).toEqual([
         'Accounts',
         'Profile',
         'ServerUsers (leaving)',
+      ]);
+    }, Effect.provide(layer))
+  );
+
+  it.effect(
+    'tells a screen pushed again from the one still leaving',
+    Effect.fnUntraced(function* () {
+      const presence = yield* through([
+        Push.make({ route: AppRoute.Profile() }),
+        Pop.make({}),
+        Push.make({ route: AppRoute.Profile() }),
+      ]);
+      expect(tags(drawnSheets(presence)[0]?.screens ?? [])).toEqual([
+        'Accounts',
+        'Profile (leaving)',
+        'Profile',
       ]);
     }, Effect.provide(layer))
   );

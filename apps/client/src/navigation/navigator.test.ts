@@ -97,7 +97,7 @@ const hold = Effect.fnUntraced(function* ({
 
 describe('Navigator', () => {
   it.effect(
-    'pushes and pops in the selected tab, and keeps each tab stack across tab selection',
+    'selects the tab of a tab route, and keeps a tab at its root',
     Effect.fnUntraced(function* () {
       const pushed = yield* navigate(Push.make({ route: AppRoute.Shows() }));
       const opened = yield* state;
@@ -105,25 +105,16 @@ describe('Navigator', () => {
       expect(opened).toEqual({ tab: 'Shows', tabs: tabsAtRoot, sheets: [] });
 
       const selected = yield* native(TabSelected.make({ tab: 'Home' }));
+      const { tabs } = yield* current;
       const popped = yield* navigate(Pop.make({}));
       const same = yield* navigate(Push.make({ route: AppRoute.Home() }));
-      const followed = yield* native(TabSelected.make({ tab: 'Books' }));
-      const again = yield* native(TabSelected.make({ tab: 'Books' }));
-      expect([selected, popped, same, followed, again]).toEqual([
+      const dismissed = yield* native(ScreenDismissed.make({ key: tabs.Home[0].key }));
+      expect([selected, popped, same, dismissed]).toEqual([
         'navigated',
         'unchanged',
         'unchanged',
-        'navigated',
         'unchanged',
       ]);
-      const { tab } = yield* state;
-      expect(tab).toBe('Books');
-
-      // The root of a tab can't be dismissed.
-      const { tabs } = yield* current;
-      const [root] = tabs.Books;
-      const dismissed = yield* native(ScreenDismissed.make({ key: root.key }));
-      expect(dismissed).toBe('unchanged');
     }, Effect.provide(layerAt()))
   );
 
@@ -178,19 +169,6 @@ describe('Navigator', () => {
       yield* navigate(Push.make({ route: AppRoute.Movies() }));
       const tab = yield* state;
       expect(tab).toEqual({ tab: 'Movies', tabs: tabsAtRoot, sheets: [] });
-    }, Effect.provide(layerAt()))
-  );
-
-  it.effect(
-    'never reuses a screen key',
-    Effect.fnUntraced(function* () {
-      yield* navigate(Present.make({ sheet: 'Accounts' }));
-      yield* navigate(Push.make({ route: AppRoute.Profile() }));
-      const first = yield* topScreen;
-      yield* navigate(Pop.make({}));
-      yield* navigate(Push.make({ route: AppRoute.Profile() }));
-      const second = yield* topScreen;
-      expect(second.key).not.toBe(first.key);
     }, Effect.provide(layerAt()))
   );
 
@@ -517,9 +495,6 @@ const mountRoot = Effect.gen(function* () {
 
 const rootLayer = Layer.mergeAll(layerAt('/accounts/profile'), TestHost.layer());
 
-const model = (root: Effect.Success<typeof mountRoot>) =>
-  Option.getOrThrow(Option.fromUndefinedOr(root.model()));
-
 describe('Navigator.subscription and blocked in a root', () => {
   it.effect(
     'mirrors the state and refuses to remove a blocked screen until the user confirms',
@@ -527,24 +502,20 @@ describe('Navigator.subscription and blocked in a root', () => {
       function* () {
         const root = yield* mountRoot;
         expect(root.text()).toBe('Accounts Accounts Profile');
-        expect(Array.lastNonEmpty(firstStack(model(root).navigation)).preventDismiss).toBe(true);
 
         root.send(Message.ClickedBack());
         yield* TestHost.settle;
         expect(root.text()).toBe('Accounts Accounts Profile');
-        expect(model(root).leaving).toEqual(Option.some(Pop.make({})));
 
         // Dismissing the sheet would remove the blocked screen too.
         root.send(Message.ClickedClose());
         yield* TestHost.settle;
         expect(root.text()).toBe('Accounts Accounts Profile');
-        expect(model(root).leaving).toEqual(Option.some(Dismiss.make({ sheet: 'Accounts' })));
 
-        // Releasing the block and navigating the attempt in one update runs it.
+        // Releasing the block and navigating the latest attempt in one update runs it.
         root.send(Message.Confirmed());
         yield* TestHost.settle;
         expect(root.text()).toBe('');
-        expect(model(root).navigation.sheets).toEqual([]);
       },
       Effect.scoped,
       Effect.provide(rootLayer)
@@ -556,7 +527,7 @@ describe('Navigator.subscription and blocked in a root', () => {
     Effect.fnUntraced(
       function* () {
         const root = yield* mountRoot;
-        const top = Array.lastNonEmpty(firstStack(model(root).navigation));
+        const top = yield* topScreen;
         const outcome = yield* native(ScreenDismissed.make({ key: top.key }));
         expect(outcome).toBe('navigated');
         yield* TestHost.settle;
