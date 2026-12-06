@@ -67,8 +67,8 @@ const sheetStack = Effect.map(current, bottomSheetStack);
 const topScreen = Effect.map(sheetStack, Array.lastNonEmpty);
 const rootScreen = Effect.map(sheetStack, Array.headNonEmpty);
 
-const layerAt = (initialUrl?: string) =>
-  Navigator.layerTest({ initialUrl: Option.fromUndefinedOr(initialUrl) });
+const layerAt = (initialPath?: string) =>
+  Navigator.layerTest({ initialPath: Option.fromUndefinedOr(initialPath) });
 
 const hold = Effect.fnUntraced(function* ({
   key,

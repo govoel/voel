@@ -9,11 +9,8 @@ type Owner = typeof Owner.Type;
 
 class LeavingScreen extends Schema.Struct({ owner: Owner, screen: Screen }) {}
 
-/**
- * What the native containers draw: the navigation, and the screens and sheets it removed that native
- * still animates out. Fabric unmounts a removed view's children at once, so a screen or sheet stays
- * mounted, marked leaving, until native reports its exit transition ended.
- */
+// Fabric unmounts a removed view's children at once, so a removed screen or sheet stays mounted,
+// leaving, until native reports its exit transition ended.
 export class Presence extends Schema.Struct({
   navigation: Navigation,
   leavingScreens: Schema.Array(LeavingScreen),
@@ -33,7 +30,6 @@ const removed = ({ owner, before, after }: { owner: Owner; before: Stack; after:
   );
 };
 
-/** Moves to `navigation`, keeping the screens and sheets it removed as leaving. */
 export const follow = ({
   presence,
   navigation,
@@ -81,7 +77,6 @@ export const screenLeft = ({
   leavingScreens: Array.filter(presence.leavingScreens, ({ screen }) => screen.key !== key),
 });
 
-/** Drops a sheet whose dismissal ended, with the screens leaving it. */
 export const sheetLeft = ({
   presence,
   key,
@@ -126,7 +121,6 @@ const drawn = ({
 export const drawnTab = ({ presence, tab }: { presence: typeof Presence.Type; tab: Tab }) =>
   drawn({ stack: presence.navigation.tabs[tab], owner: Owner.cases.Tab.make({ tab }), presence });
 
-/** The sheets as native draws them, in the order they were presented, each with its stack. */
 export const drawnSheets = (presence: typeof Presence.Type) =>
   Array.map(
     Array.sort(

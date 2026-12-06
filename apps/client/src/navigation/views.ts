@@ -5,6 +5,8 @@ import { defineExpoView } from '#src/expo-ui/expo-view.ts';
 import { ScreenKey } from '#src/navigation/navigator.ts';
 import type { Tab } from '#src/navigation/routes.ts';
 
+type SfSymbolName = string;
+
 const fill = { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 } as const;
 
 const navStackBase = defineExpoView<
@@ -15,16 +17,6 @@ const navStackBase = defineExpoView<
   'navigation.stack'
 >({ tag: 'navigation.stack', module: 'NavStack' });
 
-/**
- * A native stack: a UINavigationController on iOS, a Navigation 3 `NavDisplay` on Android. Its
- * children are `NavScreen`s, bottom first, and JS owns their order.
- *
- * - Native pushes and pops to the screens that aren't `leaving`, after each mount transaction.
- * - The user going back (back button, swipe, predictive or system back) pops natively first and
- *   reports `dismissed`. JS removes the screen without another pop.
- * - A `leaving` screen stays mounted while native animates it out, then native reports
- *   `transitionEnd` and JS unmounts it.
- */
 export const NavStack = <Msg>(
   _h: Native.H<Msg>,
   {
@@ -47,13 +39,6 @@ const navScreenBase = defineExpoView<
   'navigation.screen'
 >({ tag: 'navigation.screen', module: 'NavScreen' });
 
-/**
- * One screen of a `NavStack`, with its header: a `UINavigationItem` on iOS, a top app bar on
- * Android.
- *
- * `preventDismiss` disables the back button, swipe-back and predictive back; going back sends
- * `dismissPrevented` instead.
- */
 export const NavScreen = <Msg>(
   _h: Native.H<Msg>,
   {
@@ -69,10 +54,9 @@ export const NavScreen = <Msg>(
     readonly title: string;
     readonly leaving: boolean;
     readonly preventDismiss: boolean;
-    /** Header buttons. `icon` is an SF Symbol on iOS; Android draws the screen's `item:<id>` slot. */
     readonly trailingItems: ReadonlyArray<{
       readonly id: string;
-      readonly icon: string;
+      readonly icon: SfSymbolName;
       readonly label: string;
     }>;
     readonly onItemPress: (id: string) => Msg;
@@ -102,26 +86,14 @@ const navTabsBase = defineExpoView<
   'navigation.tabs'
 >({ tag: 'navigation.tabs', module: 'NavTabs' });
 
-/**
- * One tab. `icon` and `selectedIcon` are SF Symbols on iOS, where a `search` tab is the system's
- * search tab and draws its own icon. Android draws the children of the tabs' `icon:<key>` slot.
- */
 export interface TabItem {
   readonly key: Tab;
   readonly title: string;
-  readonly icon: string;
-  readonly selectedIcon: string;
+  readonly icon: SfSymbolName;
+  readonly selectedIcon: SfSymbolName;
   readonly search: boolean;
 }
 
-/**
- * The tab bar: a `UITabBarController` on iOS, a `ShortNavigationBar` on Android. Its children are
- * one `NavStack` per tab, in the order of `tabs`.
- *
- * Selection: the user selecting a tab counts a selection and reports `tabSelected` with the count.
- * Native shows `selected` only when `counter` is at least its count, so props sent before the user's
- * latest selection don't undo it. Tapping the selected tab reports `tabReselected`.
- */
 export const NavTabs = <Msg>(
   _h: Native.H<Msg>,
   {
@@ -155,14 +127,6 @@ const navSheetBase = defineExpoView<
   'navigation.sheet'
 >({ tag: 'navigation.sheet', module: 'NavSheet' });
 
-/**
- * A modal sheet holding one `NavStack`: a page sheet on iOS, a `ModalBottomSheet` on Android.
- * Sheets present over the ones mounted before them.
- *
- * - `presented: false` dismisses it; native reports `transitionEnd` once it is gone.
- * - The user dismissing it (swipe down, Back at its root, a tap outside) reports `dismissed`.
- * - `preventDismiss` refuses the user's dismissal and reports `dismissAttempted` instead.
- */
 export const NavSheet = <Msg>(
   _h: Native.H<Msg>,
   {

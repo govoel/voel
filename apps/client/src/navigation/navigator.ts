@@ -26,28 +26,18 @@ import {
   tabRoots,
 } from '#src/navigation/routes.ts';
 
-/**
- * Identifies a screen while it is in a stack. A key is never given to another screen, and a screen
- * gets a key above every key before it, so key order is the order screens were added.
- */
 export const ScreenKey = Schema.Int.pipe(Schema.brand('voel/navigation/navigator/ScreenKey'));
 export type ScreenKey = typeof ScreenKey.Type;
 
-/** A screen of a native stack. `preventDismiss` is true while a `blocked` Subscription holds it. */
 export class Screen extends Schema.Struct({
   key: ScreenKey,
   route: AppRoute,
   preventDismiss: Schema.Boolean,
 }) {}
 
-/** A container's screens, its root first and the visible one last. */
 const Stack = Schema.NonEmptyArray(Screen);
 export type Stack = typeof Stack.Type;
 
-/**
- * A presented sheet. `key` identifies this presentation: a sheet presented again gets a new one,
- * so native can tell it from the presentation still animating out.
- */
 export class PresentedSheet extends Schema.Struct({ key: ScreenKey, sheet: Sheet, stack: Stack }) {}
 
 const keysOf = (navigation: {
@@ -60,10 +50,6 @@ const keysOf = (navigation: {
   ...Array.flatMap(navigation.sheets, (sheet) => Array.map(sheet.stack, (screen) => screen.key)),
 ];
 
-/**
- * Where the app is: the selected tab, every tab's stack, and the sheets presented, the top one
- * last.
- */
 export class Navigation extends Schema.Struct({
   tab: Tab,
   tabs: Schema.Record(Tab, Stack),
@@ -77,40 +63,20 @@ export class Navigation extends Schema.Struct({
 
 const Outcome = Schema.Literals(['navigated', 'blocked', 'unchanged']);
 
-/**
- * A navigation the app asks for. One that would remove a screen a `blocked` Subscription holds is
- * refused and reported to the block as an attempt; navigating the attempt again retries it.
- */
 export const Operation = Schema.TaggedUnion({
-  /**
-   * Shows the route in its container: selects its tab (dismissing the sheets) or presents its
-   * sheet (dismissing the sheets above it). Then nothing if the route is on top, back to the root
-   * if it's the root, else pushed. A route opened in a new sheet gets its anchor below it.
-   */
   Push: { route: AppRoute },
-  /** Pops the top container's top screen. A container's root stays. */
   Pop: {},
-  /** Pops the top container down to the topmost screen with this route. */
   PopTo: { route: AppRoute },
-  /** Replaces the top screen if the route belongs to the top container, otherwise acts as `Push`. */
   Replace: { route: AppRoute },
-  /** Presents a sheet at its root on top. A presented sheet stays as it is. */
   Present: { sheet: Sheet },
-  /** Dismisses a sheet and the sheets above it. */
   Dismiss: { sheet: Sheet },
   DismissAll: {},
 });
 export type Operation = typeof Operation.Type;
 
-/** What native navigation already did. It is never refused. */
 export const NativeEvent = Schema.TaggedUnion({
-  /**
-   * Native popped this screen and the ones above it. A sheet's root dismisses the sheet, and a
-   * tab's root stays.
-   */
   ScreenDismissed: { key: ScreenKey },
   TabSelected: { tab: Tab },
-  /** Native dismissed this sheet and the ones above it. */
   SheetDismissed: { sheet: Sheet },
 });
 type NativeEvent = typeof NativeEvent.Type;
@@ -369,10 +335,6 @@ const initialNavigation = ({ route, fresh }: { route: Option.Option<AppRoute>; f
 
 const equivalent = Schema.toEquivalence(Navigation);
 
-/**
- * Whether a sheet's swipe-down is disabled: a screen in it, or in a sheet above it, is blocked,
- * since dismissing it would dismiss those too.
- */
 export const preventsDismiss = ({
   navigation,
   sheet,
@@ -386,19 +348,10 @@ export const preventsDismiss = ({
     )
   );
 
-/**
- * The app's navigation: the truth native views draw and the operations on it.
- *
- * Components use the `Navigate` and `Native` Commands, and the root mirrors the state with
- * `subscription`.
- */
 export class Navigator extends Context.Service<Navigator>()('voel/navigation/navigator', {
   make: Effect.fnUntraced(function* (options: {
-    /** URL prefixes deep links are read under, such as `voel://`. */
     readonly prefixes: ReadonlyArray<string>;
-    /** The URL that launched the app: the initial state shows its route. */
     readonly initialUrl: Option.Option<string>;
-    /** Deep links received while the app runs. Each pushes its route. */
     readonly urls: Stream.Stream<string>;
   }) {
     let next = 0;
@@ -497,9 +450,8 @@ export class Navigator extends Context.Service<Navigator>()('voel/navigation/nav
       Layer.effect(Navigator, Navigator.make(options))
     );
 
-  /** Starts at `initialUrl`, a path such as `/accounts/profile`, with no deep links after it. */
-  public static readonly layerTest = ({ initialUrl }: { initialUrl: Option.Option<string> }) =>
-    Navigator.layer({ prefixes: ['/'], initialUrl, urls: Stream.never });
+  public static readonly layerTest = ({ initialPath }: { initialPath: Option.Option<string> }) =>
+    Navigator.layer({ prefixes: ['/'], initialUrl: initialPath, urls: Stream.never });
 }
 
 export class Navigate extends Command.Service<Navigate>()('voel/navigation/navigator/Navigate', {
@@ -532,11 +484,6 @@ export class Native extends Command.Service<Native>()('voel/navigation/navigator
 
 export const current = Effect.map(Navigator, (navigator) => navigator.state());
 
-/**
- * Feeds each new state into the `update` of the root that mirrors it. `held` is the state the
- * Model holds: a state equal to it isn't delivered. Delivery is synchronous, inside the flush of
- * the Command that changed the state. A throwing `f` fails the subscriber, not the navigation.
- */
 export const subscription = <Msg>({
   held,
   f,
@@ -571,13 +518,6 @@ export const subscription = <Msg>({
     }
   );
 
-/**
- * Holds a block on a screen while the Subscription runs, such as while its form has unsaved
- * changes. The screen is marked `preventDismiss`, and an operation that would remove it returns
- * `"blocked"`. With `f`, each such operation is sent as `f(attempt)`: release the block and
- * `Navigate` the attempt in one update to run it. Only the newest block with `f` hears an attempt,
- * and a throwing `f` fails the Subscription, not the navigation.
- */
 export const blocked = <Msg = never>({
   key,
   f,

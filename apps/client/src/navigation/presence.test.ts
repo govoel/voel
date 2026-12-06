@@ -15,7 +15,7 @@ const { Dismiss, Pop, Push, Replace } = Operation.cases;
 
 const navigate = (operation: Operation) => Navigate.make({ operation }).effect;
 
-const layer = Navigator.layerTest({ initialUrl: Option.none() });
+const layer = Navigator.layerTest({ initialPath: Option.none() });
 
 const tags = (screens: ReadonlyArray<{ readonly route: AppRoute; readonly leaving: boolean }>) =>
   Array.map(screens, ({ route, leaving }) => (leaving ? `${route._tag} (leaving)` : route._tag));
