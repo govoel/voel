@@ -65,6 +65,8 @@ const getExpoUiAndroidDependencyVersion = (coordinate: `${string}:${string}`) =>
   return pipe(dependency, String.slice(0, dependencyEnd));
 };
 
+const navigation3Version = '1.2.2';
+
 const withExpoInlineComposeModules = ((expoConfig) =>
   withProjectBuildGradle(expoConfig, (config) => {
     const composePluginClasspath = `    classpath("org.jetbrains.kotlin.plugin.compose:org.jetbrains.kotlin.plugin.compose.gradle.plugin:${getReactNativeKotlinVersion()}")`;
@@ -83,6 +85,7 @@ project(':expo') {
     dependencies.add('implementation', '${getExpoUiAndroidDependencyVersion('androidx.compose.ui:ui-android')}')
     dependencies.add('implementation', '${getExpoUiAndroidDependencyVersion('androidx.compose.material3:material3')}')
     dependencies.add('implementation', '${getExpoUiAndroidDependencyVersion('androidx.compose.material3:material3-android')}')
+    dependencies.add('implementation', 'androidx.navigation3:navigation3-ui:${navigation3Version}')
   }
 }
 `;
