@@ -13,9 +13,8 @@ final class NavScreenController: UIViewController {
 
   override func didMove(toParent parent: UIViewController?) {
     super.didMove(toParent: parent)
-    // Popped by UIKit (back button or swipe) while JS still renders the screen.
     if parent == nil, let screen, let stack = screen.stack {
-      stack.screenWasPoppedNatively(screen)
+      stack.screenWasRemoved(screen)
     }
   }
 

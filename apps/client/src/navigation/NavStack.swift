@@ -55,12 +55,24 @@ final class NavStackView: ExpoView, UINavigationControllerDelegate {
     scheduleUpdate()
   }
 
-  func screenWasPoppedNatively(_ screen: NavScreenView) {
-    guard screens.contains(where: { $0 === screen }), !screen.isLeaving, !screen.isNativelyDismissed else {
+  func screenWasRemoved(_ screen: NavScreenView) {
+    guard screens.contains(where: { $0 === screen }) else {
       return
     }
-    screen.isNativelyDismissed = true
-    onDismissed(["screenKey": screen.screenKey])
+    if screen.isLeaving {
+      reportTransitionEnd(screen)
+    } else if !screen.isNativelyDismissed {
+      screen.isNativelyDismissed = true
+      onDismissed(["screenKey": screen.screenKey])
+    }
+  }
+
+  private func reportTransitionEnd(_ screen: NavScreenView) {
+    guard !screen.hasReportedTransitionEnd else {
+      return
+    }
+    screen.hasReportedTransitionEnd = true
+    onTransitionEnd(["screenKey": screen.screenKey])
   }
 
   /// Fabric mounts and unmounts children one at a time; apply them together once the transaction is done.
@@ -83,7 +95,6 @@ final class NavStackView: ExpoView, UINavigationControllerDelegate {
     }
     let controllers = screens.filter { !$0.isLeaving && !$0.isNativelyDismissed }.map(\.controller)
     for screen in screens {
-      // A custom back action synthesizes a button even on the root, where there is nowhere to pop.
       screen.hasBackDestination = controllers.first !== screen.controller
     }
     if !controllers.isEmpty, controllers != navigationController.viewControllers {
@@ -91,18 +102,8 @@ final class NavStackView: ExpoView, UINavigationControllerDelegate {
       navigationController.setViewControllers(controllers, animated: animated)
     }
     updateBackGestures()
-    reportEndedTransitions()
-  }
-
-  private func reportEndedTransitions() {
-    guard navigationController.transitionCoordinator == nil else {
-      return
-    }
-    let shown = navigationController.viewControllers
-    for screen in screens
-    where screen.isLeaving && !screen.hasReportedTransitionEnd && !shown.contains(screen.controller) {
-      screen.hasReportedTransitionEnd = true
-      onTransitionEnd(["screenKey": screen.screenKey])
+    for screen in screens where screen.isLeaving && screen.controller.parent == nil {
+      reportTransitionEnd(screen)
     }
   }
 
@@ -121,7 +122,6 @@ final class NavStackView: ExpoView, UINavigationControllerDelegate {
     animated: Bool
   ) {
     updateBackGestures()
-    reportEndedTransitions()
   }
 
   private var parentViewController: UIViewController? {
