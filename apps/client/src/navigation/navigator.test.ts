@@ -40,7 +40,6 @@ const native = (event: typeof NativeEvent.Type) => Native.make({ event }).effect
 
 const serverUser = AppRoute.ServerUser({ params: { id: AuthUser.fields.id.make('user-1') } });
 
-/** The state as route tags: the selected tab, every tab's stack and the sheets, the top one last. */
 const tags = (navigation: typeof Navigation.Type) => ({
   tab: navigation.tab,
   tabs: Record.map(navigation.tabs, (stack) => Array.map(stack, (screen) => screen.route._tag)),
@@ -61,18 +60,16 @@ const tabsAtRoot = {
 const state = Effect.map(current, tags);
 const sheets = Effect.map(state, (tagged) => tagged.sheets);
 
-/** The stack of the bottom sheet. */
-const firstStack = (navigation: typeof Navigation.Type) =>
+const bottomSheetStack = (navigation: typeof Navigation.Type) =>
   Option.getOrThrow(Array.head(navigation.sheets)).stack;
 
-const sheetStack = Effect.map(current, firstStack);
+const sheetStack = Effect.map(current, bottomSheetStack);
 const topScreen = Effect.map(sheetStack, Array.lastNonEmpty);
 const rootScreen = Effect.map(sheetStack, Array.headNonEmpty);
 
 const layerAt = (initialUrl?: string) =>
   Navigator.layerTest({ initialUrl: Option.fromUndefinedOr(initialUrl) });
 
-/** Holds a block until the returned Scope closes, recording the attempts it hears as `name:tag`. */
 const hold = Effect.fnUntraced(function* ({
   key,
   name,
@@ -143,7 +140,6 @@ describe('Navigator', () => {
       const pastRoot = yield* navigate(Pop.make({}));
       expect([toRoot, pastRoot]).toEqual(['navigated', 'unchanged']);
       expect(atRoot).toEqual([['Accounts', 'Accounts']]);
-      // The tabs under the sheet are untouched.
       const { tabs } = yield* state;
       expect(tabs).toEqual(tabsAtRoot);
     }, Effect.provide(layerAt()))
@@ -155,17 +151,14 @@ describe('Navigator', () => {
       yield* navigate(Present.make({ sheet: 'Accounts' }));
       yield* navigate(Push.make({ route: AppRoute.Profile() }));
       yield* navigate(Present.make({ sheet: 'AccountEntry' }));
-      // An accounts route from account entry goes back to the accounts sheet.
       yield* navigate(Push.make({ route: AppRoute.ServerUsers() }));
       const below = yield* sheets;
       expect(below).toEqual([['Accounts', 'Accounts', 'Profile', 'ServerUsers']]);
 
-      // The root of the stack pops back to it.
       yield* navigate(Push.make({ route: AppRoute.Accounts() }));
       const root = yield* sheets;
       expect(root).toEqual([['Accounts', 'Accounts']]);
 
-      // A tab route dismisses the sheets and selects its tab.
       yield* navigate(Push.make({ route: AppRoute.Movies() }));
       const tab = yield* state;
       expect(tab).toEqual({ tab: 'Movies', tabs: tabsAtRoot, sheets: [] });
@@ -219,7 +212,6 @@ describe('Navigator', () => {
         expect([dismissed, twice]).toEqual(['navigated', 'unchanged']);
         expect(popped).toEqual([['Accounts', 'Accounts', 'ServerUsers']]);
 
-        // Native popped back past ServerUsers in one go, as a long-press on the back button does.
         yield* navigate(Push.make({ route: serverUser }));
         const [, serverUsers] = yield* sheetStack;
         yield* native(
@@ -228,7 +220,6 @@ describe('Navigator', () => {
         const belowTop = yield* sheets;
         expect(belowTop).toEqual([['Accounts', 'Accounts']]);
 
-        // Dismissing a sheet's root dismisses the sheet.
         const root = yield* rootScreen;
         yield* native(ScreenDismissed.make({ key: root.key }));
         const withoutRoot = yield* sheets;
@@ -306,7 +297,6 @@ describe('Navigator', () => {
       );
       expect(Array.map(changes, tags)).toEqual([
         { tab: 'Search', tabs: tabsAtRoot, sheets: [['AccountEntry', 'SignIn']] },
-        // `https://voel.example.community` isn't under `https://voel.example`.
         { tab: 'Shows', tabs: tabsAtRoot, sheets: [] },
       ]);
     })
@@ -326,7 +316,6 @@ describe('Navigator blocks', () => {
 
         const pushed = yield* navigate(Push.make({ route: AppRoute.Shows() }));
         const replaced = yield* navigate(Replace.make({ route: AppRoute.Settings() }));
-        // Covering the screen removes nothing.
         const covered = yield* navigate(Push.make({ route: AppRoute.Settings() }));
         expect([pushed, replaced, covered]).toEqual(['blocked', 'blocked', 'navigated']);
         expect(heard).toEqual(['profile:Push', 'profile:Replace']);
@@ -352,7 +341,6 @@ describe('Navigator blocks', () => {
         expect(first).toBe('blocked');
         expect(heard).toEqual(['profile:Dismiss']);
 
-        // The user confirmed: release the profile's blocks and retry. The root's block stops it again.
         yield* Scope.close(above, Exit.void);
         yield* Scope.close(silent, Exit.void);
         const retried = yield* navigate(Dismiss.make({ sheet: 'Accounts' }));
@@ -413,7 +401,6 @@ describe('Navigator blocks', () => {
         const exit = yield* Fiber.await(fiber);
         expect(outcome).toBe('blocked');
         expect(Exit.hasDies(exit)).toBe(true);
-        // The block went with the Subscription.
         const released = yield* navigate(Pop.make({}));
         expect(released).toBe('navigated');
       },
@@ -436,7 +423,6 @@ const Root = Component.define({
   props: Schema.Struct({ navigation: Navigation }),
   model: Schema.Struct({
     navigation: Navigation,
-    /** The screen whose form has unsaved changes. */
     editing: Schema.Option(ScreenKey),
     leaving: Schema.Option(Operation),
   }),
@@ -452,7 +438,7 @@ const Root = Component.define({
     Edited: ($) =>
       $.set({
         ...$.model,
-        editing: Option.some(Array.lastNonEmpty(firstStack($.model.navigation)).key),
+        editing: Option.some(Array.lastNonEmpty(bottomSheetStack($.model.navigation)).key),
       }),
     ClickedBack: ($) => $.run(Navigate.make({ operation: Pop.make({}) }).pipe(Command.asNoop)),
     ClickedClose: ($) =>
@@ -472,7 +458,6 @@ const Root = Component.define({
       held: model.navigation,
       f: (navigation) => Message.Navigated({ navigation }),
     }),
-    // The form blocks its screen while it has unsaved changes.
     ...Option.toArray(
       Option.map(model.editing, (key) =>
         blocked({ key, f: (attempt) => Message.Leaving({ attempt }) })
@@ -507,12 +492,10 @@ describe('Navigator.subscription and blocked in a root', () => {
         yield* TestHost.settle;
         expect(root.text()).toBe('Accounts Accounts Profile');
 
-        // Dismissing the sheet would remove the blocked screen too.
         root.send(Message.ClickedClose());
         yield* TestHost.settle;
         expect(root.text()).toBe('Accounts Accounts Profile');
 
-        // Releasing the block and navigating the latest attempt in one update runs it.
         root.send(Message.Confirmed());
         yield* TestHost.settle;
         expect(root.text()).toBe('');

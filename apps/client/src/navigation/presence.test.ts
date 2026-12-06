@@ -17,11 +17,9 @@ const navigate = (operation: Operation) => Navigate.make({ operation }).effect;
 
 const layer = Navigator.layerTest({ initialUrl: Option.none() });
 
-/** A drawn stack as `Tag` for a shown screen and `Tag (leaving)` for a leaving one. */
 const tags = (screens: ReadonlyArray<{ readonly route: AppRoute; readonly leaving: boolean }>) =>
   Array.map(screens, ({ route, leaving }) => (leaving ? `${route._tag} (leaving)` : route._tag));
 
-/** Follows the Navigator through `operations`, from the state before them. */
 const through = Effect.fnUntraced(function* (operations: ReadonlyArray<Operation>) {
   const start = yield* current;
   let presence = presenceOf(start);
