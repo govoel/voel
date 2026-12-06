@@ -348,6 +348,15 @@ export const preventsDismiss = ({
     )
   );
 
+/** The screen the user sees: the top of the top sheet's stack, or of the selected tab's. */
+export const focusedKey = (navigation: typeof Navigation.Type) =>
+  Array.lastNonEmpty(
+    Option.match(Array.last(navigation.sheets), {
+      onNone: () => navigation.tabs[navigation.tab],
+      onSome: ({ stack }) => stack,
+    })
+  ).key;
+
 export class Navigator extends Context.Service<Navigator>()('voel/navigation/navigator', {
   make: Effect.fnUntraced(function* (options: {
     readonly prefixes: ReadonlyArray<string>;

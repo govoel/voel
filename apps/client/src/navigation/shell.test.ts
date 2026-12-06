@@ -29,7 +29,7 @@ const Shell = makeNavigationShell({
           ]
         : [],
   }),
-  screen: (h, { route }) => h.text(route._tag),
+  screen: (h, { route, focused }) => h.text(focused ? `${route._tag} (focused)` : route._tag),
   tabIcons: () => [],
 });
 
@@ -66,6 +66,14 @@ const titles = (stack: Element) =>
   Array.map(childrenTagged(stack, 'navigation.screen'), ({ props }) =>
     props['leaving'] === true ? `${String(props['title'])} (leaving)` : String(props['title'])
   );
+
+const tabStacks = (root: Root) =>
+  Array.map(elements(root, 'navigation.tabStack'), (stack) => ({
+    tab: stack.props['tab'],
+    screens: titles(stack),
+  }));
+
+const focused = (root: Root) => Array.map(root.all(Locator.text('(focused)')), Locator.textOf);
 
 const sheets = (root: Root) =>
   Array.map(elements(root, 'navigation.sheet'), (sheet) => ({
@@ -239,6 +247,51 @@ describe('NavigationShell', () => {
         });
         const presented = sheets(root);
         expect(presented).toEqual([{ presented: true, screens: ['Accounts'] }]);
+      },
+      Effect.scoped,
+      Effect.provide(layerAt())
+    )
+  );
+
+  it.effect(
+    'mounts a tab stack once its tab is first selected, and keeps it mounted',
+    Effect.fnUntraced(
+      function* () {
+        const root = yield* mount;
+        const initial = tabStacks(root);
+        expect(initial).toEqual([{ tab: 'Home', screens: ['Home'] }]);
+
+        const tabBar = Option.getOrThrow(Array.head(elements(root, 'navigation.tabs')));
+        yield* fire({ node: tabBar, event: 'tabSelected', payload: { key: 'Books' } });
+        yield* fire({ node: tabBar, event: 'tabSelected', payload: { key: 'Home' } });
+        yield* navigate(Push.make({ route: AppRoute.Movies() }));
+        const visited = tabStacks(root);
+        expect(visited).toEqual([
+          { tab: 'Home', screens: ['Home'] },
+          { tab: 'Books', screens: ['Books'] },
+          { tab: 'Movies', screens: ['Movies'] },
+        ]);
+      },
+      Effect.scoped,
+      Effect.provide(layerAt())
+    )
+  );
+
+  it.effect(
+    'focuses the top screen of the top sheet, or of the selected tab',
+    Effect.fnUntraced(
+      function* () {
+        const root = yield* mount;
+        const home = focused(root);
+        expect(home).toEqual(['Home (focused)']);
+
+        yield* navigate(Push.make({ route: AppRoute.Profile() }));
+        const profile = focused(root);
+        expect(profile).toEqual(['Profile (focused)']);
+
+        yield* navigate(Dismiss.make({ sheet: 'Accounts' }));
+        const back = focused(root);
+        expect(back).toEqual(['Home (focused)']);
       },
       Effect.scoped,
       Effect.provide(layerAt())

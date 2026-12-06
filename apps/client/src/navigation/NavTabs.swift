@@ -14,7 +14,8 @@ final class NavTabsView: ExpoView, UITabBarControllerDelegate {
   let onTabReselected = EventDispatcher()
 
   private let tabBarController = UITabBarController()
-  private var stacks: [UIView] = []
+  /// The tab stacks mounted so far, which JS mounts once their tab is first selected.
+  private var stacks: [NavStackView] = []
   private var containers: [String: NavContainerController] = [:]
   private var builtKeys: [String] = []
   private var isUpdateScheduled = false
@@ -56,7 +57,10 @@ final class NavTabsView: ExpoView, UITabBarControllerDelegate {
   }
 
   override func mountChildComponentView(_ childComponentView: UIView, index: Int) {
-    stacks.insert(childComponentView, at: min(index, stacks.count))
+    guard let stack = childComponentView as? NavStackView else {
+      return
+    }
+    stacks.append(stack)
     scheduleUpdate()
   }
 
@@ -87,8 +91,8 @@ final class NavTabsView: ExpoView, UITabBarControllerDelegate {
   }
 
   private func update() {
-    for (item, stack) in zip(items, stacks) {
-      container(for: item.key).content = stack
+    for item in items {
+      container(for: item.key).content = stacks.first { $0.tab == item.key }
     }
     let keys = items.map(\.key)
     if keys != builtKeys {

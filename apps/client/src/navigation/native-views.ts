@@ -71,14 +71,22 @@ export const navigationFrame = defineNativeView<
   viewName: (_, host) => (host.os === 'android' ? 'ViewManagerAdapter_ExpoUI_HostView' : 'RCTView'),
 });
 
-export const navStack = defineNativeView<
-  Record<string, never>,
-  {
-    readonly dismissed: { readonly screenKey: number };
-    readonly transitionEnd: { readonly screenKey: number };
-  },
-  'navigation.stack'
->({ tag: 'navigation.stack', viewName: 'ViewManagerAdapter_NavStack' });
+interface StackEvents {
+  readonly dismissed: { readonly screenKey: number };
+  readonly transitionEnd: { readonly screenKey: number };
+}
+
+export const navStack = defineNativeView<Record<string, never>, StackEvents, 'navigation.stack'>({
+  tag: 'navigation.stack',
+  viewName: 'ViewManagerAdapter_NavStack',
+});
+
+/** A tab's stack, which the tab bar finds by its tab rather than its position, as tabs mount lazily. */
+export const navTabStack = defineNativeView<
+  { readonly tab: Tab },
+  StackEvents,
+  'navigation.tabStack'
+>({ tag: 'navigation.tabStack', viewName: 'ViewManagerAdapter_NavStack' });
 
 export const navScreen = defineNativeView<
   {

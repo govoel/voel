@@ -112,8 +112,8 @@ class NavTabsView(context: Context, appContext: AppContext) :
             }
         ) { padding ->
             Box(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize()) {
-                val index = tabs.indexOfFirst { it.key == selected }
-                val stack = stacks.getOrNull(index)
+                // JS mounts a tab's stack once the tab is first selected.
+                val stack = stacks.firstOrNull { it.props.tab.value == selected }
                 if (stack != null) {
                     stateHolder.SaveableStateProvider(selected) {
                         with(UIComposableScope()) {

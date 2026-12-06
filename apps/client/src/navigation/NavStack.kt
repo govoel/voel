@@ -6,11 +6,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.navigation3.runtime.NavEntry
@@ -38,7 +40,10 @@ class NavStack : Module() {
 }
 
 @OptimizedComposeProps
-class NavStackProps : ComposeProps
+data class NavStackProps(
+    // The tab whose stack this is, empty for a sheet's.
+    val tab: MutableState<String> = mutableStateOf("")
+) : ComposeProps
 
 class NavScreenKeyEvent(@Field val screenKey: Int) : Record
 

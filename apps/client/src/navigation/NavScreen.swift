@@ -70,6 +70,15 @@ final class NavScreenView: ExpoView {
   var hasBackDestination = false {
     didSet { updateBackAction() }
   }
+  /// Hides the history menu on the back button of the screen above, because jumping back through it would remove a
+  /// screen that prevents dismissal.
+  var hidesBackMenu = false {
+    didSet {
+      if oldValue != hidesBackMenu {
+        controller.navigationItem.backBarButtonItem = hidesBackMenu ? MenuHiddenBackBarButtonItem() : nil
+      }
+    }
+  }
 
   required init(appContext: AppContext? = nil) {
     super.init(appContext: appContext)
@@ -101,6 +110,26 @@ final class NavScreenView: ExpoView {
         self?.onDismissPrevented([:])
       }
       : nil
+  }
+}
+
+/// A back button without the history menu, which pops several screens at once and so can't be blocked by
+/// `backAction`. UIKit gives a back button its menu through `menu`, so ignoring that hides it.
+private final class MenuHiddenBackBarButtonItem: UIBarButtonItem {
+  override init() {
+    super.init()
+    // A custom back item ignores `backButtonDisplayMode`, so leave out the title to stay minimal.
+    title = ""
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) {
+    fatalError("init(coder:) has not been implemented")
+  }
+
+  override var menu: UIMenu? {
+    get { nil }
+    set {}
   }
 }
 

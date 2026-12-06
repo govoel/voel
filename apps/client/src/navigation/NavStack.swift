@@ -5,6 +5,9 @@ final class NavStackView: ExpoView, UINavigationControllerDelegate {
   let onDismissed = EventDispatcher()
   let onTransitionEnd = EventDispatcher()
 
+  /// The tab whose stack this is, empty for a sheet's.
+  var tab = ""
+
   private let navigationController = UINavigationController()
   private var screens: [NavScreenView] = []
   private var isUpdateScheduled = false
@@ -94,10 +97,18 @@ final class NavStackView: ExpoView, UINavigationControllerDelegate {
       coordinator.animate(alongsideTransition: nil) { [weak self] _ in self?.scheduleUpdate() }
       return
     }
-    let controllers = screens.filter { !$0.isLeaving && !$0.isNativelyDismissed }.map(\.controller)
+    let shown = screens.filter { !$0.isLeaving && !$0.isNativelyDismissed }
+    let controllers = shown.map(\.controller)
     for screen in screens {
       screen.hasBackDestination = controllers.first !== screen.controller
     }
+    // The back button's menu on a screen jumps back to any screen below it, removing every screen in between.
+    var removesBlocked = false
+    for (below, screen) in zip(shown, shown.dropFirst()) {
+      removesBlocked = removesBlocked || screen.preventDismiss
+      below.hidesBackMenu = removesBlocked
+    }
+    shown.last?.hidesBackMenu = false
     if !controllers.isEmpty, controllers != navigationController.viewControllers {
       let animated = window != nil && !navigationController.viewControllers.isEmpty
       navigationController.setViewControllers(controllers, animated: animated)
@@ -172,6 +183,10 @@ final class NavStack: Module {
   public func definition() -> ModuleDefinition {
     View(NavStackView.self) {
       Events("onDismissed", "onTransitionEnd")
+
+      Prop("tab") { (view: NavStackView, tab: String) in
+        view.tab = tab
+      }
     }
   }
 }

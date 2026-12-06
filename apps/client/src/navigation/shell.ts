@@ -8,6 +8,7 @@ import {
   navScreen,
   navSheet,
   navStack,
+  navTabStack,
   navTabs,
   navigationFrame,
 } from '#src/navigation/native-views.ts';
@@ -18,13 +19,14 @@ import {
   Navigation,
   Operation,
   ScreenKey,
+  focusedKey,
   preventsDismiss,
   subscription,
 } from '#src/navigation/navigator.ts';
 import {
   Presence,
   drawnSheets,
-  drawnTab,
+  drawnTabs,
   follow,
   presenceOf,
   screenLeft,
@@ -67,7 +69,7 @@ export const makeNavigationShell = <R>({
   };
   readonly screen: <M>(
     h: Native.H<M>,
-    screen: { readonly key: ScreenKey; readonly route: AppRoute }
+    screen: { readonly key: ScreenKey; readonly route: AppRoute; readonly focused: boolean }
   ) => Native.NoTextInput<M, R>;
   readonly tabIcons: <M>(h: Native.H<M>) => Native.NoTextInput<M, R>;
 }) =>
@@ -101,48 +103,43 @@ export const makeNavigationShell = <R>({
       }),
     ],
     view: (h, presence) => {
-      const drawStack = (screens: ReturnType<typeof drawnTab>) =>
-        navStack(h, {
-          props: {},
-          on: {
-            dismissed: ({ screenKey }) =>
-              Message.DismissedScreen({ key: ScreenKey.make(screenKey) }),
-            transitionEnd: ({ screenKey }) =>
-              Message.ScreenLeft({ key: ScreenKey.make(screenKey) }),
-          },
-        })
-          .style(fill)
-          .children(
-            Array.map(screens, ({ key, route, leaving, preventDismiss }) => {
-              const { title, trailingItems } = header(route);
-              return navScreen(h, {
-                props: {
-                  screenKey: key,
-                  title,
-                  leaving,
-                  preventDismiss,
-                  trailingItems: Array.map(trailingItems, ({ id, label, sfSymbol }) => ({
-                    id,
-                    label,
-                    sfSymbol,
-                  })),
-                },
-                on: {
-                  itemPress: ({ id }) =>
-                    Option.getOrUndefined(
-                      Option.map(
-                        Array.findFirst(trailingItems, (item) => item.id === id),
-                        ({ operation }) => Message.PressedHeaderItem({ operation })
-                      )
-                    ),
-                  dismissPrevented: Message.PreventedDismiss(),
-                },
-              })
-                .key(String(key))
-                .style(fill)
-                .children(screen(h, { key, route }));
-            })
-          );
+      const focused = focusedKey(presence.navigation);
+      const stackEvents = {
+        dismissed: ({ screenKey }: { readonly screenKey: number }) =>
+          Message.DismissedScreen({ key: ScreenKey.make(screenKey) }),
+        transitionEnd: ({ screenKey }: { readonly screenKey: number }) =>
+          Message.ScreenLeft({ key: ScreenKey.make(screenKey) }),
+      };
+      const drawScreens = (screens: ReturnType<typeof drawnTabs>[number]['screens']) =>
+        Array.map(screens, ({ key, route, leaving, preventDismiss }) => {
+          const { title, trailingItems } = header(route);
+          return navScreen(h, {
+            props: {
+              screenKey: key,
+              title,
+              leaving,
+              preventDismiss,
+              trailingItems: Array.map(trailingItems, ({ id, label, sfSymbol }) => ({
+                id,
+                label,
+                sfSymbol,
+              })),
+            },
+            on: {
+              itemPress: ({ id }) =>
+                Option.getOrUndefined(
+                  Option.map(
+                    Array.findFirst(trailingItems, (item) => item.id === id),
+                    ({ operation }) => Message.PressedHeaderItem({ operation })
+                  )
+                ),
+              dismissPrevented: Message.PreventedDismiss(),
+            },
+          })
+            .key(String(key))
+            .style(fill)
+            .children(screen(h, { key, route, focused: key === focused }));
+        });
       return navigationFrame(h, { props: {}, on: {} })
         .style({ flex: 1 })
         .children(
@@ -155,7 +152,12 @@ export const makeNavigationShell = <R>({
           })
             .style({ flex: 1 })
             .children(
-              Array.map(tabs, ({ key }) => drawStack(drawnTab({ presence, tab: key })).key(key)),
+              Array.map(drawnTabs(presence), ({ tab, screens }) =>
+                navTabStack(h, { props: { tab }, on: stackEvents })
+                  .key(tab)
+                  .style(fill)
+                  .children(drawScreens(screens))
+              ),
               tabIcons(h)
             ),
           ...Array.map(drawnSheets(presence), ({ key, sheet, presented, screens }) =>
@@ -173,7 +175,11 @@ export const makeNavigationShell = <R>({
             })
               .key(String(key))
               .style(fill)
-              .children(drawStack(screens))
+              .children(
+                navStack(h, { props: {}, on: stackEvents })
+                  .style(fill)
+                  .children(drawScreens(screens))
+              )
           )
         );
     },

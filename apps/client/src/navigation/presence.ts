@@ -11,16 +11,19 @@ class LeavingScreen extends Schema.Struct({ owner: Owner, screen: Screen }) {}
 
 // Fabric unmounts a removed view's children at once, so a removed screen or sheet stays mounted,
 // leaving, until native reports its exit transition ended.
+// A tab's stack mounts once the tab is first selected, and then stays mounted to keep its state.
 export class Presence extends Schema.Struct({
   navigation: Navigation,
   leavingScreens: Schema.Array(LeavingScreen),
   leavingSheets: Schema.Array(PresentedSheet),
+  mountedTabs: Schema.Array(Tab),
 }) {}
 
 export const presenceOf = (navigation: typeof Navigation.Type): typeof Presence.Type => ({
   navigation,
   leavingScreens: [],
   leavingSheets: [],
+  mountedTabs: [navigation.tab],
 });
 
 const removed = ({ owner, before, after }: { owner: Owner; before: Stack; after: Stack }) => {
@@ -63,6 +66,7 @@ export const follow = ({
       ...presence.leavingSheets,
       ...Array.filter(before.sheets, (sheet) => !sheets.has(sheet.key)),
     ],
+    mountedTabs: Array.union(presence.mountedTabs, [navigation.tab]),
   };
 };
 
@@ -118,8 +122,15 @@ const drawn = ({
     byKey
   );
 
-export const drawnTab = ({ presence, tab }: { presence: typeof Presence.Type; tab: Tab }) =>
-  drawn({ stack: presence.navigation.tabs[tab], owner: Owner.cases.Tab.make({ tab }), presence });
+export const drawnTabs = (presence: typeof Presence.Type) =>
+  Array.map(presence.mountedTabs, (tab) => ({
+    tab,
+    screens: drawn({
+      stack: presence.navigation.tabs[tab],
+      owner: Owner.cases.Tab.make({ tab }),
+      presence,
+    }),
+  }));
 
 export const drawnSheets = (presence: typeof Presence.Type) =>
   Array.map(
