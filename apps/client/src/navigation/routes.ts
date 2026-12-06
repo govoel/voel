@@ -1,4 +1,5 @@
-import { Array, Option, Schema, String } from 'effect';
+import { pathOf } from '@effect/ui-native/NativeRouter';
+import { Option, Schema } from 'effect';
 import { Route } from 'effect/ui';
 
 import { AuthDeviceSession, AuthUser } from '@repo/auth-api/shared.ts';
@@ -100,22 +101,5 @@ export const anchorOf = Container.match({
 export const sameRoute = ({ left, right }: { left: AppRoute; right: AppRoute }) =>
   left._tag === right._tag && AppRoute.print(left) === AppRoute.print(right);
 
-/** A copy of `NativeRouter.pathOf`, which imports `react-native` and so can't load in tests. */
-const pathOf = ({ prefixes, url }: { prefixes: ReadonlyArray<string>; url: string }) =>
-  Array.findFirst(prefixes, (prefix) => {
-    if (!String.startsWith(prefix)(url)) {
-      return Option.none();
-    }
-    const rest = String.slice(prefix.length)(url);
-    const boundary = Option.match(String.charAt(0)(rest), {
-      onNone: () => true,
-      onSome: (first) => String.includes(first)('/?#'),
-    });
-    if (!boundary && !String.endsWith('/')(prefix)) {
-      return Option.none();
-    }
-    return Option.some(String.startsWith('/')(rest) ? rest : `/${rest}`);
-  });
-
-export const routeOfUrl = (options: { prefixes: ReadonlyArray<string>; url: string }) =>
-  Option.flatMap(pathOf(options), AppRoute.parse);
+export const routeOfUrl = ({ prefixes, url }: { prefixes: ReadonlyArray<string>; url: string }) =>
+  Option.flatMap(pathOf(prefixes, url), AppRoute.parse);

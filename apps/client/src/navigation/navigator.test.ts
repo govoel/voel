@@ -18,7 +18,7 @@ import { TestHost } from 'effect/ui/testing';
 import { AuthDeviceSession, AuthUser } from '@repo/auth-api/shared.ts';
 
 import {
-  Native,
+  Follow,
   NativeEvent,
   Navigate,
   Navigation,
@@ -36,7 +36,7 @@ const { Dismiss, DismissAll, Pop, PopTo, Present, Push, Replace } = Operation.ca
 const { ScreenDismissed, SheetDismissed, TabSelected } = NativeEvent.cases;
 
 const navigate = (operation: Operation) => Navigate.make({ operation }).effect;
-const native = (event: typeof NativeEvent.Type) => Native.make({ event }).effect;
+const follow = (event: typeof NativeEvent.Type) => Follow.make({ event }).effect;
 
 const serverUser = AppRoute.ServerUser({ params: { id: AuthUser.fields.id.make('user-1') } });
 
@@ -101,11 +101,11 @@ describe('Navigator', () => {
       expect(pushed).toBe('navigated');
       expect(opened).toEqual({ tab: 'Shows', tabs: tabsAtRoot, sheets: [] });
 
-      const selected = yield* native(TabSelected.make({ tab: 'Home' }));
+      const selected = yield* follow(TabSelected.make({ tab: 'Home' }));
       const { tabs } = yield* current;
       const popped = yield* navigate(Pop.make({}));
       const same = yield* navigate(Push.make({ route: AppRoute.Home() }));
-      const dismissed = yield* native(ScreenDismissed.make({ key: tabs.Home[0].key }));
+      const dismissed = yield* follow(ScreenDismissed.make({ key: tabs.Home[0].key }));
       expect([selected, popped, same, dismissed]).toEqual([
         'navigated',
         'unchanged',
@@ -206,27 +206,27 @@ describe('Navigator', () => {
         yield* navigate(Push.make({ route: serverUser }));
         const top = yield* topScreen;
 
-        const dismissed = yield* native(ScreenDismissed.make({ key: top.key }));
+        const dismissed = yield* follow(ScreenDismissed.make({ key: top.key }));
         const popped = yield* sheets;
-        const twice = yield* native(ScreenDismissed.make({ key: top.key }));
+        const twice = yield* follow(ScreenDismissed.make({ key: top.key }));
         expect([dismissed, twice]).toEqual(['navigated', 'unchanged']);
         expect(popped).toEqual([['Accounts', 'Accounts', 'ServerUsers']]);
 
         yield* navigate(Push.make({ route: serverUser }));
         const [, serverUsers] = yield* sheetStack;
-        yield* native(
+        yield* follow(
           ScreenDismissed.make({ key: Option.getOrThrow(Option.fromUndefinedOr(serverUsers)).key })
         );
         const belowTop = yield* sheets;
         expect(belowTop).toEqual([['Accounts', 'Accounts']]);
 
         const root = yield* rootScreen;
-        yield* native(ScreenDismissed.make({ key: root.key }));
+        yield* follow(ScreenDismissed.make({ key: root.key }));
         const withoutRoot = yield* sheets;
         expect(withoutRoot).toEqual([]);
 
         yield* navigate(Present.make({ sheet: 'Accounts' }));
-        const swiped = yield* native(SheetDismissed.make({ sheet: 'Accounts' }));
+        const swiped = yield* follow(SheetDismissed.make({ sheet: 'Accounts' }));
         const withoutSheet = yield* sheets;
         expect(swiped).toBe('navigated');
         expect(withoutSheet).toEqual([]);
@@ -511,7 +511,7 @@ describe('Navigator.subscription and blocked in a root', () => {
       function* () {
         const root = yield* mountRoot;
         const top = yield* topScreen;
-        const outcome = yield* native(ScreenDismissed.make({ key: top.key }));
+        const outcome = yield* follow(ScreenDismissed.make({ key: top.key }));
         expect(outcome).toBe('navigated');
         yield* TestHost.settle;
         expect(root.text()).toBe('Accounts Accounts');

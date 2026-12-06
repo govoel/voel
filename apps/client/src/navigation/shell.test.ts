@@ -4,9 +4,10 @@ import { Locator, TestHost } from 'effect/ui/testing';
 
 import { AuthUser } from '@repo/auth-api/shared.ts';
 
+import { TabItem } from '#src/navigation/native-views.ts';
 import { Navigate, Navigator, Operation, ScreenKey, current } from '#src/navigation/navigator.ts';
 import { AppRoute } from '#src/navigation/routes.ts';
-import { HeaderItem, TabItem, makeNavigationShell } from '#src/navigation/shell.ts';
+import { HeaderItem, makeNavigationShell } from '#src/navigation/shell.ts';
 
 const { Dismiss, Pop, Present, Push, Replace } = Operation.cases;
 

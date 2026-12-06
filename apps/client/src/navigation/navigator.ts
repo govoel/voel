@@ -446,7 +446,7 @@ export class Navigator extends Context.Service<Navigator>()('voel/navigation/nav
 }) {
   public static readonly layer = (options: Parameters<typeof Navigator.make>[0]) =>
     Layer.provideMerge(
-      Layer.mergeAll(Navigate.layer, Native.layer),
+      Layer.mergeAll(Navigate.layer, Follow.layer),
       Layer.effect(Navigator, Navigator.make(options))
     );
 
@@ -468,7 +468,7 @@ export class Navigate extends Command.Service<Navigate>()('voel/navigation/navig
   );
 }
 
-export class Native extends Command.Service<Native>()('voel/navigation/navigator/Native', {
+export class Follow extends Command.Service<Follow>()('voel/navigation/navigator/Follow', {
   args: { event: NativeEvent },
   success: Outcome,
 }) {
