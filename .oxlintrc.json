@@ -130,6 +130,13 @@
       "rules": {
         "import/no-relative-parent-imports": "off"
       }
+    },
+    {
+      // Ambient module declarations type untyped package entries, and must not be modules.
+      "files": ["**/*.d.ts"],
+      "rules": {
+        "import/unambiguous": "off"
+      }
     }
   ]
 }

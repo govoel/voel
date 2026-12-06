@@ -31,6 +31,7 @@
           "effect/sql",
           "effect/ui"
         ],
+        "allowedExperimentalApis": ["@effect/ui-native"],
         "keyPatterns": [
           {
             "target": "service",

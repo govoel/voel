@@ -17,6 +17,7 @@
   "dependencies": {
     "@better-auth/expo": "1.7.29",
     "@effect/atom-react": "4.2.0",
+    "@effect/ui-native": "4.2.0",
     "@expo-google-fonts/google-sans": "0.4.4",
     "@expo/material-symbols": "0.1.1",
     "@expo/ui": "~58.1.0",
