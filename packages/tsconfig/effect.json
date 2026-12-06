@@ -28,7 +28,8 @@
           "effect/rpc",
           "effect/schema/Model",
           "effect/schema/VariantSchema",
-          "effect/sql"
+          "effect/sql",
+          "effect/ui"
         ],
         "keyPatterns": [
           {
