@@ -17,7 +17,6 @@ final class NavScreenController: UIViewController {
     }
   }
 
-  /// Lets the navigation bar follow the screen's content scrolling under it (its scroll edge appearance).
   private func attachContentScrollView() {
     guard contentScrollView == nil, let found = firstScrollView(in: view) else {
       return
@@ -70,12 +69,10 @@ final class NavScreenView: ExpoView {
   var hasBackDestination = false {
     didSet { updateBackAction() }
   }
-  /// Hides the history menu on the back button of the screen above, because jumping back through it would remove a
-  /// screen that prevents dismissal.
-  var hidesBackMenu = false {
+  var backButtonAboveHidesMenu = false {
     didSet {
-      if oldValue != hidesBackMenu {
-        controller.navigationItem.backBarButtonItem = hidesBackMenu ? MenuHiddenBackBarButtonItem() : nil
+      if oldValue != backButtonAboveHidesMenu {
+        controller.navigationItem.backBarButtonItem = backButtonAboveHidesMenu ? MenuHiddenBackBarButtonItem() : nil
       }
     }
   }

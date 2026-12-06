@@ -348,7 +348,6 @@ export const preventsDismiss = ({
     )
   );
 
-/** The screen the user sees: the top of the top sheet's stack, or of the selected tab's. */
 export const focusedKey = (navigation: typeof Navigation.Type) =>
   Array.lastNonEmpty(
     Option.match(Array.last(navigation.sheets), {

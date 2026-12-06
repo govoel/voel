@@ -81,7 +81,6 @@ export const navStack = defineNativeView<Record<string, never>, StackEvents, 'na
   viewName: 'ViewManagerAdapter_NavStack',
 });
 
-/** A tab's stack, which the tab bar finds by its tab rather than its position, as tabs mount lazily. */
 export const navTabStack = defineNativeView<
   { readonly tab: Tab },
   StackEvents,

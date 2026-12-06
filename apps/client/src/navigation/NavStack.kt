@@ -5,7 +5,6 @@ import android.content.Context
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
@@ -13,6 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.navigation3.runtime.NavEntry
@@ -41,8 +41,7 @@ class NavStack : Module() {
 
 @OptimizedComposeProps
 data class NavStackProps(
-    // The tab whose stack this is, empty for a sheet's.
-    val tab: MutableState<String> = mutableStateOf("")
+    val tab: MutableState<String?> = mutableStateOf(null)
 ) : ComposeProps
 
 class NavScreenKeyEvent(@Field val screenKey: Int) : Record
@@ -60,17 +59,12 @@ class NavStackView(context: Context, appContext: AppContext) :
     private var childrenVersion by mutableIntStateOf(0)
 
     private val nativelyDismissed = mutableStateListOf<Int>()
-    private val enteredBackStack = mutableSetOf<Int>()
-    private val poppedEntries = mutableSetOf<Int>()
     private val reportedTransitionEnds = mutableSetOf<Int>()
 
-    private val exitDecorator = NavEntryDecorator<Int>(
-        onPop = { key ->
-            poppedEntries.add(key as Int)
-            reportEndedTransitions()
-        },
-        decorate = { entry -> entry.Content() }
-    )
+    private class NavDisplayEntries {
+        val entered = mutableSetOf<Int>()
+        val popped = mutableSetOf<Int>()
+    }
 
     override fun onComposableChildrenChanged() {
         super.onComposableChildrenChanged()
@@ -79,36 +73,41 @@ class NavStackView(context: Context, appContext: AppContext) :
 
     private fun screens() = (0 until childCount).mapNotNull { getChildAt(it) as? NavScreenView }
 
-    private fun reportEndedTransitions() {
+    private fun reportEndedTransitions(displayed: NavDisplayEntries) {
         val screens = screens()
         for (screen in screens) {
             val key = screen.props.screenKey.value
-            val gone = key in poppedEntries || key !in enteredBackStack
+            val gone = key in displayed.popped || key !in displayed.entered
             if (screen.props.leaving.value && key !in reportedTransitionEnds && gone) {
                 reportedTransitionEnds.add(key)
                 onTransitionEnd(NavScreenKeyEvent(key))
             }
         }
         val keys = screens.map { it.props.screenKey.value }.toSet()
-        enteredBackStack.retainAll(keys)
-        poppedEntries.retainAll(keys)
+        displayed.entered.retainAll(keys)
+        displayed.popped.retainAll(keys)
         reportedTransitionEnds.retainAll(keys)
         nativelyDismissed.retainAll(keys)
     }
 
     @Composable
     override fun ComposableScope.Content() {
-        @Suppress("UNUSED_EXPRESSION")
-        childrenVersion
-        val screens = screens()
+        val screens = remember(childrenVersion) { screens() }
         val backStack = screens
             .filter { !it.props.leaving.value && it.props.screenKey.value !in nativelyDismissed }
             .map { it.props.screenKey.value }
-        enteredBackStack.addAll(backStack)
-        SideEffect { reportEndedTransitions() }
-        // A stack that leaves composition, like an unselected tab's, gets a new NavDisplay that never had its
-        // old entries, so nothing would report their exits.
-        DisposableEffect(Unit) { onDispose { enteredBackStack.clear() } }
+        val displayed = remember { NavDisplayEntries() }
+        val exitDecorator = remember(displayed) {
+            NavEntryDecorator<Int>(
+                onPop = { key ->
+                    displayed.popped.add(key as Int)
+                    reportEndedTransitions(displayed)
+                },
+                decorate = { entry -> entry.Content() }
+            )
+        }
+        displayed.entered.addAll(backStack)
+        SideEffect { reportEndedTransitions(displayed) }
         if (backStack.isEmpty()) {
             return
         }

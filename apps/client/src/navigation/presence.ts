@@ -9,9 +9,6 @@ type Owner = typeof Owner.Type;
 
 class LeavingScreen extends Schema.Struct({ owner: Owner, screen: Screen }) {}
 
-// Fabric unmounts a removed view's children at once, so a removed screen or sheet stays mounted,
-// leaving, until native reports its exit transition ended.
-// A tab's stack mounts once the tab is first selected, and then stays mounted to keep its state.
 export class Presence extends Schema.Struct({
   navigation: Navigation,
   leavingScreens: Schema.Array(LeavingScreen),

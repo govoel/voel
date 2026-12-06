@@ -18,6 +18,7 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -81,10 +82,8 @@ class NavTabsView(context: Context, appContext: AppContext) :
 
     @Composable
     override fun ComposableScope.Content() {
-        @Suppress("UNUSED_EXPRESSION")
-        childrenVersion
         val tabs = props.tabs.value
-        val stacks = (0 until childCount).mapNotNull { getChildAt(it) as? NavStackView }
+        val stacks = remember(childrenVersion) { (0 until childCount).mapNotNull { getChildAt(it) as? NavStackView } }
         val selected = if (props.counter.value >= userSelections) props.selected.value else userSelected
         val stateHolder = rememberSaveableStateHolder()
 
@@ -112,7 +111,6 @@ class NavTabsView(context: Context, appContext: AppContext) :
             }
         ) { padding ->
             Box(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize()) {
-                // JS mounts a tab's stack once the tab is first selected.
                 val stack = stacks.firstOrNull { it.props.tab.value == selected }
                 if (stack != null) {
                     stateHolder.SaveableStateProvider(selected) {

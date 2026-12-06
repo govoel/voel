@@ -5,8 +5,7 @@ final class NavStackView: ExpoView, UINavigationControllerDelegate {
   let onDismissed = EventDispatcher()
   let onTransitionEnd = EventDispatcher()
 
-  /// The tab whose stack this is, empty for a sheet's.
-  var tab = ""
+  var tab: String?
 
   private let navigationController = UINavigationController()
   private var screens: [NavScreenView] = []
@@ -52,7 +51,6 @@ final class NavStackView: ExpoView, UINavigationControllerDelegate {
     }
     screens.removeAll { $0 === screen }
     screen.stack = nil
-    // Fabric requires an unmounted view to have no superview.
     screen.removeFromSuperview()
     // The screen and its controller retain each other.
     screen.controller.view = nil
@@ -79,7 +77,6 @@ final class NavStackView: ExpoView, UINavigationControllerDelegate {
     onTransitionEnd(["screenKey": screen.screenKey])
   }
 
-  /// Fabric mounts and unmounts children one at a time; apply them together once the transaction is done.
   func scheduleUpdate() {
     guard !isUpdateScheduled else {
       return
@@ -102,13 +99,10 @@ final class NavStackView: ExpoView, UINavigationControllerDelegate {
     for screen in screens {
       screen.hasBackDestination = controllers.first !== screen.controller
     }
-    // The back button's menu on a screen jumps back to any screen below it, removing every screen in between.
-    var removesBlocked = false
-    for (below, screen) in zip(shown, shown.dropFirst()) {
-      removesBlocked = removesBlocked || screen.preventDismiss
-      below.hidesBackMenu = removesBlocked
+    let firstBlocked = shown.indices.dropFirst().first { shown[$0].preventDismiss } ?? shown.endIndex
+    for (index, screen) in shown.enumerated() {
+      screen.backButtonAboveHidesMenu = index + 1 >= firstBlocked
     }
-    shown.last?.hidesBackMenu = false
     if !controllers.isEmpty, controllers != navigationController.viewControllers {
       let animated = window != nil && !navigationController.viewControllers.isEmpty
       navigationController.setViewControllers(controllers, animated: animated)
@@ -171,7 +165,6 @@ final class NavContainerController: UIViewController {
       return
     }
     content.frame = view.bounds
-    // Yoga lays the content out at the size UIKit gives it, such as a sheet's.
     if view.bounds.size != lastSize, let expoView = content as? ExpoView {
       lastSize = view.bounds.size
       expoView.setViewSize(view.bounds.size)
@@ -184,7 +177,7 @@ final class NavStack: Module {
     View(NavStackView.self) {
       Events("onDismissed", "onTransitionEnd")
 
-      Prop("tab") { (view: NavStackView, tab: String) in
+      Prop("tab") { (view: NavStackView, tab: String?) in
         view.tab = tab
       }
     }

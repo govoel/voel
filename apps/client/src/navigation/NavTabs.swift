@@ -14,15 +14,12 @@ final class NavTabsView: ExpoView, UITabBarControllerDelegate {
   let onTabReselected = EventDispatcher()
 
   private let tabBarController = UITabBarController()
-  /// The tab stacks mounted so far, which JS mounts once their tab is first selected.
   private var stacks: [NavStackView] = []
   private var containers: [String: NavContainerController] = [:]
   private var builtKeys: [String] = []
   private var isUpdateScheduled = false
   private var userSelections = 0
-  /// UIKit also reports selections it makes itself, such as the first tab when the tabs are set, and those must
-  /// not count or reach JS.
-  private weak var tappedTab: AnyObject?
+  private weak var userTappedTab: AnyObject?
 
   var items: [NavTabItem] = [] {
     didSet { scheduleUpdate() }
@@ -172,24 +169,23 @@ final class NavTabsView: ExpoView, UITabBarControllerDelegate {
 
   @available(iOS 18.0, *)
   func tabBarController(_ tabBarController: UITabBarController, shouldSelectTab tab: UITab) -> Bool {
-    // Tapping the selected tab pops its stack to the root, which JS does.
     if tab === tabBarController.selectedTab {
       if let key = key(of: tab) {
         onTabReselected(["key": key])
       }
       return false
     }
-    tappedTab = tab
+    userTappedTab = tab
     return true
   }
 
   @available(iOS 18.0, *)
   func tabBarController(_ tabBarController: UITabBarController, didSelectTab selectedTab: UITab, previousTab: UITab?) {
-    guard selectedTab === tappedTab, let key = key(of: selectedTab) else {
+    guard selectedTab === userTappedTab, let key = key(of: selectedTab) else {
       updateImages()
       return
     }
-    tappedTab = nil
+    userTappedTab = nil
     userSelections += 1
     updateImages()
     onTabSelected(["key": key, "counter": userSelections])
@@ -205,7 +201,7 @@ final class NavTabsView: ExpoView, UITabBarControllerDelegate {
       }
       return false
     }
-    tappedTab = viewController
+    userTappedTab = viewController
     return true
   }
 
@@ -213,10 +209,10 @@ final class NavTabsView: ExpoView, UITabBarControllerDelegate {
     if #available(iOS 18.0, *) {
       return
     }
-    guard viewController === tappedTab, let index = tabBarController.viewControllers?.firstIndex(of: viewController), index < items.count else {
+    guard viewController === userTappedTab, let index = tabBarController.viewControllers?.firstIndex(of: viewController), index < items.count else {
       return
     }
-    tappedTab = nil
+    userTappedTab = nil
     userSelections += 1
     onTabSelected(["key": items[index].key, "counter": userSelections])
   }

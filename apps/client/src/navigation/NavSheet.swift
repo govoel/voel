@@ -69,7 +69,6 @@ final class NavSheetView: ExpoView, UIAdaptivePresentationControllerDelegate {
   }
 }
 
-/// Presents and dismisses the mounted sheets one at a time, as UIKit allows, in the order they were mounted.
 @MainActor
 final class SheetPresenter {
   static let shared = SheetPresenter()

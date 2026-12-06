@@ -61,7 +61,6 @@ const childrenTagged = (node: Element, tag: string) =>
 const stackOf = (node: Element) =>
   Option.getOrThrow(Array.head(childrenTagged(node, 'navigation.stack')));
 
-/** A stack's screens by title, `Title (leaving)` for one native still animates out. */
 const titles = (stack: Element) =>
   Array.map(childrenTagged(stack, 'navigation.screen'), ({ props }) =>
     props['leaving'] === true ? `${String(props['title'])} (leaving)` : String(props['title'])
@@ -112,7 +111,6 @@ const navigate = Effect.fnUntraced(function* (operation: Operation) {
   yield* TestHost.settle;
 });
 
-/** Blocks the screen, recording the attempts it hears by tag. */
 const block = Effect.fnUntraced(function* (screen: Element) {
   const navigator = yield* Navigator;
   const heard: Array<string> = [];
