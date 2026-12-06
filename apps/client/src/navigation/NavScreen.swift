@@ -69,6 +69,9 @@ final class NavScreenView: ExpoView {
       stack?.scheduleUpdate()
     }
   }
+  var hasBackDestination = false {
+    didSet { updateBackAction() }
+  }
 
   required init(appContext: AppContext? = nil) {
     super.init(appContext: appContext)
@@ -94,7 +97,7 @@ final class NavScreenView: ExpoView {
 
   private func updateBackAction() {
     controller.navigationItem.backAction =
-      preventDismiss
+      preventDismiss && hasBackDestination
       ? UIAction { [weak self] _ in
         self?.onDismissPrevented([:])
       }

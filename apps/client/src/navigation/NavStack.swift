@@ -82,6 +82,10 @@ final class NavStackView: ExpoView, UINavigationControllerDelegate {
       return
     }
     let controllers = screens.filter { !$0.isLeaving && !$0.isNativelyDismissed }.map(\.controller)
+    for screen in screens {
+      // A custom back action synthesizes a button even on the root, where there is nowhere to pop.
+      screen.hasBackDestination = controllers.first !== screen.controller
+    }
     if !controllers.isEmpty, controllers != navigationController.viewControllers {
       let animated = window != nil && !navigationController.viewControllers.isEmpty
       navigationController.setViewControllers(controllers, animated: animated)
