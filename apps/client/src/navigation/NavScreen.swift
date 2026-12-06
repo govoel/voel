@@ -43,7 +43,7 @@ final class NavScreenController: UIViewController {
 
 struct NavBarItem: Record {
   @Field var id: String = ""
-  @Field var icon: String = ""
+  @Field var sfSymbol: String = ""
   @Field var label: String = ""
 }
 
@@ -82,7 +82,7 @@ final class NavScreenView: ExpoView {
     controller.navigationItem.rightBarButtonItems = items.reversed().map { item in
       let button = UIBarButtonItem(
         title: item.label,
-        image: UIImage(systemName: item.icon),
+        image: UIImage(systemName: item.sfSymbol),
         primaryAction: UIAction { [weak self] _ in
           self?.onItemPress(["id": item.id])
         }

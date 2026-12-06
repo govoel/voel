@@ -4,8 +4,8 @@ import UIKit
 struct NavTabItem: Record {
   @Field var key: String = ""
   @Field var title: String = ""
-  @Field var icon: String = ""
-  @Field var selectedIcon: String = ""
+  @Field var sfSymbol: String = ""
+  @Field var selectedSfSymbol: String = ""
   @Field var search: Bool = false
 }
 
@@ -109,7 +109,7 @@ final class NavTabsView: ExpoView, UITabBarControllerDelegate {
         }
         return UITab(
           title: item.title,
-          image: UIImage(systemName: item.icon),
+          image: UIImage(systemName: item.sfSymbol),
           identifier: item.key
         ) { _ in container }
       }
@@ -118,8 +118,8 @@ final class NavTabsView: ExpoView, UITabBarControllerDelegate {
         let container = container(for: item.key)
         container.tabBarItem = UITabBarItem(
           title: item.title,
-          image: UIImage(systemName: item.search ? "magnifyingglass" : item.icon),
-          selectedImage: UIImage(systemName: item.search ? "magnifyingglass" : item.selectedIcon)
+          image: UIImage(systemName: item.search ? "magnifyingglass" : item.sfSymbol),
+          selectedImage: UIImage(systemName: item.search ? "magnifyingglass" : item.selectedSfSymbol)
         )
         return container
       }
@@ -154,7 +154,7 @@ final class NavTabsView: ExpoView, UITabBarControllerDelegate {
     }
     for (item, tab) in zip(items, tabBarController.tabs) where !item.search {
       let selected = tab === tabBarController.selectedTab
-      tab.image = UIImage(systemName: selected ? item.selectedIcon : item.icon)
+      tab.image = UIImage(systemName: selected ? item.selectedSfSymbol : item.sfSymbol)
     }
   }
 

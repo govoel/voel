@@ -1,4 +1,4 @@
-import { Native } from '@effect/ui-native';
+import * as Native from '@effect/ui-native/Native';
 
 /**
  * Registers an Expo Modules view, the Fabric component `ViewManagerAdapter_<module>[_<view>]`. Inline modules
