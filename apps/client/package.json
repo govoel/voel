@@ -16,7 +16,7 @@
   },
   "dependencies": {
     "@better-auth/expo": "1.7.29",
-    "@effect/atom-react": "4.2.0",
+    "@effect/atom-react": "4.2.1",
     "@expo-google-fonts/google-sans": "0.4.4",
     "@expo/material-symbols": "0.1.1",
     "@expo/ui": "~58.1.0",
@@ -26,7 +26,7 @@
     "@repo/spec-api": "workspace:*",
     "@tanstack/react-form": "1.33.6",
     "better-auth": "1.7.29",
-    "effect": "4.2.0",
+    "effect": "4.2.1",
     "expo": "~58.1.1",
     "expo-build-properties": "~58.0.12",
     "expo-constants": "~58.0.16",
@@ -52,8 +52,8 @@
     "react-native-worklets": "0.13.0"
   },
   "devDependencies": {
-    "@effect/platform-bun": "4.2.0",
-    "@effect/vitest": "4.2.0",
+    "@effect/platform-bun": "4.2.1",
+    "@effect/vitest": "4.2.1",
     "@govoel/plugins": "workspace:*",
     "@repo/effect-atom-devtools-core": "workspace:*",
     "@repo/effect-atom-devtools-rozenite": "workspace:*",
