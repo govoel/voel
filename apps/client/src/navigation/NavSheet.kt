@@ -43,13 +43,6 @@ data class NavSheetProps(
     val preventDismiss: MutableState<Boolean> = mutableStateOf(false)
 ) : ComposeProps
 
-/**
- * A `ModalBottomSheet` holding its child, a `NavStack`.
- *
- * `presented: false` hides it, and `onTransitionEnd` reports it gone. The user dismissing it (swipe down, Back at
- * the stack's root, a tap outside) reports `onDismissed`; while `preventDismiss` holds, the sheet refuses and
- * reports `onDismissAttempted` instead.
- */
 @SuppressLint("ViewConstructor")
 class NavSheetView(context: Context, appContext: AppContext) :
     ExpoComposeView<NavSheetProps>(context, appContext) {
@@ -63,15 +56,13 @@ class NavSheetView(context: Context, appContext: AppContext) :
     override fun ComposableScope.Content() {
         val presented = props.presented.value
         val preventDismiss by rememberUpdatedState(props.preventDismiss.value)
-        /** Whether the sheet is composed: until it hides, or the user dismissed it. */
         var showing by remember { mutableStateOf(true) }
-        /** Set while JS hides the sheet, which nothing refuses. */
-        var hiding by remember { mutableStateOf(false) }
+        var hidingForJs by remember { mutableStateOf(false) }
         val state = rememberBottomSheetState(
             initialValue = SheetValue.Hidden,
             enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
             confirmValueChange = { value ->
-                if (value == SheetValue.Hidden && preventDismiss && !hiding) {
+                if (value == SheetValue.Hidden && preventDismiss && !hidingForJs) {
                     onDismissAttempted(NavEmptyEvent())
                     false
                 } else {
@@ -83,7 +74,7 @@ class NavSheetView(context: Context, appContext: AppContext) :
         LaunchedEffect(presented) {
             if (!presented) {
                 if (showing) {
-                    hiding = true
+                    hidingForJs = true
                     state.hide()
                     showing = false
                 }

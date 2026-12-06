@@ -26,16 +26,14 @@ import {
   tabRoots,
 } from '#src/navigation/routes.ts';
 
-/** Identifies a screen while it is in a stack. A key is never given to another screen. */
+/**
+ * Identifies a screen while it is in a stack. A key is never given to another screen, and a screen
+ * gets a key above every key before it, so key order is the order screens were added.
+ */
 export const ScreenKey = Schema.Int.pipe(Schema.brand('voel/navigation/navigator/ScreenKey'));
 export type ScreenKey = typeof ScreenKey.Type;
 
-/**
- * A screen of a native stack. `preventDismiss` is true while a `blocked` Subscription holds it.
- *
- * Native contract: on a screen with `preventDismiss`, the view disables the back button,
- * swipe-back and predictive back, and sends `Pop` instead, so the block hears the attempt.
- */
+/** A screen of a native stack. `preventDismiss` is true while a `blocked` Subscription holds it. */
 export class Screen extends Schema.Struct({
   key: ScreenKey,
   route: AppRoute,
@@ -64,9 +62,7 @@ const keysOf = (navigation: {
 
 /**
  * Where the app is: the selected tab, every tab's stack, and the sheets presented, the top one
- * last. Each tab and each sheet is a native stack of its own.
- *
- * Native contract: a sheet's swipe-down is disabled while `preventsDismiss` holds for it.
+ * last.
  */
 export class Navigation extends Schema.Struct({
   tab: Tab,
@@ -108,7 +104,10 @@ export type Operation = typeof Operation.Type;
 
 /** What native navigation already did. It is never refused. */
 export const NativeEvent = Schema.TaggedUnion({
-  /** Native popped this screen and the ones above it. A sheet's root dismisses the sheet. */
+  /**
+   * Native popped this screen and the ones above it. A sheet's root dismisses the sheet, and a
+   * tab's root stays.
+   */
   ScreenDismissed: { key: ScreenKey },
   TabSelected: { tab: Tab },
   /** Native dismissed this sheet and the ones above it. */
@@ -124,7 +123,6 @@ const screenOf = ({ route, fresh }: { route: AppRoute; fresh: Fresh }) => ({
   preventDismiss: false,
 });
 
-/** A new container's stack for a route: the anchor, then the route. */
 const stackFor = ({ route, fresh }: { route: AppRoute; fresh: Fresh }) =>
   Option.match(
     Option.filter(
@@ -140,8 +138,7 @@ const stackFor = ({ route, fresh }: { route: AppRoute; fresh: Fresh }) =>
     }
   );
 
-/** The first `count` screens of a stack, at least its root. */
-const keep = ({ stack, count }: { stack: Stack; count: number }) =>
+const takeAtLeastRoot = ({ stack, count }: { stack: Stack; count: number }) =>
   Array.prepend(Array.take(Array.tailNonEmpty(stack), count - 1), Array.headNonEmpty(stack));
 
 const showIn = ({ stack, route, fresh }: { stack: Stack; route: AppRoute; fresh: Fresh }) => {
@@ -149,7 +146,7 @@ const showIn = ({ stack, route, fresh }: { stack: Stack; route: AppRoute; fresh:
     return stack;
   }
   if (sameRoute({ left: Array.headNonEmpty(stack).route, right: route })) {
-    return keep({ stack, count: 1 });
+    return takeAtLeastRoot({ stack, count: 1 });
   }
   return Array.append(stack, screenOf({ route, fresh }));
 };
@@ -249,14 +246,15 @@ const operate = ({
 }) =>
   Operation.match(operation, {
     Push: ({ route }) => push({ navigation, route, fresh }),
-    Pop: () => editTop({ navigation, edit: (stack) => keep({ stack, count: stack.length - 1 }) }),
+    Pop: () =>
+      editTop({ navigation, edit: (stack) => takeAtLeastRoot({ stack, count: stack.length - 1 }) }),
     PopTo: ({ route }) =>
       editTop({
         navigation,
         edit: (stack) =>
           Option.match(
             Array.findLastIndex(stack, (screen) => sameRoute({ left: screen.route, right: route })),
-            { onNone: () => stack, onSome: (index) => keep({ stack, count: index + 1 }) }
+            { onNone: () => stack, onSome: (index) => takeAtLeastRoot({ stack, count: index + 1 }) }
           ),
       }),
     Replace: ({ route }) =>
@@ -306,17 +304,16 @@ const screenDismissed = ({
           ? below
           : Array.append(below, {
               ...presented,
-              stack: keep({ stack: presented.stack, count: index }),
+              stack: takeAtLeastRoot({ stack: presented.stack, count: index }),
             }),
     };
   }
   return {
     ...navigation,
-    // A tab's root can't be dismissed, so dismissing it keeps the stack as it is.
     tabs: Record.map(navigation.tabs, (stack) =>
       Option.match(
         Option.filter(indexIn(stack), (index) => index > 0),
-        { onNone: () => stack, onSome: (index) => keep({ stack, count: index }) }
+        { onNone: () => stack, onSome: (index) => takeAtLeastRoot({ stack, count: index }) }
       )
     ),
   };
@@ -442,16 +439,14 @@ export class Navigator extends Context.Service<Navigator>()('voel/navigation/nav
         const candidate = operate({ navigation: current, operation, fresh });
         const shown = new Set(keysOf(current));
         const kept = new Set(keysOf(candidate));
-        // A block on a screen native navigation already removed stops nothing.
         const stopping = Array.filter(
           [...blocks],
           (block) => shown.has(block.key) && !kept.has(block.key)
         );
         if (Array.isReadonlyArrayNonEmpty(stopping)) {
-          // The newest block that listens hears the attempt.
-          const onAttempt = Array.findLast(stopping, (block) => block.onAttempt);
-          if (Option.isSome(onAttempt)) {
-            onAttempt.value(operation);
+          const newestListener = Array.findLast(stopping, (block) => block.onAttempt);
+          if (Option.isSome(newestListener)) {
+            newestListener.value(operation);
           }
           return 'blocked' as const;
         }
@@ -469,7 +464,6 @@ export class Navigator extends Context.Service<Navigator>()('voel/navigation/nav
 
     return {
       state: () => current,
-      /** Calls `listener` with each new state, until the returned function is called. */
       listen: (listener: (navigation: typeof Navigation.Type) => void) => {
         listeners.add(listener);
         return () => {
@@ -477,10 +471,8 @@ export class Navigator extends Context.Service<Navigator>()('voel/navigation/nav
         };
       },
       navigate,
-      /** Applies what native navigation already did. */
       follow: (event: NativeEvent) =>
         Effect.sync(() => publish(follow({ navigation: current, event }))),
-      /** Holds a block on a screen until the Scope closes. */
       block: (block: {
         readonly key: ScreenKey;
         readonly onAttempt: Option.Option<(attempt: Operation) => void>;
@@ -510,7 +502,6 @@ export class Navigator extends Context.Service<Navigator>()('voel/navigation/nav
     Navigator.layer({ prefixes: ['/'], initialUrl, urls: Stream.never });
 }
 
-/** Runs an `Operation`. Navigating an attempt a block reported retries it. */
 export class Navigate extends Command.Service<Navigate>()('voel/navigation/navigator/Navigate', {
   args: { operation: Operation },
   success: Outcome,
@@ -525,7 +516,6 @@ export class Navigate extends Command.Service<Navigate>()('voel/navigation/navig
   );
 }
 
-/** Applies a `NativeEvent`: what native navigation already did. */
 export class Native extends Command.Service<Native>()('voel/navigation/navigator/Native', {
   args: { event: NativeEvent },
   success: Outcome,
@@ -540,7 +530,6 @@ export class Native extends Command.Service<Native>()('voel/navigation/navigator
   );
 }
 
-/** The Navigator's current state: the initial Model of the root that mirrors it. */
 export const current = Effect.map(Navigator, (navigator) => navigator.state());
 
 /**

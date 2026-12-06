@@ -4,7 +4,6 @@ import { Navigation, PresentedSheet, Screen, ScreenKey } from '#src/navigation/n
 import type { Stack } from '#src/navigation/navigator.ts';
 import { Tab } from '#src/navigation/routes.ts';
 
-/** The stack a leaving screen was in: a tab's, or the stack of the sheet presented with `key`. */
 const Owner = Schema.TaggedUnion({ Tab: { tab: Tab }, Sheet: { key: ScreenKey } });
 type Owner = typeof Owner.Type;
 
@@ -71,7 +70,6 @@ export const follow = ({
   };
 };
 
-/** Drops a screen whose exit transition ended. */
 export const screenLeft = ({
   presence,
   key,
@@ -101,11 +99,6 @@ export const sheetLeft = ({
 
 const byKey = Order.mapInput(Order.Number, (entry: { readonly key: ScreenKey }) => entry.key);
 
-/**
- * A stack's screens as native draws them, bottom first: its screens and the ones leaving it. A
- * screen is pushed with a key above every key in its stack, so key order is stack order and a
- * leaving screen keeps its place.
- */
 const drawn = ({
   stack,
   owner,

@@ -1,4 +1,3 @@
-// Bindings for the native navigation containers, the inline modules next to this file.
 import type { Native } from '@effect/ui-native';
 
 import type { ExpoViewElement } from '#src/expo-ui/expo-view.ts';
@@ -6,7 +5,6 @@ import { defineExpoView } from '#src/expo-ui/expo-view.ts';
 import { ScreenKey } from '#src/navigation/navigator.ts';
 import type { Tab } from '#src/navigation/routes.ts';
 
-/** Fills the parent. Native sizes stacks and screens to the container they are shown in. */
 const fill = { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 } as const;
 
 const navStackBase = defineExpoView<

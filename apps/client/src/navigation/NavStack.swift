@@ -1,11 +1,6 @@
 internal import ExpoModulesCore
 import UIKit
 
-/// A native stack owning a `UINavigationController`. Its Fabric children are `NavScreen`s, bottom first.
-///
-/// JS owns the order: after each mount transaction the stack shows the screens that aren't leaving. A UIKit pop
-/// (back button, swipe) happens first: the popped screen is marked natively dismissed and `onDismissed` tells JS.
-/// A leaving screen stays mounted while it animates out; once it is gone `onTransitionEnd` lets JS unmount it.
 final class NavStackView: ExpoView, UINavigationControllerDelegate {
   let onDismissed = EventDispatcher()
   let onTransitionEnd = EventDispatcher()
@@ -92,22 +87,21 @@ final class NavStackView: ExpoView, UINavigationControllerDelegate {
       navigationController.setViewControllers(controllers, animated: animated)
     }
     updateBackGestures()
-    endTransitions()
+    reportEndedTransitions()
   }
 
-  /// Reports the leaving screens that are no longer shown, once no transition runs.
-  private func endTransitions() {
+  private func reportEndedTransitions() {
     guard navigationController.transitionCoordinator == nil else {
       return
     }
     let shown = navigationController.viewControllers
-    for screen in screens where screen.isLeaving && !screen.hasEnded && !shown.contains(screen.controller) {
-      screen.hasEnded = true
+    for screen in screens
+    where screen.isLeaving && !screen.hasReportedTransitionEnd && !shown.contains(screen.controller) {
+      screen.hasReportedTransitionEnd = true
       onTransitionEnd(["screenKey": screen.screenKey])
     }
   }
 
-  /// Swipe-back is off while the top screen prevents dismissal.
   private func updateBackGestures() {
     let top = screens.last { $0.controller === navigationController.topViewController }
     let enabled = !(top?.preventDismiss ?? false)
@@ -123,7 +117,7 @@ final class NavStackView: ExpoView, UINavigationControllerDelegate {
     animated: Bool
   ) {
     updateBackGestures()
-    endTransitions()
+    reportEndedTransitions()
   }
 
   private var parentViewController: UIViewController? {
@@ -138,7 +132,6 @@ final class NavStackView: ExpoView, UINavigationControllerDelegate {
   }
 }
 
-/// A view controller showing one Fabric view, sized to it: a tab's or a sheet's `NavStack`.
 final class NavContainerController: UIViewController {
   private var lastSize = CGSize.zero
 

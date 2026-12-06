@@ -24,7 +24,6 @@ export const defineExpoView = <Events extends object, const Tag extends string>(
     events,
   });
 
-/** The builder `defineExpoView` registered, for the message type of the caller. */
 export type ExpoViewElement<Msg, Base> =
   Base extends Native.ViewElement<never, never, infer Events, infer Tag>
     ? Native.ViewElement<Msg, never, Events, Tag>

@@ -4,17 +4,11 @@ import UIKit
 struct NavTabItem: Record {
   @Field var key: String = ""
   @Field var title: String = ""
-  /// SF Symbol names.
   @Field var icon: String = ""
   @Field var selectedIcon: String = ""
-  /// The system's search tab, which draws its own icon.
   @Field var search: Bool = false
 }
 
-/// A `UITabBarController` whose tabs each show one Fabric child, a `NavStack`, in the order of `tabs`.
-///
-/// The user selecting a tab counts a selection and reports it with the count. `selected` applies only when its
-/// `counter` is at least that count, so props JS sent before the user's latest selection don't undo it.
 final class NavTabsView: ExpoView, UITabBarControllerDelegate {
   let onTabSelected = EventDispatcher()
   let onTabReselected = EventDispatcher()
@@ -24,10 +18,9 @@ final class NavTabsView: ExpoView, UITabBarControllerDelegate {
   private var containers: [String: NavContainerController] = [:]
   private var builtKeys: [String] = []
   private var isUpdateScheduled = false
-  /// The selections the user made.
-  private var selections = 0
-  /// The tab the user just tapped. UIKit also reports selections it makes itself, such as the first tab when the
-  /// tabs are set, and those must not count or reach JS.
+  private var userSelections = 0
+  /// UIKit also reports selections it makes itself, such as the first tab when the tabs are set, and those must
+  /// not count or reach JS.
   private weak var tappedTab: AnyObject?
 
   var items: [NavTabItem] = [] {
@@ -134,7 +127,7 @@ final class NavTabsView: ExpoView, UITabBarControllerDelegate {
   }
 
   func applySelection() {
-    guard counter >= selections else {
+    guard counter >= userSelections else {
       return
     }
     if #available(iOS 18.0, *) {
@@ -155,7 +148,6 @@ final class NavTabsView: ExpoView, UITabBarControllerDelegate {
     return tabBarController.tabs[index]
   }
 
-  /// The selected tab shows its selected SF Symbol.
   private func updateImages() {
     guard #available(iOS 18.0, *) else {
       return
@@ -194,9 +186,9 @@ final class NavTabsView: ExpoView, UITabBarControllerDelegate {
       return
     }
     tappedTab = nil
-    selections += 1
+    userSelections += 1
     updateImages()
-    onTabSelected(["key": key, "counter": selections])
+    onTabSelected(["key": key, "counter": userSelections])
   }
 
   func tabBarController(_ tabBarController: UITabBarController, shouldSelect viewController: UIViewController) -> Bool {
@@ -221,8 +213,8 @@ final class NavTabsView: ExpoView, UITabBarControllerDelegate {
       return
     }
     tappedTab = nil
-    selections += 1
-    onTabSelected(["key": items[index].key, "counter": selections])
+    userSelections += 1
+    onTabSelected(["key": items[index].key, "counter": userSelections])
   }
 
   private var parentViewController: UIViewController? {

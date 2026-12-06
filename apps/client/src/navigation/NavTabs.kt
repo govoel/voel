@@ -44,7 +44,6 @@ class NavTabs : Module() {
     }
 }
 
-/** A tab. Its icon is the children of the tabs' `icon:<key>` slot. */
 @OptimizedRecord
 data class NavTabItem(
     @Field val key: String = "",
@@ -62,13 +61,6 @@ data class NavTabsProps(
     val counter: MutableState<Int> = mutableStateOf(0)
 ) : ComposeProps
 
-/**
- * A Scaffold with a `ShortNavigationBar` over the selected tab's `NavStack`, the children in the order of `tabs`.
- * Each tab keeps its saveable state while another shows.
- *
- * The user selecting a tab counts a selection and reports it with the count. `selected` applies only when its
- * `counter` is at least that count, so props JS sent before the user's latest selection don't undo it.
- */
 @SuppressLint("ViewConstructor")
 class NavTabsView(context: Context, appContext: AppContext) :
     ExpoComposeView<NavTabsProps>(context, appContext) {
@@ -79,8 +71,7 @@ class NavTabsView(context: Context, appContext: AppContext) :
 
     private var childrenVersion by mutableIntStateOf(0)
 
-    /** The selections the user made, and the last one. */
-    private var selections by mutableIntStateOf(0)
+    private var userSelections by mutableIntStateOf(0)
     private var userSelected by mutableStateOf("")
 
     override fun onComposableChildrenChanged() {
@@ -94,7 +85,7 @@ class NavTabsView(context: Context, appContext: AppContext) :
         childrenVersion
         val tabs = props.tabs.value
         val stacks = (0 until childCount).mapNotNull { getChildAt(it) as? NavStackView }
-        val selected = if (props.counter.value >= selections) props.selected.value else userSelected
+        val selected = if (props.counter.value >= userSelections) props.selected.value else userSelected
         val stateHolder = rememberSaveableStateHolder()
 
         Scaffold(
@@ -108,9 +99,9 @@ class NavTabsView(context: Context, appContext: AppContext) :
                                 if (tab.key == selected) {
                                     onTabReselected(NavTabReselectedEvent(tab.key))
                                 } else {
-                                    selections++
+                                    userSelections++
                                     userSelected = tab.key
-                                    onTabSelected(NavTabSelectedEvent(tab.key, selections))
+                                    onTabSelected(NavTabSelectedEvent(tab.key, userSelections))
                                 }
                             },
                             icon = { icon?.renderSlot() },

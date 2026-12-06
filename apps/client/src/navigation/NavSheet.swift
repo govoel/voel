@@ -1,10 +1,6 @@
 internal import ExpoModulesCore
 import UIKit
 
-/// A page sheet showing its Fabric child, a `NavStack`. Sheets present over the ones mounted before them.
-///
-/// `presented: false` dismisses it, and `onTransitionEnd` reports it gone. The user swiping it down reports
-/// `onDismissed`; while `preventDismiss` holds, the swipe is refused and reports `onDismissAttempted`.
 final class NavSheetView: ExpoView, UIAdaptivePresentationControllerDelegate {
   let onDismissed = EventDispatcher()
   let onDismissAttempted = EventDispatcher()
@@ -17,13 +13,11 @@ final class NavSheetView: ExpoView, UIAdaptivePresentationControllerDelegate {
   var preventDismiss = false {
     didSet { controller.isModalInPresentation = preventDismiss }
   }
-  private var hasEnded = false
-  /// Swiped away by the user. JS hasn't sent `presented: false` yet, but the sheet must not come back.
+  private var hasReportedTransitionEnd = false
   private(set) var isNativelyDismissed = false
 
   required init(appContext: AppContext? = nil) {
     super.init(appContext: appContext)
-    // The sheet's content shows in `controller`; this view only holds its place in the tree.
     isHidden = true
     controller.modalPresentationStyle = .pageSheet
   }
@@ -56,11 +50,11 @@ final class NavSheetView: ExpoView, UIAdaptivePresentationControllerDelegate {
     controller.presentationController?.delegate = self
   }
 
-  func endTransition() {
-    guard !hasEnded else {
+  func reportTransitionEnd() {
+    guard !hasReportedTransitionEnd else {
       return
     }
-    hasEnded = true
+    hasReportedTransitionEnd = true
     onTransitionEnd([:])
   }
 
@@ -93,7 +87,6 @@ final class SheetPresenter {
 
   func unregister(_ sheet: NavSheetView) {
     sheets.removeAll { $0 === sheet }
-    // Unmounted while shown, as when the whole tree goes: no animation to wait for.
     if sheet.isShown, !sheet.controller.isBeingDismissed {
       sheet.controller.presentingViewController?.dismiss(animated: false)
     }
@@ -116,7 +109,7 @@ final class SheetPresenter {
       return
     }
     for sheet in sheets where !sheet.wantsPresented && !sheet.isShown {
-      sheet.endTransition()
+      sheet.reportTransitionEnd()
     }
     // Dismissing the lowest leaving sheet dismisses the ones above it too.
     if let leaving = sheets.first(where: { !$0.wantsPresented && $0.isShown }),

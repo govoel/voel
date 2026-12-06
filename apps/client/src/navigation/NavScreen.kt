@@ -55,7 +55,6 @@ class NavScreen : Module() {
     }
 }
 
-/** A header button. Its icon is the children of the screen's `item:<id>` slot. */
 @OptimizedRecord
 data class NavBarItem(
     @Field val id: String = "",
@@ -86,9 +85,6 @@ private val BackArrow = ImageVector.Builder(
     fill = SolidColor(Color.Black)
 ).build()
 
-/**
- * One screen of a `NavStack`: a top app bar over the other children. While `preventDismiss` holds, Back and the bar's back button send `onDismissPrevented` instead.
- */
 @SuppressLint("ViewConstructor")
 class NavScreenView(context: Context, appContext: AppContext) :
     ExpoComposeView<NavScreenProps>(context, appContext) {

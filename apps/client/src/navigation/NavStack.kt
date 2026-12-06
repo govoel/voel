@@ -42,16 +42,8 @@ class NavStackProps : ComposeProps
 
 class NavScreenKeyEvent(@Field val screenKey: Int) : Record
 
-/** Going back from the screen it is provided to, or `null` on a stack's root screen. */
 val LocalNavBack = compositionLocalOf<(() -> Unit)?> { null }
 
-/**
- * A Navigation 3 stack. Its children are `NavScreen`s, bottom first, and JS owns their order.
- *
- * The back stack is the screens that aren't leaving, minus the ones popped natively: Back (system, predictive or
- * the top bar's) pops at once and sends `onDismissed`, and JS removes the screen later. A leaving screen stays a
- * child while Navigation 3 animates it out; once its entry is popped, `onTransitionEnd` lets JS unmount it.
- */
 @SuppressLint("ViewConstructor")
 class NavStackView(context: Context, appContext: AppContext) :
     ExpoComposeView<NavStackProps>(context, appContext) {
@@ -62,22 +54,15 @@ class NavStackView(context: Context, appContext: AppContext) :
 
     private var childrenVersion by mutableIntStateOf(0)
 
-    /** Keys popped natively that JS still renders as shown. */
-    private val dismissed = mutableStateListOf<Int>()
-
-    /** Keys that were in the back stack. */
-    private val shown = mutableSetOf<Int>()
-
-    /** Keys whose entries Navigation 3 popped and disposed. */
-    private val exited = mutableSetOf<Int>()
-
-    /** Keys whose exit was reported. */
-    private val ended = mutableSetOf<Int>()
+    private val nativelyDismissed = mutableStateListOf<Int>()
+    private val enteredBackStack = mutableSetOf<Int>()
+    private val poppedEntries = mutableSetOf<Int>()
+    private val reportedTransitionEnds = mutableSetOf<Int>()
 
     private val exitDecorator = NavEntryDecorator<Int>(
         onPop = { key ->
-            exited.add(key as Int)
-            endTransitions()
+            poppedEntries.add(key as Int)
+            reportEndedTransitions()
         },
         decorate = { entry -> entry.Content() }
     )
@@ -89,21 +74,21 @@ class NavStackView(context: Context, appContext: AppContext) :
 
     private fun screens() = (0 until childCount).mapNotNull { getChildAt(it) as? NavScreenView }
 
-    /** Reports the leaving screens whose entries are gone, or never were in the back stack. */
-    private fun endTransitions() {
+    private fun reportEndedTransitions() {
         val screens = screens()
         for (screen in screens) {
             val key = screen.props.screenKey.value
-            if (screen.props.leaving.value && key !in ended && (key in exited || key !in shown)) {
-                ended.add(key)
+            val gone = key in poppedEntries || key !in enteredBackStack
+            if (screen.props.leaving.value && key !in reportedTransitionEnds && gone) {
+                reportedTransitionEnds.add(key)
                 onTransitionEnd(NavScreenKeyEvent(key))
             }
         }
         val keys = screens.map { it.props.screenKey.value }.toSet()
-        shown.retainAll(keys)
-        exited.retainAll(keys)
-        ended.retainAll(keys)
-        dismissed.retainAll(keys)
+        enteredBackStack.retainAll(keys)
+        poppedEntries.retainAll(keys)
+        reportedTransitionEnds.retainAll(keys)
+        nativelyDismissed.retainAll(keys)
     }
 
     @Composable
@@ -112,20 +97,20 @@ class NavStackView(context: Context, appContext: AppContext) :
         childrenVersion
         val screens = screens()
         val backStack = screens
-            .filter { !it.props.leaving.value && it.props.screenKey.value !in dismissed }
+            .filter { !it.props.leaving.value && it.props.screenKey.value !in nativelyDismissed }
             .map { it.props.screenKey.value }
-        shown.addAll(backStack)
-        SideEffect { endTransitions() }
+        enteredBackStack.addAll(backStack)
+        SideEffect { reportEndedTransitions() }
         // A stack that leaves composition, like an unselected tab's, gets a new NavDisplay that never had its
         // old entries, so nothing would report their exits.
-        DisposableEffect(Unit) { onDispose { shown.clear() } }
+        DisposableEffect(Unit) { onDispose { enteredBackStack.clear() } }
         if (backStack.isEmpty()) {
             return
         }
         val back = {
             val key = backStack.last()
-            if (backStack.size > 1 && key !in dismissed) {
-                dismissed.add(key)
+            if (backStack.size > 1 && key !in nativelyDismissed) {
+                nativelyDismissed.add(key)
                 onDismissed(NavScreenKeyEvent(key))
             }
         }

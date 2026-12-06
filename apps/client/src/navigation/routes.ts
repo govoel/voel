@@ -4,7 +4,6 @@ import { Route } from 'effect/ui';
 import { AuthDeviceSession, AuthUser } from '@repo/auth-api/shared.ts';
 import { Library } from '@repo/spec-api/domains/library/schema.ts';
 
-/** Every screen of the app shell. Each route lives in exactly one container: a tab or a sheet. */
 export const AppRoute = Route.union({
   Home: Route.make('/'),
   Shows: Route.make('/shows'),
@@ -37,7 +36,6 @@ export const AppRoute = Route.union({
 });
 export type AppRoute = typeof AppRoute.Type;
 
-/** A tab's name is the tag of its root route. */
 export const Tab = Schema.Literals(['Home', 'Shows', 'Books', 'Movies', 'Search']);
 export type Tab = typeof Tab.Type;
 
@@ -53,7 +51,6 @@ export type Container = typeof Container.Type;
 const inTab = (tab: Tab) => () => Container.cases.Tab.make({ tab });
 const inSheet = (sheet: Sheet) => () => Container.cases.Sheet.make({ sheet });
 
-/** The container a route lives in. A tab's root is the route named after the tab. */
 export const containerOf = AppRoute.match({
   Home: inTab('Home'),
   Shows: inTab('Shows'),
@@ -85,19 +82,16 @@ export const tabRoots = {
   Search: AppRoute.Search(),
 } satisfies Record<Tab, AppRoute>;
 
-/** The screen a sheet shows when it is presented. */
 export const sheetRoots = {
   Accounts: AppRoute.Accounts(),
   AccountEntry: AppRoute.SignIn(),
 } satisfies Record<Sheet, AppRoute>;
 
-/** Account entry has no anchor: sign-in and server setup are each a root of their own. */
 const sheetAnchors = {
   Accounts: Option.some(sheetRoots.Accounts),
   AccountEntry: Option.none(),
 } satisfies Record<Sheet, Option.Option<AppRoute>>;
 
-/** The route placed under a deep-linked route of a container. */
 export const anchorOf = Container.match({
   Tab: ({ tab }): Option.Option<AppRoute> => Option.some(tabRoots[tab]),
   Sheet: ({ sheet }): Option.Option<AppRoute> => sheetAnchors[sheet],
@@ -106,10 +100,7 @@ export const anchorOf = Container.match({
 export const sameRoute = ({ left, right }: { left: AppRoute; right: AppRoute }) =>
   left._tag === right._tag && AppRoute.print(left) === AppRoute.print(right);
 
-/**
- * The path of a deep link under one of `prefixes`, as `NativeRouter.pathOf` reads it: a prefix
- * such as `https://example.com` doesn't match `https://example.community`.
- */
+/** A copy of `NativeRouter.pathOf`, which imports `react-native` and so can't load in tests. */
 const pathOf = ({ prefixes, url }: { prefixes: ReadonlyArray<string>; url: string }) =>
   Array.findFirst(prefixes, (prefix) => {
     if (!String.startsWith(prefix)(url)) {
@@ -126,6 +117,5 @@ const pathOf = ({ prefixes, url }: { prefixes: ReadonlyArray<string>; url: strin
     return Option.some(String.startsWith('/')(rest) ? rest : `/${rest}`);
   });
 
-/** The route a deep link opens, if it is under one of `prefixes` and the routes parse its path. */
 export const routeOfUrl = (options: { prefixes: ReadonlyArray<string>; url: string }) =>
   Option.flatMap(pathOf(options), AppRoute.parse);

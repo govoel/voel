@@ -1,7 +1,6 @@
 internal import ExpoModulesCore
 import UIKit
 
-/// The view controller a `NavStack` pushes for one `NavScreen`. Its view holds the screen's component view.
 final class NavScreenController: UIViewController {
   weak var screen: NavScreenView?
   private weak var contentScrollView: UIScrollView?
@@ -44,24 +43,19 @@ final class NavScreenController: UIViewController {
 
 struct NavBarItem: Record {
   @Field var id: String = ""
-  /// An SF Symbol name.
   @Field var icon: String = ""
   @Field var label: String = ""
 }
 
-/// One screen of a `NavStack`. Fabric mounts it into the stack, which places it in `controller`'s view.
 final class NavScreenView: ExpoView {
   let onItemPress = EventDispatcher()
   let onDismissPrevented = EventDispatcher()
 
   let controller = NavScreenController()
   var screenKey = 0
-  /// Set while the stack holds the screen as a mounted child.
   weak var stack: NavStackView?
-  /// UIKit popped the screen before JS removed it, so JS removing it must not pop again.
   var isNativelyDismissed = false
-  /// The stack reported the screen's exit transition ended.
-  var hasEnded = false
+  var hasReportedTransitionEnd = false
   var isLeaving = false {
     didSet {
       if oldValue != isLeaving {
@@ -98,7 +92,6 @@ final class NavScreenView: ExpoView {
     }
   }
 
-  /// While dismissal is prevented, the back button reports the attempt instead of popping.
   private func updateBackAction() {
     controller.navigationItem.backAction =
       preventDismiss
