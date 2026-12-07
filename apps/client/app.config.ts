@@ -21,7 +21,7 @@ import pkg from './package.json';
 import {
   packagedMaterialSymbols,
   vendoredMaterialSymbols,
-} from './src/navigation/native/material-symbols/material-symbols.ts';
+} from './src/navigation/native/symbols/material-symbols.ts';
 
 // oxlint-disable-next-line unicorn/prefer-module
 const expoUiPackageJsonPath = require.resolve('@expo/ui/package.json');

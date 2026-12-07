@@ -4,7 +4,7 @@ import { Locator, TestHost } from 'effect/ui/testing';
 
 import { AuthUser } from '@repo/auth-api/shared.ts';
 
-import { TabItem } from '#src/navigation/native/views.ts';
+import { TabItem } from '#src/navigation/native/tabs/tabs.ts';
 import { Navigate, Navigator, Operation, ScreenKey, current } from '#src/navigation/navigator.ts';
 import { AppRoute } from '#src/navigation/routes.ts';
 import { HeaderItem, makeNavigationShell } from '#src/navigation/shell/shell.ts';
@@ -13,14 +13,11 @@ const { Dismiss, Pop, Present, Push, Replace } = Operation.cases;
 
 const Shell = makeNavigationShell({
   tabs: Array.map(['Home', 'Shows', 'Books', 'Movies', 'Search'] as const, (key) =>
-    TabItem.make({
+    TabItem.cases.standard.make({
       key,
       title: key,
-      sfSymbol: '',
-      selectedSfSymbol: '',
-      materialSymbol: 'home',
-      selectedMaterialSymbol: 'home_fill',
-      search: false,
+      sfSymbol: { default: 'house', selected: 'house.fill' },
+      materialSymbol: { default: 'home', selected: 'home_fill' },
     })
   ),
   header: (route) => ({
@@ -31,7 +28,7 @@ const Shell = makeNavigationShell({
             HeaderItem.make({
               id: 'accounts',
               label: 'Accounts',
-              sfSymbol: '',
+              sfSymbol: 'person.crop.circle',
               materialSymbol: 'account_circle',
               operation: Present.make({ sheet: 'Accounts' }),
             }),

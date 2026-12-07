@@ -2,16 +2,12 @@ import * as Native from '@effect/ui-native/Native';
 import { Array, Option, Schema } from 'effect';
 import { Command, UiSchema } from 'effect/ui';
 
-import type { TabItem } from '#src/navigation/native/views.ts';
-import {
-  BarItem,
-  navScreen,
-  navSheet,
-  navStack,
-  navTabStack,
-  navTabs,
-  navigationFrame,
-} from '#src/navigation/native/views.ts';
+import { navigationFrame } from '#src/navigation/native/frame.ts';
+import { BarItem, navScreen } from '#src/navigation/native/screen/screen.ts';
+import { navSheet } from '#src/navigation/native/sheet/sheet.ts';
+import { navStack, navTabStack } from '#src/navigation/native/stack/stack.ts';
+import type { TabItem } from '#src/navigation/native/tabs/tabs.ts';
+import { navTabs } from '#src/navigation/native/tabs/tabs.ts';
 import {
   Follow,
   NativeEvent,

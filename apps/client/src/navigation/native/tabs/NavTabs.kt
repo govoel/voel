@@ -44,11 +44,16 @@ class NavTabs : Module() {
 }
 
 @OptimizedRecord
+data class NavTabSymbol(
+    @Field val default: String = "",
+    @Field val selected: String = ""
+) : Record
+
+@OptimizedRecord
 data class NavTabItem(
     @Field val key: String = "",
     @Field val title: String = "",
-    @Field val materialSymbol: String = "",
-    @Field val selectedMaterialSymbol: String = ""
+    @Field val materialSymbol: NavTabSymbol = NavTabSymbol()
 ) : Record
 
 class NavTabSelectedEvent(@Field val key: String, @Field val counter: Int) : Record
@@ -105,7 +110,7 @@ class NavTabsView(context: Context, appContext: AppContext) :
                             },
                             icon = {
                                 MaterialSymbol(
-                                    name = if (isSelected) tab.selectedMaterialSymbol else tab.materialSymbol,
+                                    name = if (isSelected) tab.materialSymbol.selected else tab.materialSymbol.default,
                                     contentDescription = null
                                 )
                             },

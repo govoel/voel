@@ -14,7 +14,7 @@ fun MaterialSymbol(name: String, contentDescription: String?) {
     val id = remember(name) {
         val drawable = "material_symbol_$name"
         context.resources.getIdentifier(drawable, "drawable", context.packageName).also {
-            check(it != 0) { "Missing drawable $drawable; add `$name` to material-symbols.ts and prebuild" }
+            check(it != 0) { "Missing drawable $drawable; add `$name` to symbols/material-symbols.ts and prebuild" }
         }
     }
     Icon(painterResource(id), contentDescription)

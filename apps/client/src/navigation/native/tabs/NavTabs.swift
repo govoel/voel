@@ -1,12 +1,22 @@
 internal import ExpoModulesCore
 import UIKit
 
+enum NavTabRole: String, Enumerable {
+  case standard
+  case search
+}
+
+struct NavTabSymbol: Record {
+  @Field var `default`: String = ""
+  @Field var selected: String = ""
+}
+
 struct NavTabItem: Record {
   @Field var key: String = ""
   @Field var title: String = ""
-  @Field var sfSymbol: String = ""
-  @Field var selectedSfSymbol: String = ""
-  @Field var search: Bool = false
+  @Field var role: NavTabRole = .standard
+  // Only sent for the standard role.
+  @Field var sfSymbol: NavTabSymbol = NavTabSymbol()
 }
 
 final class NavTabsView: ExpoView, UITabBarControllerDelegate {
@@ -103,24 +113,31 @@ final class NavTabsView: ExpoView, UITabBarControllerDelegate {
     if #available(iOS 18.0, *) {
       tabBarController.tabs = items.map { item in
         let container = container(for: item.key)
-        if item.search {
+        switch item.role {
+        case .search:
           let tab = UISearchTab { _ in container }
           tab.title = item.title
           return tab
+        case .standard:
+          return UITab(
+            title: item.title,
+            image: UIImage(systemName: item.sfSymbol.default),
+            identifier: item.key
+          ) { _ in container }
         }
-        return UITab(
-          title: item.title,
-          image: UIImage(systemName: item.sfSymbol),
-          identifier: item.key
-        ) { _ in container }
       }
     } else {
       tabBarController.viewControllers = items.map { item in
         let container = container(for: item.key)
+        let (image, selectedImage) =
+          switch item.role {
+          case .search: ("magnifyingglass", "magnifyingglass")
+          case .standard: (item.sfSymbol.default, item.sfSymbol.selected)
+          }
         container.tabBarItem = UITabBarItem(
           title: item.title,
-          image: UIImage(systemName: item.search ? "magnifyingglass" : item.sfSymbol),
-          selectedImage: UIImage(systemName: item.search ? "magnifyingglass" : item.selectedSfSymbol)
+          image: UIImage(systemName: image),
+          selectedImage: UIImage(systemName: selectedImage)
         )
         return container
       }
@@ -153,9 +170,9 @@ final class NavTabsView: ExpoView, UITabBarControllerDelegate {
     guard #available(iOS 18.0, *) else {
       return
     }
-    for (item, tab) in zip(items, tabBarController.tabs) where !item.search {
+    for (item, tab) in zip(items, tabBarController.tabs) where item.role == .standard {
       let selected = tab === tabBarController.selectedTab
-      tab.image = UIImage(systemName: selected ? item.selectedSfSymbol : item.sfSymbol)
+      tab.image = UIImage(systemName: selected ? item.sfSymbol.selected : item.sfSymbol.default)
     }
   }
 
