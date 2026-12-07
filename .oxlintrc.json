@@ -84,14 +84,6 @@
     "oxc/no-rest-spread-properties": "off",
     "oxc/no-map-spread": "off",
 
-    "react/function-component-definition": [
-      "error",
-      {
-        "namedComponents": ["arrow-function", "function-declaration"],
-        "unnamedComponents": "arrow-function"
-      }
-    ],
-
     "typescript/explicit-function-return-type": "off",
     "typescript/explicit-module-boundary-types": "off",
     "typescript/array-type": ["error", { "default": "generic", "readonly": "generic" }],
@@ -119,7 +111,7 @@
   "overrides": [
     {
       // Tests are Effect application boundaries.
-      "files": ["**/*.test.ts", "**/*.test.tsx"],
+      "files": ["**/*.test.ts"],
       "rules": {
         "effecttsgo/strict-effect-provide": "off"
       }

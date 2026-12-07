@@ -5,7 +5,6 @@
     "target": "esnext",
     "module": "preserve",
     "moduleDetection": "force",
-    "jsx": "react-jsx",
 
     "esModuleInterop": true,
     "isolatedModules": true,

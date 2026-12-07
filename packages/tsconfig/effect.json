@@ -6,7 +6,6 @@
       {
         "name": "@effect/language-service",
         "allowedUnstableApis": [
-          "@effect/atom-react",
           "@effect/platform-bun",
           "@effect/platform-node-shared/NodeChildProcessSpawner#layer",
           "@effect/vitest",
