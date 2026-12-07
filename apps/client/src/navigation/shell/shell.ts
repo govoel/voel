@@ -2,7 +2,7 @@ import * as Native from '@effect/ui-native/Native';
 import { Array, Option, Schema } from 'effect';
 import { Command, UiSchema } from 'effect/ui';
 
-import type { TabItem } from '#src/navigation/native-views.ts';
+import type { TabItem } from '#src/navigation/native/views.ts';
 import {
   BarItem,
   navScreen,
@@ -11,7 +11,7 @@ import {
   navTabStack,
   navTabs,
   navigationFrame,
-} from '#src/navigation/native-views.ts';
+} from '#src/navigation/native/views.ts';
 import {
   Follow,
   NativeEvent,
@@ -23,6 +23,8 @@ import {
   preventsDismiss,
   subscription,
 } from '#src/navigation/navigator.ts';
+import type { AppRoute } from '#src/navigation/routes.ts';
+import { Sheet, Tab, tabRoots } from '#src/navigation/routes.ts';
 import {
   Presence,
   drawnSheets,
@@ -31,9 +33,7 @@ import {
   presenceOf,
   screenLeft,
   sheetLeft,
-} from '#src/navigation/presence.ts';
-import type { AppRoute } from '#src/navigation/routes.ts';
-import { Sheet, Tab, tabRoots } from '#src/navigation/routes.ts';
+} from '#src/navigation/shell/presence.ts';
 
 const fill = { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 } as const;
 

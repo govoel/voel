@@ -2,7 +2,7 @@ import * as Native from '@effect/ui-native/Native';
 import { Schema } from 'effect';
 import { View } from 'effect/ui';
 
-import { MaterialSymbol } from '#src/navigation/material-symbols.ts';
+import { MaterialSymbol } from '#src/navigation/native/material-symbols/material-symbols.ts';
 import type { ScreenKey } from '#src/navigation/navigator.ts';
 import { Tab } from '#src/navigation/routes.ts';
 
