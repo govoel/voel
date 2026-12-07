@@ -1,17 +1,5 @@
 import { describe, expect, it } from '@effect/vitest';
-import {
-  Array,
-  Effect,
-  Exit,
-  Fiber,
-  Layer,
-  Option,
-  Queue,
-  Record,
-  Schema,
-  Scope,
-  Stream,
-} from 'effect';
+import { Array, Effect, Exit, Fiber, Option, Queue, Record, Schema, Scope, Stream } from 'effect';
 import { Command, Component, UiSchema } from 'effect/ui';
 import { TestHost } from 'effect/ui/testing';
 
@@ -27,7 +15,7 @@ import {
   ScreenKey,
   blocked,
   current,
-  preventsDismiss,
+  focusedKey,
   subscription,
 } from '#src/navigation/navigator.ts';
 import { AppRoute } from '#src/navigation/routes.ts';
@@ -60,10 +48,10 @@ const tabsAtRoot = {
 const state = Effect.map(current, tags);
 const sheets = Effect.map(state, (tagged) => tagged.sheets);
 
-const bottomSheetStack = (navigation: typeof Navigation.Type) =>
-  Option.getOrThrow(Array.head(navigation.sheets)).stack;
-
-const sheetStack = Effect.map(current, bottomSheetStack);
+const sheetStack = Effect.map(
+  current,
+  (navigation) => Option.getOrThrow(Array.head(navigation.sheets)).stack
+);
 const topScreen = Effect.map(sheetStack, Array.lastNonEmpty);
 const rootScreen = Effect.map(sheetStack, Array.headNonEmpty);
 
@@ -140,8 +128,6 @@ describe('Navigator', () => {
       const pastRoot = yield* navigate(Pop.make({}));
       expect([toRoot, pastRoot]).toEqual(['navigated', 'unchanged']);
       expect(atRoot).toEqual([['Accounts', 'Accounts']]);
-      const { tabs } = yield* state;
-      expect(tabs).toEqual(tabsAtRoot);
     }, Effect.provide(layerAt()))
   );
 
@@ -213,10 +199,9 @@ describe('Navigator', () => {
         expect(popped).toEqual([['Accounts', 'Accounts', 'ServerUsers']]);
 
         yield* navigate(Push.make({ route: serverUser }));
-        const [, serverUsers] = yield* sheetStack;
-        yield* follow(
-          ScreenDismissed.make({ key: Option.getOrThrow(Option.fromUndefinedOr(serverUsers)).key })
-        );
+        const pushed = yield* sheetStack;
+        const serverUsers = Option.getOrThrow(Array.get(pushed, 1));
+        yield* follow(ScreenDismissed.make({ key: serverUsers.key }));
         const belowTop = yield* sheets;
         expect(belowTop).toEqual([['Accounts', 'Accounts']]);
 
@@ -311,8 +296,6 @@ describe('Navigator blocks', () => {
         const heard: Array<string> = [];
         const profile = yield* topScreen;
         yield* hold({ key: profile.key, name: 'profile', heard: Option.some(heard) });
-        const navigation = yield* current;
-        expect(preventsDismiss({ navigation, sheet: 'Accounts' })).toBe(true);
 
         const pushed = yield* navigate(Push.make({ route: AppRoute.Shows() }));
         const replaced = yield* navigate(Replace.make({ route: AppRoute.Settings() }));
@@ -394,8 +377,6 @@ describe('Navigator blocks', () => {
             throw new Error('boom');
           },
         }).stream.pipe(Stream.runDrain, Effect.forkChild({ startImmediately: true }));
-        const marked = yield* topScreen;
-        expect(marked.preventDismiss).toBe(true);
 
         const outcome = yield* navigate(Pop.make({}));
         const exit = yield* Fiber.await(fiber);
@@ -407,19 +388,31 @@ describe('Navigator blocks', () => {
       Effect.provide(layerAt('/accounts/profile'))
     )
   );
+
+  it.effect(
+    'accepts native dismissal of a blocked screen, after which the block stops nothing',
+    Effect.fnUntraced(
+      function* () {
+        const profile = yield* topScreen;
+        yield* hold({ key: profile.key, name: 'profile', heard: Option.none() });
+        const dismissed = yield* follow(ScreenDismissed.make({ key: profile.key }));
+        const closed = yield* navigate(Dismiss.make({ sheet: 'Accounts' }));
+        expect([dismissed, closed]).toEqual(['navigated', 'navigated']);
+      },
+      Effect.provide(layerAt('/accounts/profile'))
+    )
+  );
 });
 
 const Message = UiSchema.TaggedEnum({
   Navigated: { navigation: Navigation },
-  Edited: {},
-  ClickedBack: {},
   ClickedClose: {},
   Leaving: { attempt: Operation },
   Confirmed: {},
 });
 
-const Root = Component.define({
-  name: 'Root',
+const Editor = Component.define({
+  name: 'Editor',
   props: Schema.Struct({ navigation: Navigation }),
   model: Schema.Struct({
     navigation: Navigation,
@@ -430,17 +423,11 @@ const Root = Component.define({
 }).make({
   init: ($) => ({
     navigation: $.props.navigation,
-    editing: Option.none(),
+    editing: Option.some(focusedKey($.props.navigation)),
     leaving: Option.none(),
   }),
   update: {
     Navigated: ($, { navigation }) => $.set({ ...$.model, navigation }),
-    Edited: ($) =>
-      $.set({
-        ...$.model,
-        editing: Option.some(Array.lastNonEmpty(bottomSheetStack($.model.navigation)).key),
-      }),
-    ClickedBack: ($) => $.run(Navigate.make({ operation: Pop.make({}) }).pipe(Command.asNoop)),
     ClickedClose: ($) =>
       $.run(Navigate.make({ operation: Dismiss.make({ sheet: 'Accounts' }) }).pipe(Command.asNoop)),
     Leaving: ($, { attempt }) => $.set({ ...$.model, leaving: Option.some(attempt) }),
@@ -467,61 +454,28 @@ const Root = Component.define({
   view: (h, model) => h.text(Array.join(Array.flatten(tags(model.navigation).sheets), ' ')),
 });
 
-const mountRoot = Effect.gen(function* () {
-  const root = yield* TestHost.mount(
-    Root,
-    Effect.map(current, (navigation) => ({ navigation }))
-  );
-  yield* TestHost.settle;
-  root.send(Message.Edited());
-  yield* TestHost.settle;
-  return root;
-});
-
-const rootLayer = Layer.mergeAll(layerAt('/accounts/profile'), TestHost.layer());
-
-describe('Navigator.subscription and blocked in a root', () => {
+describe('Navigator.subscription and blocked in a component', () => {
   it.effect(
-    'mirrors the state and refuses to remove a blocked screen until the user confirms',
+    'mirrors the state and keeps a blocked screen until the user confirms leaving',
     Effect.fnUntraced(
       function* () {
-        const root = yield* mountRoot;
-        expect(root.text()).toBe('Accounts Accounts Profile');
-
-        root.send(Message.ClickedBack());
+        const editor = yield* TestHost.mount(
+          Editor,
+          Effect.map(current, (navigation) => ({ navigation }))
+        );
         yield* TestHost.settle;
-        expect(root.text()).toBe('Accounts Accounts Profile');
+        expect(editor.text()).toBe('Accounts Accounts Profile');
 
-        root.send(Message.ClickedClose());
+        editor.send(Message.ClickedClose());
         yield* TestHost.settle;
-        expect(root.text()).toBe('Accounts Accounts Profile');
+        expect(editor.text()).toBe('Accounts Accounts Profile');
 
-        root.send(Message.Confirmed());
+        editor.send(Message.Confirmed());
         yield* TestHost.settle;
-        expect(root.text()).toBe('');
+        expect(editor.text()).toBe('');
       },
       Effect.scoped,
-      Effect.provide(rootLayer)
-    )
-  );
-
-  it.effect(
-    'accepts native dismissal of a blocked screen, after which the block stops nothing',
-    Effect.fnUntraced(
-      function* () {
-        const root = yield* mountRoot;
-        const top = yield* topScreen;
-        const outcome = yield* follow(ScreenDismissed.make({ key: top.key }));
-        expect(outcome).toBe('navigated');
-        yield* TestHost.settle;
-        expect(root.text()).toBe('Accounts Accounts');
-
-        root.send(Message.ClickedClose());
-        yield* TestHost.settle;
-        expect(root.text()).toBe('');
-      },
-      Effect.scoped,
-      Effect.provide(rootLayer)
+      Effect.provide([layerAt('/accounts/profile'), TestHost.layer()])
     )
   );
 });

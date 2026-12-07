@@ -218,7 +218,7 @@ describe('NavigationShell', () => {
 
         yield* fire({ node: profile, event: 'dismissPrevented' });
         yield* fire({ node: sheet, event: 'dismissAttempted' });
-        expect(heard).toEqual([Pop.make({})._tag, Dismiss.make({ sheet: 'Accounts' })._tag]);
+        expect(heard).toEqual(['Pop', 'Dismiss']);
         const kept = sheets(root);
         expect(kept).toEqual([{ presented: true, screens: ['Accounts', 'Profile'] }]);
       },
@@ -228,16 +228,10 @@ describe('NavigationShell', () => {
   );
 
   it.effect(
-    'selects the tab native reports and runs the header item pressed',
+    'runs the header item pressed',
     Effect.fnUntraced(
       function* () {
         const root = yield* mount;
-        const tabBar = Option.getOrThrow(Array.head(elements(root, 'navigation.tabs')));
-        yield* fire({ node: tabBar, event: 'tabSelected', payload: { key: 'Books' } });
-        const { tab } = yield* current;
-        expect([tab, tabBar.props['selected']]).toEqual(['Books', 'Books']);
-
-        yield* fire({ node: tabBar, event: 'tabSelected', payload: { key: 'Home' } });
         yield* fire({
           node: topScreen(root, 'Home'),
           event: 'itemPress',
@@ -252,7 +246,7 @@ describe('NavigationShell', () => {
   );
 
   it.effect(
-    'mounts a tab stack once its tab is first selected, and keeps it mounted',
+    'selects the tab native reports, mounting its stack once first selected and keeping it',
     Effect.fnUntraced(
       function* () {
         const root = yield* mount;
@@ -261,6 +255,8 @@ describe('NavigationShell', () => {
 
         const tabBar = Option.getOrThrow(Array.head(elements(root, 'navigation.tabs')));
         yield* fire({ node: tabBar, event: 'tabSelected', payload: { key: 'Books' } });
+        expect(tabBar.props['selected']).toBe('Books');
+
         yield* fire({ node: tabBar, event: 'tabSelected', payload: { key: 'Home' } });
         yield* navigate(Push.make({ route: AppRoute.Movies() }));
         const visited = tabStacks(root);
@@ -269,6 +265,7 @@ describe('NavigationShell', () => {
           { tab: 'Books', screens: ['Books'] },
           { tab: 'Movies', screens: ['Movies'] },
         ]);
+        expect(tabBar.props['selected']).toBe('Movies');
       },
       Effect.scoped,
       Effect.provide(layerAt())
