@@ -100,6 +100,10 @@ final class NavScreenView: ExpoView {
     }
   }
 
+  func breakControllerRetainCycle() {
+    controller.view = nil
+  }
+
   private func updateBackAction() {
     controller.navigationItem.backAction =
       preventDismiss && hasBackDestination

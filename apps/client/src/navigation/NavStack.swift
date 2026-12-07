@@ -52,8 +52,7 @@ final class NavStackView: ExpoView, UINavigationControllerDelegate {
     screens.removeAll { $0 === screen }
     screen.stack = nil
     screen.removeFromSuperview()
-    // The screen and its controller retain each other.
-    screen.controller.view = nil
+    screen.breakControllerRetainCycle()
     scheduleUpdate()
   }
 

@@ -99,8 +99,8 @@ class NavStackView(context: Context, appContext: AppContext) :
         val displayed = remember { NavDisplayEntries() }
         val exitDecorator = remember(displayed) {
             NavEntryDecorator<Int>(
-                onPop = { key ->
-                    displayed.popped.add(key as Int)
+                onPop = { contentKey ->
+                    displayed.popped.add(contentKey as Int)
                     reportEndedTransitions(displayed)
                 },
                 decorate = { entry -> entry.Content() }
@@ -125,7 +125,6 @@ class NavStackView(context: Context, appContext: AppContext) :
             onBack = back,
             entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator(), exitDecorator),
             entryProvider = { key ->
-                // `onPop` gets the entry's content key, so make it the screen key.
                 NavEntry(key, contentKey = key) {
                     val screen = screens().firstOrNull { it.props.screenKey.value == key } ?: return@NavEntry
                     CompositionLocalProvider(LocalNavBack provides if (key == backStack.first()) null else back) {
