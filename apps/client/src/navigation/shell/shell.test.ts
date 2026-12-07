@@ -47,7 +47,7 @@ const layerAt = (initialPath?: string) =>
 const mount = Effect.gen(function* () {
   const root = yield* TestHost.mount(
     Shell,
-    Effect.map(current, (initial) => ({ initial }))
+    Effect.map(current, (initial) => ({ initial, undismissible: [] }))
   );
   yield* TestHost.settle;
   return root;
@@ -114,17 +114,6 @@ const fire = Effect.fnUntraced(function* ({
 const navigate = Effect.fnUntraced(function* (operation: Operation) {
   yield* Navigate.make({ operation }).effect;
   yield* TestHost.settle;
-});
-
-const block = Effect.fnUntraced(function* (screen: Element) {
-  const navigator = yield* Navigator;
-  const heard: Array<string> = [];
-  const onAttempt = (attempt: Operation) => {
-    heard.push(attempt._tag);
-  };
-  yield* navigator.block({ key: keyOf(screen), onAttempt: Option.some(onAttempt) });
-  yield* TestHost.settle;
-  return heard;
 });
 
 const serverUser = AppRoute.ServerUser({ params: { id: AuthUser.fields.id.make('user-1') } });
@@ -209,23 +198,21 @@ describe('NavigationShell', () => {
   );
 
   it.effect(
-    'reports going back from a blocked screen, and swiping its sheet down, to the block',
+    'draws a sheet the app makes undismissible, which the app can still dismiss',
     Effect.fnUntraced(
       function* () {
         const root = yield* mount;
-        const profile = topScreen(root, 'Profile');
-        const heard = yield* block(profile);
         const sheet = bottomSheet(root);
-        expect([profile.props['preventDismiss'], sheet.props['preventDismiss']]).toEqual([
-          true,
-          true,
-        ]);
+        const initially = sheet.props['dismissible'];
+        const initial = yield* current;
+        root.setProps({ initial, undismissible: ['Accounts'] });
+        yield* TestHost.settle;
+        const pinned = sheet.props['dismissible'];
+        expect([initially, pinned]).toEqual([true, false]);
 
-        yield* fire({ node: profile, event: 'dismissPrevented' });
-        yield* fire({ node: sheet, event: 'dismissAttempted' });
-        expect(heard).toEqual(['Pop', 'Dismiss']);
-        const kept = sheets(root);
-        expect(kept).toEqual([{ presented: true, screens: ['Accounts', 'Profile'] }]);
+        yield* navigate(Dismiss.make({ sheet: 'Accounts' }));
+        const dismissed = sheets(root);
+        expect(dismissed).toEqual([{ presented: false, screens: ['Accounts', 'Profile'] }]);
       },
       Effect.scoped,
       Effect.provide(layerAt('/accounts/profile'))

@@ -20,9 +20,6 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.navigationevent.NavigationEventInfo
-import androidx.navigationevent.compose.NavigationBackHandler
-import androidx.navigationevent.compose.rememberNavigationEventState
 import expo.modules.kotlin.AppContext
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
@@ -39,7 +36,7 @@ import expo.modules.ui.UIComposableScope
 class NavScreen : Module() {
     override fun definition() = ModuleDefinition {
         View(NavScreenView::class) {
-            Events("onItemPress", "onDismissPrevented")
+            Events("onItemPress")
         }
     }
 }
@@ -60,7 +57,6 @@ data class NavScreenProps(
     val screenKey: MutableState<Int> = mutableStateOf(0),
     val title: MutableState<String> = mutableStateOf(""),
     val leaving: MutableState<Boolean> = mutableStateOf(false),
-    val preventDismiss: MutableState<Boolean> = mutableStateOf(false),
     val trailingItems: MutableState<List<NavBarItem>> = mutableStateOf(emptyList())
 ) : ComposeProps
 
@@ -70,20 +66,10 @@ class NavScreenView(context: Context, appContext: AppContext) :
     override val props = NavScreenProps()
 
     private val onItemPress by EventDispatcher<NavItemPressEvent>()
-    private val onDismissPrevented by EventDispatcher<NavEmptyEvent>()
 
     @Composable
     override fun ComposableScope.Content() {
-        val pop = LocalNavBack.current
-        val preventDismiss = props.preventDismiss.value
-        val back = pop?.let { { if (preventDismiss) onDismissPrevented(NavEmptyEvent()) else it() } }
-
-        // Composed after the stack's own handler, so it gets Back first while dismissal is prevented.
-        NavigationBackHandler(
-            state = rememberNavigationEventState(NavigationEventInfo.None),
-            isBackEnabled = pop != null && preventDismiss,
-            onBackCompleted = { onDismissPrevented(NavEmptyEvent()) }
-        )
+        val back = LocalNavBack.current
 
         val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
         val items = props.trailingItems.value

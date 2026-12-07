@@ -46,7 +46,6 @@ struct NavBarItem: Record {
 
 final class NavScreenView: ExpoView {
   let onItemPress = EventDispatcher()
-  let onDismissPrevented = EventDispatcher()
 
   let controller = NavScreenController()
   var screenKey = 0
@@ -57,22 +56,6 @@ final class NavScreenView: ExpoView {
     didSet {
       if oldValue != isLeaving {
         stack?.scheduleUpdate()
-      }
-    }
-  }
-  var preventDismiss = false {
-    didSet {
-      updateBackAction()
-      stack?.scheduleUpdate()
-    }
-  }
-  var hasBackDestination = false {
-    didSet { updateBackAction() }
-  }
-  var backButtonAboveHidesMenu = false {
-    didSet {
-      if oldValue != backButtonAboveHidesMenu {
-        controller.navigationItem.backBarButtonItem = backButtonAboveHidesMenu ? MenuHiddenBackBarButtonItem() : nil
       }
     }
   }
@@ -103,41 +86,12 @@ final class NavScreenView: ExpoView {
   func breakControllerRetainCycle() {
     controller.view = nil
   }
-
-  private func updateBackAction() {
-    controller.navigationItem.backAction =
-      preventDismiss && hasBackDestination
-      ? UIAction { [weak self] _ in
-        self?.onDismissPrevented([:])
-      }
-      : nil
-  }
-}
-
-/// A back button without the history menu, which pops several screens at once and so can't be blocked by
-/// `backAction`. UIKit gives a back button its menu through `menu`, so ignoring that hides it.
-private final class MenuHiddenBackBarButtonItem: UIBarButtonItem {
-  override init() {
-    super.init()
-    // A custom back item ignores `backButtonDisplayMode`, so leave out the title to stay minimal.
-    title = ""
-  }
-
-  @available(*, unavailable)
-  required init?(coder: NSCoder) {
-    fatalError("init(coder:) has not been implemented")
-  }
-
-  override var menu: UIMenu? {
-    get { nil }
-    set {}
-  }
 }
 
 final class NavScreen: Module {
   public func definition() -> ModuleDefinition {
     View(NavScreenView.self) {
-      Events("onItemPress", "onDismissPrevented")
+      Events("onItemPress")
 
       Prop("screenKey") { (view: NavScreenView, screenKey: Int) in
         view.screenKey = screenKey
@@ -147,9 +101,6 @@ final class NavScreen: Module {
       }
       Prop("leaving") { (view: NavScreenView, leaving: Bool) in
         view.isLeaving = leaving
-      }
-      Prop("preventDismiss") { (view: NavScreenView, preventDismiss: Bool) in
-        view.preventDismiss = preventDismiss
       }
       Prop("trailingItems") { (view: NavScreenView, items: [NavBarItem]) in
         view.setTrailingItems(items)

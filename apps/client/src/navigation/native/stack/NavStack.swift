@@ -1,7 +1,7 @@
 internal import ExpoModulesCore
 import UIKit
 
-final class NavStackView: ExpoView, UINavigationControllerDelegate {
+final class NavStackView: ExpoView {
   let onDismissed = EventDispatcher()
   let onTransitionEnd = EventDispatcher()
 
@@ -13,7 +13,6 @@ final class NavStackView: ExpoView, UINavigationControllerDelegate {
 
   required init(appContext: AppContext? = nil) {
     super.init(appContext: appContext)
-    navigationController.delegate = self
     addSubview(navigationController.view)
   }
 
@@ -95,38 +94,13 @@ final class NavStackView: ExpoView, UINavigationControllerDelegate {
     }
     let shown = screens.filter { !$0.isLeaving && !$0.isNativelyDismissed }
     let controllers = shown.map(\.controller)
-    for screen in screens {
-      screen.hasBackDestination = controllers.first !== screen.controller
-    }
-    let firstBlocked = shown.indices.dropFirst().first { shown[$0].preventDismiss } ?? shown.endIndex
-    for (index, screen) in shown.enumerated() {
-      screen.backButtonAboveHidesMenu = index + 1 >= firstBlocked
-    }
     if !controllers.isEmpty, controllers != navigationController.viewControllers {
       let animated = window != nil && !navigationController.viewControllers.isEmpty
       navigationController.setViewControllers(controllers, animated: animated)
     }
-    updateBackGestures()
     for screen in screens where screen.isLeaving && screen.controller.parent == nil {
       reportTransitionEnd(screen)
     }
-  }
-
-  private func updateBackGestures() {
-    let top = screens.last { $0.controller === navigationController.topViewController }
-    let enabled = !(top?.preventDismiss ?? false)
-    navigationController.interactivePopGestureRecognizer?.isEnabled = enabled
-    if #available(iOS 26.0, *) {
-      navigationController.interactiveContentPopGestureRecognizer?.isEnabled = enabled
-    }
-  }
-
-  func navigationController(
-    _ navigationController: UINavigationController,
-    didShow viewController: UIViewController,
-    animated: Bool
-  ) {
-    updateBackGestures()
   }
 
   private var parentViewController: UIViewController? {

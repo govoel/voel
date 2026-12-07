@@ -32,7 +32,7 @@ import expo.modules.ui.UIComposableScope
 class NavSheet : Module() {
     override fun definition() = ModuleDefinition {
         View(NavSheetView::class) {
-            Events("onDismissed", "onDismissAttempted", "onTransitionEnd")
+            Events("onDismissed", "onTransitionEnd")
         }
     }
 }
@@ -40,7 +40,7 @@ class NavSheet : Module() {
 @OptimizedComposeProps
 data class NavSheetProps(
     val presented: MutableState<Boolean> = mutableStateOf(true),
-    val preventDismiss: MutableState<Boolean> = mutableStateOf(false)
+    val dismissible: MutableState<Boolean> = mutableStateOf(true)
 ) : ComposeProps
 
 @SuppressLint("ViewConstructor")
@@ -49,26 +49,18 @@ class NavSheetView(context: Context, appContext: AppContext) :
     override val props = NavSheetProps()
 
     private val onDismissed by EventDispatcher<NavEmptyEvent>()
-    private val onDismissAttempted by EventDispatcher<NavEmptyEvent>()
     private val onTransitionEnd by EventDispatcher<NavEmptyEvent>()
 
     @Composable
     override fun ComposableScope.Content() {
         val presented = props.presented.value
-        val preventDismiss by rememberUpdatedState(props.preventDismiss.value)
+        val dismissible by rememberUpdatedState(props.dismissible.value)
         var showing by remember { mutableStateOf(true) }
         var hidingForJs by remember { mutableStateOf(false) }
         val state = rememberBottomSheetState(
             initialValue = SheetValue.Hidden,
             enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
-            confirmValueChange = { value ->
-                if (value == SheetValue.Hidden && preventDismiss && !hidingForJs) {
-                    onDismissAttempted(NavEmptyEvent())
-                    false
-                } else {
-                    true
-                }
-            }
+            confirmValueChange = { value -> value != SheetValue.Hidden || dismissible || hidingForJs }
         )
 
         LaunchedEffect(presented) {

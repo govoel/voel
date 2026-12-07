@@ -3,15 +3,14 @@ import UIKit
 
 final class NavSheetView: ExpoView, UIAdaptivePresentationControllerDelegate {
   let onDismissed = EventDispatcher()
-  let onDismissAttempted = EventDispatcher()
   let onTransitionEnd = EventDispatcher()
 
   let controller = NavContainerController()
   var wantsPresented = true {
     didSet { SheetPresenter.shared.setNeedsSync() }
   }
-  var preventDismiss = false {
-    didSet { controller.isModalInPresentation = preventDismiss }
+  var dismissible = true {
+    didSet { controller.isModalInPresentation = !dismissible }
   }
   private var hasReportedTransitionEnd = false
   private(set) var isNativelyDismissed = false
@@ -62,10 +61,6 @@ final class NavSheetView: ExpoView, UIAdaptivePresentationControllerDelegate {
     isNativelyDismissed = true
     onDismissed([:])
     SheetPresenter.shared.setNeedsSync()
-  }
-
-  func presentationControllerDidAttemptToDismiss(_ presentationController: UIPresentationController) {
-    onDismissAttempted([:])
   }
 }
 
@@ -145,13 +140,13 @@ final class SheetPresenter {
 final class NavSheet: Module {
   public func definition() -> ModuleDefinition {
     View(NavSheetView.self) {
-      Events("onDismissed", "onDismissAttempted", "onTransitionEnd")
+      Events("onDismissed", "onTransitionEnd")
 
       Prop("presented") { (view: NavSheetView, presented: Bool) in
         view.wantsPresented = presented
       }
-      Prop("preventDismiss") { (view: NavSheetView, preventDismiss: Bool) in
-        view.preventDismiss = preventDismiss
+      Prop("dismissible") { (view: NavSheetView, dismissible: Bool) in
+        view.dismissible = dismissible
       }
     }
   }

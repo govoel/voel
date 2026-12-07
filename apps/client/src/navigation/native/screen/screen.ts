@@ -17,8 +17,7 @@ export const navScreen = defineNativeView<
     readonly screenKey: ScreenKey;
     readonly title: string;
     readonly leaving: boolean;
-    readonly preventDismiss: boolean;
     readonly trailingItems: ReadonlyArray<typeof BarItem.Type>;
   },
-  { readonly itemPress: { readonly id: string }; readonly dismissPrevented: object }
+  { readonly itemPress: { readonly id: string } }
 >()({ tag: 'navigation.screen', viewName: 'ViewManagerAdapter_NavScreen' });

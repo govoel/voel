@@ -1,16 +1,4 @@
-import {
-  Array,
-  Cause,
-  Context,
-  Effect,
-  Layer,
-  Option,
-  Predicate,
-  Queue,
-  Record,
-  Schema,
-  Stream,
-} from 'effect';
+import { Array, Cause, Context, Effect, Layer, Option, Record, Schema, Stream } from 'effect';
 import { Command, Subscription } from 'effect/ui';
 
 import {
@@ -32,7 +20,6 @@ export type ScreenKey = typeof ScreenKey.Type;
 export class Screen extends Schema.Struct({
   key: ScreenKey,
   route: AppRoute,
-  preventDismiss: Schema.Boolean,
 }) {}
 
 const Stack = Schema.NonEmptyArray(Screen);
@@ -61,7 +48,7 @@ export class Navigation extends Schema.Struct({
   })
 ) {}
 
-const Outcome = Schema.Literals(['navigated', 'blocked', 'unchanged']);
+const Outcome = Schema.Literals(['navigated', 'unchanged']);
 
 export const Operation = Schema.TaggedUnion({
   Push: { route: AppRoute },
@@ -83,11 +70,7 @@ type NativeEvent = typeof NativeEvent.Type;
 
 type Fresh = () => ScreenKey;
 
-const screenOf = ({ route, fresh }: { route: AppRoute; fresh: Fresh }) => ({
-  key: fresh(),
-  route,
-  preventDismiss: false,
-});
+const screenOf = ({ route, fresh }: { route: AppRoute; fresh: Fresh }) => ({ key: fresh(), route });
 
 const stackFor = ({ route, fresh }: { route: AppRoute; fresh: Fresh }) =>
   Option.match(
@@ -298,29 +281,6 @@ const follow = ({
     SheetDismissed: ({ sheet }) => dismiss({ navigation, sheet }),
   });
 
-const markBlocked = ({
-  navigation,
-  blocked,
-}: {
-  navigation: typeof Navigation.Type;
-  blocked: ReadonlySet<ScreenKey>;
-}) => {
-  const mark = (stack: Stack) =>
-    Array.map(stack, (screen) =>
-      screen.preventDismiss === blocked.has(screen.key)
-        ? screen
-        : { ...screen, preventDismiss: blocked.has(screen.key) }
-    );
-  return {
-    ...navigation,
-    tabs: Record.map(navigation.tabs, mark),
-    sheets: Array.map(navigation.sheets, (presented) => ({
-      ...presented,
-      stack: mark(presented.stack),
-    })),
-  } satisfies typeof Navigation.Type;
-};
-
 const initialNavigation = ({ route, fresh }: { route: Option.Option<AppRoute>; fresh: Fresh }) => {
   const start: typeof Navigation.Type = {
     tab: 'Home',
@@ -334,19 +294,6 @@ const initialNavigation = ({ route, fresh }: { route: Option.Option<AppRoute>; f
 };
 
 const equivalent = Schema.toEquivalence(Navigation);
-
-export const preventsDismiss = ({
-  navigation,
-  sheet,
-}: {
-  navigation: typeof Navigation.Type;
-  sheet: Sheet;
-}) =>
-  Option.exists(findSheet({ navigation, sheet }), ({ index }) =>
-    Array.some(navigation.sheets.slice(index), (presented) =>
-      Array.some(presented.stack, (screen) => screen.preventDismiss)
-    )
-  );
 
 export const focusedKey = (navigation: typeof Navigation.Type) =>
   Array.lastNonEmpty(
@@ -375,20 +322,11 @@ export class Navigator extends Context.Service<Navigator>()('voel/navigation/nav
       fresh,
     });
     const listeners = new Set<(navigation: typeof Navigation.Type) => void>();
-    const blocks = new Set<{
-      readonly key: ScreenKey;
-      readonly onAttempt: Option.Option<(attempt: Operation) => void>;
-    }>();
-
     const publish = (candidate: typeof Navigation.Type) => {
-      const marked = markBlocked({
-        navigation: candidate,
-        blocked: new Set(Array.map([...blocks], (block) => block.key)),
-      });
-      if (equivalent(marked, current)) {
+      if (equivalent(candidate, current)) {
         return 'unchanged' as const;
       }
-      current = marked;
+      current = candidate;
       for (const listener of listeners) {
         listener(current);
       }
@@ -396,23 +334,7 @@ export class Navigator extends Context.Service<Navigator>()('voel/navigation/nav
     };
 
     const navigate = (operation: Operation) =>
-      Effect.sync(() => {
-        const candidate = operate({ navigation: current, operation, fresh });
-        const shown = new Set(keysOf(current));
-        const kept = new Set(keysOf(candidate));
-        const stopping = Array.filter(
-          [...blocks],
-          (block) => shown.has(block.key) && !kept.has(block.key)
-        );
-        if (Array.isReadonlyArrayNonEmpty(stopping)) {
-          const newestListener = Array.findLast(stopping, (block) => block.onAttempt);
-          if (Option.isSome(newestListener)) {
-            newestListener.value(operation);
-          }
-          return 'blocked' as const;
-        }
-        return publish(candidate);
-      });
+      Effect.sync(() => publish(operate({ navigation: current, operation, fresh })));
 
     yield* Effect.forkScoped(
       Stream.runForEach(options.urls, (url) =>
@@ -434,21 +356,6 @@ export class Navigator extends Context.Service<Navigator>()('voel/navigation/nav
       navigate,
       follow: (event: NativeEvent) =>
         Effect.sync(() => publish(follow({ navigation: current, event }))),
-      block: (block: {
-        readonly key: ScreenKey;
-        readonly onAttempt: Option.Option<(attempt: Operation) => void>;
-      }) =>
-        Effect.acquireRelease(
-          Effect.sync(() => {
-            blocks.add(block);
-            publish(current);
-          }),
-          () =>
-            Effect.sync(() => {
-              blocks.delete(block);
-              publish(current);
-            })
-        ),
     };
   }),
 }) {
@@ -525,23 +432,3 @@ export const subscription = <Msg>({
       };
     }
   );
-
-export const blocked = <Msg = never>({
-  key,
-  f,
-}: {
-  key: ScreenKey;
-  f?: (attempt: Operation) => Msg;
-}) =>
-  Subscription.make('voel/navigation/navigator/blocked', key, (screen) => {
-    const hold = (reports: boolean) =>
-      Stream.callback<Operation, never, Navigator>((queue) => {
-        const report = (attempt: Operation) => {
-          Queue.offerUnsafe(queue, attempt);
-        };
-        return Navigator.use((navigator) =>
-          navigator.block({ key: screen, onAttempt: reports ? Option.some(report) : Option.none() })
-        );
-      });
-    return Predicate.isUndefined(f) ? Stream.drain(hold(false)) : Stream.map(hold(true), f);
-  });

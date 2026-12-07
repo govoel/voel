@@ -16,7 +16,6 @@ import {
   Operation,
   ScreenKey,
   focusedKey,
-  preventsDismiss,
   subscription,
 } from '#src/navigation/navigator.ts';
 import type { AppRoute } from '#src/navigation/routes.ts';
@@ -40,10 +39,8 @@ const Message = UiSchema.TaggedEnum({
   SelectedTab: { tab: Tab },
   ReselectedTab: { tab: Tab },
   DismissedScreen: { key: ScreenKey },
-  PreventedDismiss: {},
   ScreenLeft: { key: ScreenKey },
   DismissedSheet: { sheet: Sheet },
-  AttemptedSheetDismiss: { sheet: Sheet },
   SheetLeft: { key: ScreenKey },
   PressedHeaderItem: { operation: Operation },
 });
@@ -69,7 +66,7 @@ export const makeNavigationShell = <R>({
 }) =>
   Native.component({
     name: 'NavigationShell',
-    props: Schema.Struct({ initial: Navigation }),
+    props: Schema.Struct({ initial: Navigation, undismissible: Schema.Array(Sheet) }),
     model: Presence,
     message: Message,
   }).make({
@@ -81,12 +78,9 @@ export const makeNavigationShell = <R>({
         $.run(navigate(Operation.cases.Push.make({ route: tabRoots[tab] }))),
       DismissedScreen: ($, { key }) =>
         $.run(followEvent(NativeEvent.cases.ScreenDismissed.make({ key }))),
-      PreventedDismiss: ($) => $.run(navigate(Operation.cases.Pop.make({}))),
       ScreenLeft: ($, { key }) => $.set(screenLeft({ presence: $.model, key })),
       DismissedSheet: ($, { sheet }) =>
         $.run(followEvent(NativeEvent.cases.SheetDismissed.make({ sheet }))),
-      AttemptedSheetDismiss: ($, { sheet }) =>
-        $.run(navigate(Operation.cases.Dismiss.make({ sheet }))),
       SheetLeft: ($, { key }) => $.set(sheetLeft({ presence: $.model, key })),
       PressedHeaderItem: ($, { operation }) => $.run(navigate(operation)),
     },
@@ -105,14 +99,13 @@ export const makeNavigationShell = <R>({
           Message.ScreenLeft({ key: ScreenKey.make(screenKey) }),
       };
       const drawScreens = (screens: ReturnType<typeof drawnTabs>[number]['screens']) =>
-        Array.map(screens, ({ key, route, leaving, preventDismiss }) => {
+        Array.map(screens, ({ key, route, leaving }) => {
           const { title, trailingItems } = header(route);
           return navScreen(h, {
             props: {
               screenKey: key,
               title,
               leaving,
-              preventDismiss,
               trailingItems: Array.map(
                 trailingItems,
                 ({ id, label, sfSymbol, materialSymbol }) => ({
@@ -131,7 +124,6 @@ export const makeNavigationShell = <R>({
                     ({ operation }) => Message.PressedHeaderItem({ operation })
                   )
                 ),
-              dismissPrevented: Message.PreventedDismiss(),
             },
           })
             .key(String(key))
@@ -159,14 +151,9 @@ export const makeNavigationShell = <R>({
             ),
           ...Array.map(drawnSheets(presence), ({ key, sheet, presented, screens }) =>
             navSheet(h, {
-              props: {
-                presented,
-                preventDismiss:
-                  presented && preventsDismiss({ navigation: presence.navigation, sheet }),
-              },
+              props: { presented, dismissible: !h.props.undismissible.includes(sheet) },
               on: {
                 dismissed: Message.DismissedSheet({ sheet }),
-                dismissAttempted: Message.AttemptedSheetDismiss({ sheet }),
                 transitionEnd: Message.SheetLeft({ key }),
               },
             })
