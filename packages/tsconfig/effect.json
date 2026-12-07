@@ -30,6 +30,7 @@
           "effect/schema/VariantSchema",
           "effect/sql"
         ],
+        "allowedExperimentalApis": ["@effect/ui-native", "effect/ui"],
         "keyPatterns": [
           {
             "target": "service",

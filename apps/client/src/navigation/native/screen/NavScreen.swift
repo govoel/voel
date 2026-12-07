@@ -1,0 +1,110 @@
+internal import ExpoModulesCore
+import UIKit
+
+final class NavScreenController: UIViewController {
+  weak var screen: NavScreenView?
+  private weak var contentScrollView: UIScrollView?
+
+  override func viewDidLayoutSubviews() {
+    super.viewDidLayoutSubviews()
+    attachContentScrollView()
+  }
+
+  override func didMove(toParent parent: UIViewController?) {
+    super.didMove(toParent: parent)
+    if parent == nil, let screen, let stack = screen.stack {
+      stack.screenWasRemoved(screen)
+    }
+  }
+
+  private func attachContentScrollView() {
+    guard contentScrollView == nil, let found = firstScrollView(in: view) else {
+      return
+    }
+    contentScrollView = found
+    setContentScrollView(found, for: .top)
+  }
+
+  private func firstScrollView(in root: UIView) -> UIScrollView? {
+    var queue = [root]
+    while !queue.isEmpty {
+      let view = queue.removeFirst()
+      if let scrollView = view as? UIScrollView {
+        return scrollView
+      }
+      queue.append(contentsOf: view.subviews)
+    }
+    return nil
+  }
+}
+
+struct NavBarItem: Record {
+  @Field var id: String = ""
+  @Field var sfSymbol: String = ""
+  @Field var label: String = ""
+}
+
+final class NavScreenView: ExpoView {
+  let onItemPress = EventDispatcher()
+
+  let controller = NavScreenController()
+  var screenKey = 0
+  weak var stack: NavStackView?
+  var isNativelyDismissed = false
+  var hasReportedTransitionEnd = false
+  var isLeaving = false {
+    didSet {
+      if oldValue != isLeaving {
+        stack?.scheduleUpdate()
+      }
+    }
+  }
+
+  required init(appContext: AppContext? = nil) {
+    super.init(appContext: appContext)
+    controller.screen = self
+    controller.view = self
+    backgroundColor = .systemBackground
+    controller.navigationItem.backButtonDisplayMode = .minimal
+  }
+
+  func setTrailingItems(_ items: [NavBarItem]) {
+    // UIKit lists right bar items from the trailing edge.
+    controller.navigationItem.rightBarButtonItems = items.reversed().map { item in
+      let button = UIBarButtonItem(
+        title: item.label,
+        image: UIImage(systemName: item.sfSymbol),
+        primaryAction: UIAction { [weak self] _ in
+          self?.onItemPress(["id": item.id])
+        }
+      )
+      button.accessibilityLabel = item.label
+      return button
+    }
+  }
+
+  func breakControllerRetainCycle() {
+    controller.view = nil
+  }
+}
+
+final class NavScreen: Module {
+  public func definition() -> ModuleDefinition {
+    View(NavScreenView.self) {
+      Events("onItemPress")
+
+      Prop("screenKey") { (view: NavScreenView, screenKey: Int) in
+        view.screenKey = screenKey
+      }
+      Prop("title") { (view: NavScreenView, title: String) in
+        view.controller.navigationItem.title = title
+      }
+      Prop("leaving") { (view: NavScreenView, leaving: Bool) in
+        view.isLeaving = leaving
+      }
+      Prop("trailingItems") { (view: NavScreenView, items: [NavBarItem]) in
+        view.setTrailingItems(items)
+      }
+    }
+  }
+}
