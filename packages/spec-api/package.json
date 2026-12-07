@@ -16,7 +16,7 @@
   "dependencies": {
     "@govoel/plugins": "workspace:*",
     "@repo/auth-api": "workspace:*",
-    "effect": "4.2.0"
+    "effect": "4.2.1"
   },
   "devDependencies": {
     "@repo/tsconfig": "workspace:*",
