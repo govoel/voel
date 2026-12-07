@@ -25,7 +25,7 @@ bun opensrc path effect
 bun opensrc path effect-ts/effect-smol
 
 # Multiple packages at once
-bun opensrc path effect @expo/ui
+bun opensrc path effect @effect/vitest
 
 # Specific versions
 bun opensrc path effect@4.2.0

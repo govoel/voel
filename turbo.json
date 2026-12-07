@@ -2,7 +2,10 @@
   "$schema": "https://turborepo.dev/schema.json",
   "ui": "tui",
   "agentGuidance": false,
-  "remoteCache": { "enabled": true, "teamSlug": "voel" },
+  "remoteCache": {
+    "enabled": true,
+    "teamSlug": "voel"
+  },
   "tasks": {
     "build": {
       "cache": true,
@@ -21,21 +24,13 @@
       "inputs": ["$TURBO_DEFAULT$", "!.repos/effect/**"],
       "outputLogs": "errors-only"
     },
-    "voel#test": {
-      "cache": true,
-      "dependsOn": ["^test", "@repo/effect-atom-devtools-rozenite#build"],
-      "inputs": ["$TURBO_DEFAULT$"],
-      "outputLogs": "errors-only"
-    },
     "//#lint": {
       "cache": true,
-      "dependsOn": ["@repo/effect-atom-devtools-rozenite#build"],
       "inputs": ["$TURBO_DEFAULT$", "!.repos/effect/**", "$TURBO_ROOT$/.oxlintrc.json"],
       "outputLogs": "errors-only"
     },
     "//#lint:fix": {
-      "cache": false,
-      "dependsOn": ["@repo/effect-atom-devtools-rozenite#build"]
+      "cache": false
     },
     "//#format": {
       "cache": false
@@ -50,48 +45,6 @@
       "inputs": ["$TURBO_DEFAULT$"],
       "outputs": ["*.tsbuildinfo"],
       "outputLogs": "errors-only"
-    },
-    "voel#check-types": {
-      "cache": true,
-      "dependsOn": ["^check-types", "@repo/effect-atom-devtools-rozenite#build"],
-      "inputs": ["$TURBO_DEFAULT$"],
-      "outputs": ["*.tsbuildinfo"],
-      "outputLogs": "errors-only"
-    },
-    "voel#start": {
-      "cache": false,
-      "dependsOn": ["@repo/effect-atom-devtools-rozenite#build"],
-      "persistent": true
-    },
-    "voel#android:dev": {
-      "cache": false,
-      "dependsOn": ["@repo/effect-atom-devtools-rozenite#build"],
-      "persistent": true
-    },
-    "voel#android:preview": {
-      "cache": false,
-      "dependsOn": ["@repo/effect-atom-devtools-rozenite#build"],
-      "persistent": true
-    },
-    "voel#android:prod": {
-      "cache": false,
-      "dependsOn": ["@repo/effect-atom-devtools-rozenite#build"],
-      "persistent": true
-    },
-    "voel#ios:dev": {
-      "cache": false,
-      "dependsOn": ["@repo/effect-atom-devtools-rozenite#build"],
-      "persistent": true
-    },
-    "voel#ios:preview": {
-      "cache": false,
-      "dependsOn": ["@repo/effect-atom-devtools-rozenite#build"],
-      "persistent": true
-    },
-    "voel#ios:prod": {
-      "cache": false,
-      "dependsOn": ["@repo/effect-atom-devtools-rozenite#build"],
-      "persistent": true
     },
     "dev": {
       "cache": false,
