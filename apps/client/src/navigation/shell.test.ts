@@ -13,7 +13,15 @@ const { Dismiss, Pop, Present, Push, Replace } = Operation.cases;
 
 const Shell = makeNavigationShell({
   tabs: Array.map(['Home', 'Shows', 'Books', 'Movies', 'Search'] as const, (key) =>
-    TabItem.make({ key, title: key, sfSymbol: '', selectedSfSymbol: '', search: false })
+    TabItem.make({
+      key,
+      title: key,
+      sfSymbol: '',
+      selectedSfSymbol: '',
+      materialSymbol: 'home',
+      selectedMaterialSymbol: 'home_fill',
+      search: false,
+    })
   ),
   header: (route) => ({
     title: route._tag,
@@ -24,13 +32,13 @@ const Shell = makeNavigationShell({
               id: 'accounts',
               label: 'Accounts',
               sfSymbol: '',
+              materialSymbol: 'account_circle',
               operation: Present.make({ sheet: 'Accounts' }),
             }),
           ]
         : [],
   }),
   screen: (h, { route, focused }) => h.text(focused ? `${route._tag} (focused)` : route._tag),
-  tabIcons: () => [],
 });
 
 const layerAt = (initialPath?: string) =>

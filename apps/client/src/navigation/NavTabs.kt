@@ -34,8 +34,6 @@ import expo.modules.kotlin.views.ComposeProps
 import expo.modules.kotlin.views.ExpoComposeView
 import expo.modules.kotlin.views.OptimizedComposeProps
 import expo.modules.ui.UIComposableScope
-import expo.modules.ui.findChildSlotView
-import expo.modules.ui.renderSlot
 
 class NavTabs : Module() {
     override fun definition() = ModuleDefinition {
@@ -48,7 +46,9 @@ class NavTabs : Module() {
 @OptimizedRecord
 data class NavTabItem(
     @Field val key: String = "",
-    @Field val title: String = ""
+    @Field val title: String = "",
+    @Field val materialSymbol: String = "",
+    @Field val selectedMaterialSymbol: String = ""
 ) : Record
 
 class NavTabSelectedEvent(@Field val key: String, @Field val counter: Int) : Record
@@ -91,11 +91,11 @@ class NavTabsView(context: Context, appContext: AppContext) :
             bottomBar = {
                 ShortNavigationBar {
                     for (tab in tabs) {
-                        val icon = findChildSlotView(this@NavTabsView, "icon:${tab.key}")
+                        val isSelected = tab.key == selected
                         ShortNavigationBarItem(
-                            selected = tab.key == selected,
+                            selected = isSelected,
                             onClick = {
-                                if (tab.key == selected) {
+                                if (isSelected) {
                                     onTabReselected(NavTabReselectedEvent(tab.key))
                                 } else {
                                     userSelections++
@@ -103,7 +103,12 @@ class NavTabsView(context: Context, appContext: AppContext) :
                                     onTabSelected(NavTabSelectedEvent(tab.key, userSelections))
                                 }
                             },
-                            icon = { icon?.renderSlot() },
+                            icon = {
+                                MaterialSymbol(
+                                    name = if (isSelected) tab.selectedMaterialSymbol else tab.materialSymbol,
+                                    contentDescription = null
+                                )
+                            },
                             label = { Text(tab.title) }
                         )
                     }

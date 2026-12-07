@@ -1,5 +1,7 @@
 // oxlint-disable-next-line import/no-nodejs-modules, effecttsgo/node-builtin-import
-import { readFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
+// oxlint-disable-next-line import/no-nodejs-modules, effecttsgo/node-builtin-import
+import path from 'node:path';
 
 import { Array, Effect, Match, Number, Option, String, pipe } from 'effect';
 import expoBuildProperties from 'expo-build-properties/plugin';
@@ -11,11 +13,15 @@ import expoSplashScreen from 'expo-splash-screen/plugin';
 import expoStatusBar from 'expo-status-bar/plugin';
 import expoWebBrowser from 'expo-web-browser/plugin';
 import type { ConfigContext, ExpoConfig } from 'expo/config';
-import { withProjectBuildGradle } from 'expo/config-plugins';
+import { withDangerousMod, withProjectBuildGradle } from 'expo/config-plugins';
 import type { ConfigPlugin } from 'expo/config-plugins';
 
 import { Env } from './env.mts';
 import pkg from './package.json';
+import {
+  packagedMaterialSymbols,
+  vendoredMaterialSymbols,
+} from './src/navigation/material-symbols.ts';
 
 // oxlint-disable-next-line unicorn/prefer-module
 const expoUiPackageJsonPath = require.resolve('@expo/ui/package.json');
@@ -107,11 +113,46 @@ project(':expo') {
     return config;
   })) satisfies ConfigPlugin;
 
+// oxlint-disable-next-line unicorn/prefer-module
+const materialSymbolsIconsPath = path.dirname(require.resolve('@expo/material-symbols/home.xml'));
+
+const withMaterialSymbolDrawables = ((expoConfig) =>
+  withDangerousMod(expoConfig, [
+    'android',
+    async (config) => {
+      const drawablePath = path.join(
+        config.modRequest.platformProjectRoot,
+        'app/src/main/res/drawable'
+      );
+      const vendoredPath = path.join(config.modRequest.projectRoot, 'assets/material-symbols');
+      const sources = [
+        ...Array.map(packagedMaterialSymbols, (name) => ({
+          name,
+          source: path.join(materialSymbolsIconsPath, `${name}.xml`),
+        })),
+        ...Array.map(vendoredMaterialSymbols, (name) => ({
+          name,
+          source: path.join(vendoredPath, `${name}.xml`),
+        })),
+      ];
+
+      mkdirSync(drawablePath, { recursive: true });
+      for (const { name, source } of sources) {
+        if (!existsSync(source)) {
+          throw new Error(`Material symbol \`${name}\` has no drawable at ${source}`);
+        }
+        copyFileSync(source, path.join(drawablePath, `material_symbol_${name}.xml`));
+      }
+
+      return config;
+    },
+  ])) satisfies ConfigPlugin;
+
 export default function app({ config }: ConfigContext): ExpoConfig {
   // oxlint-disable-next-line effecttsgo/strict-effect-provide -- this config function is an application entry point
   const env = Effect.runSync(Effect.service(Env).pipe(Effect.provide(Env.layer)));
 
-  return withExpoInlineComposeModules({
+  const expoConfig = {
     ...config,
     name: Match.value(env.releaseChannel).pipe(
       Match.literalsExhaustive({
@@ -247,5 +288,7 @@ export default function app({ config }: ConfigContext): ExpoConfig {
         watchedDirectories: ['src'],
       },
     },
-  } satisfies ExpoConfig);
+  } satisfies ExpoConfig;
+
+  return withMaterialSymbolDrawables(withExpoInlineComposeModules(expoConfig));
 }

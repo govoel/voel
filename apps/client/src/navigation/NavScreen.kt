@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -20,14 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
@@ -43,9 +35,6 @@ import expo.modules.kotlin.views.ComposeProps
 import expo.modules.kotlin.views.ExpoComposeView
 import expo.modules.kotlin.views.OptimizedComposeProps
 import expo.modules.ui.UIComposableScope
-import expo.modules.ui.findChildSlotView
-import expo.modules.ui.isSlotView
-import expo.modules.ui.renderSlot
 
 class NavScreen : Module() {
     override fun definition() = ModuleDefinition {
@@ -58,7 +47,8 @@ class NavScreen : Module() {
 @OptimizedRecord
 data class NavBarItem(
     @Field val id: String = "",
-    @Field val label: String = ""
+    @Field val label: String = "",
+    @Field val materialSymbol: String = ""
 ) : Record
 
 class NavItemPressEvent(@Field val id: String) : Record
@@ -73,17 +63,6 @@ data class NavScreenProps(
     val preventDismiss: MutableState<Boolean> = mutableStateOf(false),
     val trailingItems: MutableState<List<NavBarItem>> = mutableStateOf(emptyList())
 ) : ComposeProps
-
-private val BackArrow = ImageVector.Builder(
-    name = "Back",
-    defaultWidth = 24.dp,
-    defaultHeight = 24.dp,
-    viewportWidth = 24f,
-    viewportHeight = 24f
-).addPath(
-    pathData = addPathNodes("M20,11H7.83l5.59,-5.59L12,4l-8,8 8,8 1.41,-1.41L7.83,13H20v-2z"),
-    fill = SolidColor(Color.Black)
-).build()
 
 @SuppressLint("ViewConstructor")
 class NavScreenView(context: Context, appContext: AppContext) :
@@ -117,18 +96,14 @@ class NavScreenView(context: Context, appContext: AppContext) :
                     navigationIcon = {
                         if (back != null) {
                             IconButton(onClick = back) {
-                                Icon(BackArrow, contentDescription = "Back")
+                                MaterialSymbol(name = "arrow_back", contentDescription = "Back")
                             }
                         }
                     },
                     actions = {
                         for (item in items) {
-                            val slot = findChildSlotView(this@NavScreenView, "item:${item.id}")
-                            IconButton(
-                                onClick = { onItemPress(NavItemPressEvent(item.id)) },
-                                modifier = Modifier.semantics { contentDescription = item.label }
-                            ) {
-                                slot?.renderSlot()
+                            IconButton(onClick = { onItemPress(NavItemPressEvent(item.id)) }) {
+                                MaterialSymbol(name = item.materialSymbol, contentDescription = item.label)
                             }
                         }
                     },
@@ -137,7 +112,7 @@ class NavScreenView(context: Context, appContext: AppContext) :
             }
         ) { padding ->
             Box(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize()) {
-                Children(UIComposableScope()) { !isSlotView(it) }
+                Children(UIComposableScope())
             }
         }
     }

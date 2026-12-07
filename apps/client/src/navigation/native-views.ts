@@ -2,6 +2,7 @@ import * as Native from '@effect/ui-native/Native';
 import { Schema } from 'effect';
 import { View } from 'effect/ui';
 
+import { MaterialSymbol } from '#src/navigation/material-symbols.ts';
 import type { ScreenKey } from '#src/navigation/navigator.ts';
 import { Tab } from '#src/navigation/routes.ts';
 
@@ -34,6 +35,8 @@ export class TabItem extends Schema.Struct({
   title: Schema.String,
   sfSymbol: Schema.String,
   selectedSfSymbol: Schema.String,
+  materialSymbol: MaterialSymbol,
+  selectedMaterialSymbol: MaterialSymbol,
   search: Schema.Boolean,
 }) {}
 
@@ -41,6 +44,7 @@ export class BarItem extends Schema.Struct({
   id: Schema.String,
   label: Schema.String,
   sfSymbol: Schema.String,
+  materialSymbol: MaterialSymbol,
 }) {}
 
 export const navigationFrame = defineNativeView<

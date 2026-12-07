@@ -60,7 +60,6 @@ export const makeNavigationShell = <R>({
   tabs,
   header,
   screen,
-  tabIcons,
 }: {
   readonly tabs: ReadonlyArray<typeof TabItem.Type>;
   readonly header: (route: AppRoute) => {
@@ -71,7 +70,6 @@ export const makeNavigationShell = <R>({
     h: Native.H<M>,
     screen: { readonly key: ScreenKey; readonly route: AppRoute; readonly focused: boolean }
   ) => Native.NoTextInput<M, R>;
-  readonly tabIcons: <M>(h: Native.H<M>) => Native.NoTextInput<M, R>;
 }) =>
   Native.component({
     name: 'NavigationShell',
@@ -119,11 +117,15 @@ export const makeNavigationShell = <R>({
               title,
               leaving,
               preventDismiss,
-              trailingItems: Array.map(trailingItems, ({ id, label, sfSymbol }) => ({
-                id,
-                label,
-                sfSymbol,
-              })),
+              trailingItems: Array.map(
+                trailingItems,
+                ({ id, label, sfSymbol, materialSymbol }) => ({
+                  id,
+                  label,
+                  sfSymbol,
+                  materialSymbol,
+                })
+              ),
             },
             on: {
               itemPress: ({ id }) =>
@@ -157,8 +159,7 @@ export const makeNavigationShell = <R>({
                   .key(tab)
                   .style(fill)
                   .children(drawScreens(screens))
-              ),
-              tabIcons(h)
+              )
             ),
           ...Array.map(drawnSheets(presence), ({ key, sheet, presented, screens }) =>
             navSheet(h, {
