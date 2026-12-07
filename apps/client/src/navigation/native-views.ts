@@ -5,25 +5,6 @@ import { View } from 'effect/ui';
 import type { ScreenKey } from '#src/navigation/navigator.ts';
 import { Tab } from '#src/navigation/routes.ts';
 
-// `Native.ViewElement` can't type its props, and `Native.Element` has no `children`.
-class NativeViewElement<
-  out Msg,
-  out R,
-  in out Events,
-  out Tag extends string,
-  in out Props extends object,
-> extends Native.Element<Msg, R, Events, Tag, Native.ViewStyle, Props> {
-  declare public readonly '~With'?: NativeViewElement<Msg, R | this['~Add'], Events, Tag, Props>;
-
-  public children<This, const C extends ReadonlyArray<Native.NoTextInput<Msg, unknown>>>(
-    this: This,
-    ...inputs: C
-  ): View.WithRequirements<This, View.Requirements<C[number]>>;
-  public children(...inputs: ReadonlyArray<View.Input<Msg, unknown>>): unknown {
-    return View.withNoTextContent(this, inputs, Native.vocabulary);
-  }
-}
-
 const defineNativeView = <
   Props extends Readonly<Record<string, unknown>>,
   Events extends object,
@@ -33,7 +14,7 @@ const defineNativeView = <
   ...kind
 }: { readonly tag: Tag } & Native.ViewKind) => {
   const base = Native.defineView(
-    () => new NativeViewElement<never, never, Events, Tag, Props>(tag),
+    () => new Native.ViewElement<never, never, Events, Tag, Props>(tag),
     kind
   );
   return <Msg>(
@@ -43,7 +24,7 @@ const defineNativeView = <
       readonly on: { readonly [K in keyof Events]: View.Handler<NoInfer<Msg>, Events[K]> };
     }
   ) => {
-    const element: NativeViewElement<Msg, never, Events, Tag, Props> = base;
+    const element: Native.ViewElement<Msg, never, Events, Tag, Props> = base;
     return View.withFields(element, { elementProps: options.props, handlers: options.on });
   };
 };

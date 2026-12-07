@@ -28,10 +28,9 @@
           "effect/rpc",
           "effect/schema/Model",
           "effect/schema/VariantSchema",
-          "effect/sql",
-          "effect/ui"
+          "effect/sql"
         ],
-        "allowedExperimentalApis": ["@effect/ui-native"],
+        "allowedExperimentalApis": ["@effect/ui-native", "effect/ui"],
         "keyPatterns": [
           {
             "target": "service",
