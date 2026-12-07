@@ -73,6 +73,8 @@ project(':expo') {
   apply plugin: 'org.jetbrains.kotlin.plugin.compose'
 
   plugins.withId('com.android.library') {
+    dependencies.add('implementation', 'androidx.navigation3:navigation3-ui:1.2.2')
+    dependencies.add('implementation', 'androidx.compose.material:material-icons-core:1.7.8')
     android {
       buildFeatures {
         compose true
