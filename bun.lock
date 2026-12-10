@@ -8,7 +8,7 @@
         "@effect/tsgo": "0.76.0",
         "@oxlint/plugins": "1.96.0",
         "agent-browser": "0.45.0",
-        "agent-device": "0.21.46",
+        "agent-device": "0.21.47",
         "bun-types": "1.4.5",
         "effect": "4.2.1",
         "eslint-plugin-sql": "3.4.1",
@@ -601,7 +601,7 @@
 
     "agent-browser": ["agent-browser@0.45.0", "", { "optionalDependencies": { "@agent-browser/cli-darwin-arm64": "0.45.0", "@agent-browser/cli-darwin-x64": "0.45.0", "@agent-browser/cli-linux-arm64-gnu": "0.45.0", "@agent-browser/cli-linux-arm64-musl": "0.45.0", "@agent-browser/cli-linux-x64-gnu": "0.45.0", "@agent-browser/cli-linux-x64-musl": "0.45.0", "@agent-browser/cli-win32-x64-msvc": "0.45.0" }, "hasInstallScript": true, "bin": { "agent-browser": "./bin/agent-browser.js" } }, "sha512-lzdtbRwTthLy/2FyxYBWpiI7rg6CGojoVjym1UP59hWwdTYDGSO13XwzQiEvYaInvDstHmNC5UBW7rXp6vMXMA=="],
 
-    "agent-device": ["agent-device@0.21.46", "", { "peerDependencies": { "ai": "^6.0.0 || ^7.0.0" }, "optionalPeers": ["ai"], "bin": { "agent-device": "bin/agent-device.mjs" } }, "sha512-smV9SO9btNoHIilCQmCd2i63ie01OeF6li87z8+pw4wzLMKdqGEpWphIKAtHLn3gTUHUocjgrHSrlgDu4vQOZQ=="],
+    "agent-device": ["agent-device@0.21.47", "", { "peerDependencies": { "ai": "^6.0.0 || ^7.0.0" }, "optionalPeers": ["ai"], "bin": { "agent-device": "bin/agent-device.mjs" } }, "sha512-coY26FLKxwip7YCcKpQ7LigbHmDGxDrEe43XcF3nIG2OFuHs8UeDoAzio1PVBcDEIQLuTUNqhlhuWKnWrwVsIQ=="],
 
     "ajv": ["ajv@6.15.0", "", { "dependencies": { "fast-deep-equal": "^3.1.1", "fast-json-stable-stringify": "^2.0.0", "json-schema-traverse": "^0.4.1", "uri-js": "^4.2.2" } }, "sha512-fgFx7Hfoq60ytK2c7DhnF8jIvzYgOMxfugjLOSMHjLIPgenqa7S7oaagATUq99mV6IYvN2tRmC0wnTYX6iPbMw=="],
 
