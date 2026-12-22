@@ -7,7 +7,7 @@ bun run ios       # or android: generates the native project, builds and install
 bun run dev       # Metro only
 ```
 
-`ios/` and `android/` are generated and not committed. Run `bun run prebuild` after changing `app.json`, `plugins/` or a native dependency.
+`ios/` and `android/` are generated and not committed. Run `bun run prebuild` after changing `app.config.ts`, `plugins/` or a native dependency.
 
 - `src/navigation/` holds where the user is as one value, owned by the `Navigator` provider. There is no `Router`: it has one history, and the app has a stack for each tab and one for the account area.
 - `src/kit/` binds native views by their Fabric name. The bars, stacks and sheets are `react-native-screens`. Don't import its JavaScript, which brings React.
