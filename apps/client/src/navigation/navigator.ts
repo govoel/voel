@@ -35,7 +35,7 @@ export const Navigator = Component.define({
       Navigation.move(
         $.model,
         $.props.areaRoot === 'closesWhenCovered'
-          ? Navigation.closeAreaWithFirstPushed($.model, step)
+          ? Navigation.closeAreaWithLastPushed($.model, step)
           : step
       );
     const moveSome = Option.match({ onNone: () => $.model, onSome: move });

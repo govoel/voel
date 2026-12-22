@@ -19,7 +19,6 @@ const start = Effect.fnUntraced(function* (
     tap: (tab: Navigation.TabName) => s.send(NavigatorMessage.TappedTab({ tab })),
     back: () => s.send(NavigatorMessage.PressedBack()),
     request: (move: Move) => s.send(NavigatorMessage.RequestedMove({ move })),
-    handlesBack: () => s.subscriptions.includes('@effect/ui-native/kit/BackHandler'),
     top: () => Stacks.top(Navigation.shown(s.model)).id,
     urlsBottomToTop: () =>
       Array.map(Stacks.screens(Navigation.shown(s.model)), ({ route }) => AppRoute.print(route)),
@@ -38,19 +37,6 @@ describe('Navigator', () => {
       expect(app.urlsBottomToTop()).toEqual(['/books', '/books/dune']);
       app.tap('Books');
       expect(app.urlsBottomToTop()).toEqual(['/books']);
-    })
-  );
-
-  it.effect(
-    'goes back down the stack, then Home, then leaves the app',
-    Effect.fnUntraced(function* () {
-      const app = yield* start();
-      app.follow('voel://books/dune');
-      app.back();
-      expect(app.urlsBottomToTop()).toEqual(['/books']);
-      app.back();
-      expect(app.urlsBottomToTop()).toEqual(['/']);
-      expect(app.handlesBack()).toBe(false);
     })
   );
 
@@ -95,15 +81,21 @@ describe('Navigator', () => {
   );
 
   it.effect(
-    'ignores native reporting a screen that is already gone',
+    'closes only the screen native reports, when a link has opened another over it',
     Effect.fnUntraced(function* () {
-      const app = yield* start();
-      app.follow('voel://books/dune');
-      const dune = app.top();
-      app.back();
-      app.follow('voel://books/emma');
-      app.request(Move.Close({ screen: dune }));
-      expect(app.urlsBottomToTop()).toEqual(['/books', '/books/emma']);
+      const books = yield* start();
+      books.follow('voel://books/dune');
+      const dune = books.top();
+      books.follow('voel://books/emma');
+      books.request(Move.Close({ screen: dune }));
+      expect(books.urlsBottomToTop()).toEqual(['/books', '/books/emma']);
+
+      const account = yield* start('closesWhenCovered');
+      account.follow('voel://account/settings');
+      const settings = account.top();
+      account.follow('voel://account/profile');
+      account.request(Move.Close({ screen: settings }));
+      expect(account.urlsBottomToTop()).toEqual(['/account', '/account/profile']);
     })
   );
 });

@@ -95,14 +95,11 @@ const follow = (navigation: NavigationState, target: AppRoute): NavigationState 
   });
 };
 
-const isOnTop = (navigation: NavigationState, screen: ScreenId) =>
-  Array.some(stacks(navigation), (stack) => Stacks.top(stack).id === screen);
-
 const open = (
   navigation: NavigationState,
   { from, route }: { readonly from: ScreenId; readonly route: AppRoute }
 ): NavigationState => {
-  if (!isOnTop(navigation, from)) {
+  if (Stacks.top(shown(navigation)).id !== from) {
     return navigation;
   }
   const { tabs, area } = navigation;
@@ -151,8 +148,8 @@ export const move = (navigation: NavigationState, step: Move): NavigationState =
     Follow: ({ route }) => follow(navigation, route),
   });
 
-export const closeAreaWithFirstPushed = ({ area }: NavigationState, step: Move): Move =>
-  area !== null && Move.is('Close')(step) && area.pushed[0]?.id === step.screen
+export const closeAreaWithLastPushed = ({ area }: NavigationState, step: Move): Move =>
+  area?.pushed.length === 1 && Move.is('Close')(step) && area.pushed[0]?.id === step.screen
     ? Move.Close({ screen: area.root.id })
     : step;
 

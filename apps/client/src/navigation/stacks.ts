@@ -68,7 +68,7 @@ export const toRoot = <S extends AnyStack>(stack: S): S => ({ ...stack, pushed: 
 
 export const close = <S extends AnyStack>(stack: S, screen: ScreenId): S => ({
   ...stack,
-  pushed: Array.takeWhile(stack.pushed, ({ id }) => id !== screen),
+  pushed: Array.filter(stack.pushed, ({ id }) => id !== screen),
 });
 
 const titles = AppRoute.subset(['Book', 'Show', 'Season', 'Movie']);

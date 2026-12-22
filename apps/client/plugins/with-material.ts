@@ -25,7 +25,7 @@ const withSymbols: ConfigPlugin = (config) =>
       const symbols = path.join(mod.modRequest.projectRoot, 'assets/android-symbols');
       const drawables = path.join(mod.modRequest.platformProjectRoot, 'app/src/main/res/drawable');
       mkdirSync(drawables, { recursive: true });
-      for (const file of readdirSync(symbols)) {
+      for (const file of readdirSync(symbols).filter((name) => name.endsWith('.xml'))) {
         copyFileSync(path.join(symbols, file), path.join(drawables, `symbol_${file}`));
       }
       return mod;

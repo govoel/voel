@@ -5,19 +5,14 @@ import { View } from 'effect/ui';
 
 import type { AppSymbol } from './symbols.ts';
 
-interface Shown {
-  readonly selectedScreenKey: string;
-  readonly provenance: number;
-}
-
 interface TabsEvents {
   readonly select: { readonly tab: string; readonly isRepeated: boolean };
 }
 
-const shown = new WeakMap<NativeNode, Shown>();
+const provenances = new WeakMap<NativeNode, number>();
 
-const remember = (node: NativeNode, { selectedScreenKey, provenance }: Shown) => {
-  shown.set(node, { selectedScreenKey, provenance });
+const rememberProvenance = (node: NativeNode, { provenance }: { readonly provenance: number }) => {
+  provenances.set(node, provenance);
 };
 
 const host = Native.defineView(
@@ -33,27 +28,29 @@ const host = Native.defineView(
     },
     props: {
       value: (node, value, { set }) => {
-        const now = shown.get(node);
-        if (now?.selectedScreenKey !== value) {
-          set(node, 'navStateRequest', {
-            selectedScreenKey: value,
-            baseProvenance: now?.provenance ?? 0,
-          });
-        }
+        set(node, 'navStateRequest', {
+          selectedScreenKey: value,
+          baseProvenance: provenances.get(node) ?? 0,
+        });
       },
     },
     events: {
       topTabSelected: (
         node,
-        event: Shown & { readonly actionOrigin: string; readonly isRepeated: boolean },
+        event: {
+          readonly selectedScreenKey: string;
+          readonly provenance: number;
+          readonly actionOrigin: string;
+          readonly isRepeated: boolean;
+        },
         { fire }
       ) => {
-        remember(node, event);
+        rememberProvenance(node, event);
         if (!String.startsWith('programmatic')(event.actionOrigin)) {
           fire(node, 'select', { tab: event.selectedScreenKey, isRepeated: event.isRepeated });
         }
       },
-      topTabSelectionRejected: remember,
+      topTabSelectionRejected: rememberProvenance,
     },
   }
 );

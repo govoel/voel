@@ -54,7 +54,10 @@ it.layer(Layer.merge(TestHost.layer(), TestDevice.layer('android')), { buildPerT
         stack.root.setProps({ entries: [{ id: 1 }], draw });
         yield* TestHost.settle;
         const mounted = stack.root.all(screens);
-        expect(mounted).toHaveLength(2);
+        expect(Array.map(mounted, ({ props }) => props?.['activityMode'])).toEqual([
+          'attached',
+          'detached',
+        ]);
         Array.forEach(Array.drop(mounted, 1), (removed) => {
           Locator.fire(removed, 'dismiss');
         });
