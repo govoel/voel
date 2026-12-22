@@ -1,0 +1,369 @@
+diff --git a/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/header/StackHeaderCoordinatorLayout.kt b/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/header/StackHeaderCoordinatorLayout.kt
+index ee415a940477f08bd12631d201d6514018fe8538..40027da23759bc43be9e5d56f19ca8f5af085e02 100644
+--- a/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/header/StackHeaderCoordinatorLayout.kt
++++ b/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/header/StackHeaderCoordinatorLayout.kt
+@@ -162,7 +162,7 @@ internal class StackHeaderCoordinatorLayout(
+     private val wrappedContext =
+         ContextThemeWrapper(
+             context,
+-            R.style.Theme_Material3Expressive_DayNight_NoActionBar,
++            R.style.Theme_Material3Expressive_DynamicColors_DayNight_NoActionBar,
+         )
+ 
+     private val applicator = StackHeaderApplicator(wrappedContext)
+@@ -322,9 +322,9 @@ internal class StackHeaderCoordinatorLayout(
+     private fun applyUiNightMode(uiNightMode: Int) {
+         wrappedContext.setTheme(
+             when (uiNightMode) {
+-                Configuration.UI_MODE_NIGHT_YES -> R.style.Theme_Material3Expressive_Dark_NoActionBar
+-                Configuration.UI_MODE_NIGHT_NO -> R.style.Theme_Material3Expressive_Light_NoActionBar
+-                else -> R.style.Theme_Material3Expressive_DayNight_NoActionBar
++                Configuration.UI_MODE_NIGHT_YES -> R.style.Theme_Material3Expressive_DynamicColors_Dark_NoActionBar
++                Configuration.UI_MODE_NIGHT_NO -> R.style.Theme_Material3Expressive_DynamicColors_Light_NoActionBar
++                else -> R.style.Theme_Material3Expressive_DynamicColors_DayNight_NoActionBar
+             },
+         )
+ 
+diff --git a/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/host/StackContainer.kt b/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/host/StackContainer.kt
+index 2067c8dd0eef9d6b2a30e5169ae43504c5e83337..3812d6ffd191309c97ffb2d94ca41e0296e39993 100644
+--- a/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/host/StackContainer.kt
++++ b/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/host/StackContainer.kt
+@@ -231,12 +231,15 @@ internal class StackContainer(
+ 
+         val modelBeforeBatch = stackModel.toList()
+ 
+-        pendingPopOperations.forEach { operation ->
+-            val fragment =
+-                checkNotNull(stackModel.find { it.item === operation.item }) {
+-                    "[RNScreens] Unable to find a fragment to pop"
+-                }
+-
++        // The user may already have popped a screen the update pops, and Fabric reports several
++        // removed screens in no useful order: pop what is still here, top down.
++        val fragmentsToPop =
++            pendingPopOperations
++                .mapNotNull { operation -> stackModel.find { it.item === operation.item } }
++                .distinct()
++                .sortedByDescending { stackModel.indexOf(it) }
++
++        fragmentsToPop.forEach { fragment ->
+             check(stackModel.size > 1) {
+                 "[RNScreens] Attempt to pop last screen from the stack"
+             }
+diff --git a/android/src/main/java/com/swmansion/rnscreens/core/containers/tabs/container/TabsContainer.kt b/android/src/main/java/com/swmansion/rnscreens/core/containers/tabs/container/TabsContainer.kt
+index cb05d50cd91d0abca59404c0f009389643dfc134..21184fde5b7ab1837a57d9c65d57f4d244a72927 100644
+--- a/android/src/main/java/com/swmansion/rnscreens/core/containers/tabs/container/TabsContainer.kt
++++ b/android/src/main/java/com/swmansion/rnscreens/core/containers/tabs/container/TabsContainer.kt
+@@ -125,13 +125,17 @@ class TabsContainer internal constructor(
+     private var isInExternalOperationContext: Boolean = false
+ 
+     private var fragmentManager: FragmentManager? = null
++
++    // Kept after the container is detached or its items are gone, for `removeFragments`.
++    private var usedFragmentManager: FragmentManager? = null
++    private val addedFragments: MutableSet<TabsScreenFragment> = mutableSetOf()
+     private val requireFragmentManager: FragmentManager
+         get() = checkNotNull(fragmentManager) { "[RNScreens] Attempt to use nullish FragmentManager" }
+ 
+     private val themedContext =
+         ContextThemeWrapper(
+             context,
+-            R.style.Theme_Material3_DayNight_NoActionBar,
++            R.style.Theme_Material3Expressive_DynamicColors_DayNight_NoActionBar,
+         )
+ 
+     internal val bottomNavigationView: TabsBottomNavigationView =
+@@ -272,6 +276,22 @@ class TabsContainer internal constructor(
+             checkNotNull(delegate.get()) {
+                 "[RNScreens] TabsContainer has no delegate to resolve the fragment manager from"
+             }.resolveFragmentManager()
++        usedFragmentManager = fragmentManager
++    }
++
++    /**
++     * A container removed under a covered screen leaves its fragments behind, detached with that
++     * screen. They would look for this container's view, which is gone, once the screen is back.
++     */
++    private fun removeFragments() {
++        val manager = usedFragmentManager
++        if (manager != null && !manager.isDestroyed && addedFragments.isNotEmpty()) {
++            val transaction = manager.beginTransaction()
++            addedFragments.forEach { transaction.remove(it) }
++            transaction.commitAllowingStateLoss()
++        }
++        addedFragments.clear()
++        usedFragmentManager = null
+     }
+ 
+     internal fun teardownFragmentManager() {
+@@ -287,6 +307,7 @@ class TabsContainer internal constructor(
+         observerRegistry.clear()
+         setPendingNavigationStateUpdate(null)
+         updateScheduler.cancel()
++        removeFragments()
+     }
+ 
+     // endregion
+@@ -676,9 +697,12 @@ class TabsContainer internal constructor(
+             .let {
+                 tabsModel.forEach { fragment ->
+                     it.add(contentView.id, fragment)
++                    addedFragments.add(fragment)
+                     it.detach(fragment)
+                 }
+                 it.attach(nextSelectedFragment)
++                // Back reaches a stack inside the tab only through the primary navigation fragments.
++                it.setPrimaryNavigationFragment(nextSelectedFragment)
+             }.commitNowAllowingStateLoss()
+     }
+ 
+@@ -691,6 +715,7 @@ class TabsContainer internal constructor(
+             .let {
+                 it.detach(currSelectedFragment)
+                 it.attach(nextSelectedFragment)
++                it.setPrimaryNavigationFragment(nextSelectedFragment)
+             }.commitNowAllowingStateLoss()
+     }
+ 
+@@ -818,15 +843,15 @@ class TabsContainer internal constructor(
+         // update the appearance when user toggles between dark/light mode
+         when (uiMode) {
+             Configuration.UI_MODE_NIGHT_YES -> {
+-                themedContext.setTheme(R.style.Theme_Material3_Dark_NoActionBar)
++                themedContext.setTheme(R.style.Theme_Material3Expressive_DynamicColors_Dark_NoActionBar)
+             }
+ 
+             Configuration.UI_MODE_NIGHT_NO -> {
+-                themedContext.setTheme(R.style.Theme_Material3_Light_NoActionBar)
++                themedContext.setTheme(R.style.Theme_Material3Expressive_DynamicColors_Light_NoActionBar)
+             }
+ 
+             else -> {
+-                themedContext.setTheme(R.style.Theme_Material3_DayNight_NoActionBar)
++                themedContext.setTheme(R.style.Theme_Material3Expressive_DynamicColors_DayNight_NoActionBar)
+             }
+         }
+ 
+diff --git a/android/src/main/java/com/swmansion/rnscreens/core/modals/sheet/dialog/SheetDialogManager.kt b/android/src/main/java/com/swmansion/rnscreens/core/modals/sheet/dialog/SheetDialogManager.kt
+index fe431b00fe89257f39c0286d97391d1d06811d5c..2a94a6ec1bb64bb8c01ac8d0798263a0cd868345 100644
+--- a/android/src/main/java/com/swmansion/rnscreens/core/modals/sheet/dialog/SheetDialogManager.kt
++++ b/android/src/main/java/com/swmansion/rnscreens/core/modals/sheet/dialog/SheetDialogManager.kt
+@@ -27,7 +27,7 @@ class SheetDialogManager(
+     private val themedContext =
+         ContextThemeWrapper(
+             context,
+-            com.google.android.material.R.style.Theme_Material3_DayNight_NoActionBar,
++            com.google.android.material.R.style.Theme_Material3Expressive_DynamicColors_DayNight_NoActionBar,
+         )
+ 
+     // Eagerly create the container so it's always ready for the provided content view
+diff --git a/ios/core/containers/stack/container/RNSStackNavigationController.mm b/ios/core/containers/stack/container/RNSStackNavigationController.mm
+index dff4855571eacc7e2e1ba46c21c380a07a9ae505..c07667d44a4044df3d3d4dcdb866ac516a2decd7 100644
+--- a/ios/core/containers/stack/container/RNSStackNavigationController.mm
++++ b/ios/core/containers/stack/container/RNSStackNavigationController.mm
+@@ -13,6 +13,7 @@
+   NSMutableArray<RNSPushOperation *> *_Nonnull _pendingPushOperations;
+   NSMutableArray<RNSPopOperation *> *_Nonnull _pendingPopOperations;
+   RNSParentContainerItemRegistry *_Nonnull _parentContainerRegistry;
++  BOOL _isCommitDeferred;
+ }
+ 
+ - (instancetype)init
+@@ -133,28 +134,44 @@
+ 
+ - (void)commitTransaction
+ {
+-  // NOTE: We consider UINavigationController.viewControllers to be part of
+-  // the internal state of our stack implementation and expect it to be
+-  // *synchronously* updated by UIKit while we perform our pop and push operations
+-  //
+-  // The assertions below work under this assumption
+-
+   if (![self hasPendingOperations]) {
+     return;
+   }
+ 
+-  for ([[maybe_unused]] RNSPopOperation *op in _pendingPopOperations) {
+-    RNSAssert([self.viewControllers count] > 1, @"[RNScreens] Attempt to pop last screen from the stack");
+-    RNSAssert(self.topViewController == static_cast<UIViewController *>(op.screenController),
+-              @"[RNScreens] Attempt to pop non-top screen");
+-    [self popViewControllerAnimated:YES];
++  // `viewControllers` isn't settled during a transition: a pop the user cancels puts its screen back
++  // when the animation ends. Apply the update afterwards.
++  id<UIViewControllerTransitionCoordinator> coordinator = self.transitionCoordinator;
++  if (_isCommitDeferred) {
++    return;
++  }
++  if (coordinator != nil && self.viewControllers.count > 0) {
++    __weak RNSStackNavigationController *weakSelf = self;
++    _isCommitDeferred =
++        [coordinator animateAlongsideTransition:nil
++                                     completion:^(id<UIViewControllerTransitionCoordinatorContext> context) {
++                                       dispatch_async(dispatch_get_main_queue(), ^{
++                                         [weakSelf commitDeferredTransaction];
++                                       });
++                                     }];
++    if (_isCommitDeferred) {
++      return;
++    }
+   }
+ 
++  // Removing a screen the user has already popped does nothing, and removing several at once
++  // is a single transition, in whatever order they were reported.
++  NSMutableArray<UIViewController *> *viewControllers = [self.viewControllers mutableCopy];
++  for (RNSPopOperation *op in _pendingPopOperations) {
++    [viewControllers removeObject:op.screenController];
++  }
+   for (RNSPushOperation *op in _pendingPushOperations) {
+-    [self pushViewController:op.screenController animated:YES];
++    [viewControllers addObject:op.screenController];
+   }
+ 
+-  RNSAssert([self.viewControllers count] > 0, @"[RNScreens] Stack should never be empty after updates");
++  // Empty when the host itself is being removed.
++  if (viewControllers.count > 0 && ![viewControllers isEqualToArray:self.viewControllers]) {
++    [self setViewControllers:viewControllers animated:self.viewControllers.count > 0];
++  }
+ 
+   [self dumpStackModel];
+ 
+@@ -162,6 +179,12 @@
+   [_pendingPushOperations removeAllObjects];
+ }
+ 
++- (void)commitDeferredTransaction
++{
++  _isCommitDeferred = NO;
++  [self commitTransaction];
++}
++
+ #pragma mark - Debug
+ 
+ - (void)dumpStackModel
+diff --git a/ios/core/containers/stack/screen/RNSStackScreenController.mm b/ios/core/containers/stack/screen/RNSStackScreenController.mm
+index b82c8d400f2a3a2c7ac56b044e3e63011014282b..d8435a6e9e96220778408655f9f28838046d8365 100644
+--- a/ios/core/containers/stack/screen/RNSStackScreenController.mm
++++ b/ios/core/containers/stack/screen/RNSStackScreenController.mm
+@@ -6,6 +6,7 @@
+ 
+ @implementation RNSStackScreenController {
+   RNSContainerItemSupport *_Nonnull _containerItemSupport;
++  BOOL _hasAppeared;
+ }
+ 
+ - (instancetype)init
+@@ -52,6 +53,29 @@
+   [_delegate viewControllerViewWillAppear:self];
+ }
+ 
++#if !TARGET_OS_TV
++// The content can be laid out under the bar before the bar has its large title. The scroll view then
++// keeps the smaller inset's offset, which UIKit reads as scrolled, and the title starts collapsed.
++- (void)viewIsAppearing:(BOOL)animated
++{
++  [super viewIsAppearing:animated];
++  if (_hasAppeared) {
++    return;
++  }
++  _hasAppeared = YES;
++  if (self.navigationItem.largeTitleDisplayMode != UINavigationItemLargeTitleDisplayModeAlways) {
++    return;
++  }
++  UIScrollView *scrollView = [self findContentScrollView];
++  if (scrollView.contentOffset.y > 0) {
++    return;
++  }
++  [self.navigationController.navigationBar sizeToFit];
++  [self.navigationController.view layoutIfNeeded];
++  scrollView.contentOffset = CGPointMake(scrollView.contentOffset.x, -scrollView.adjustedContentInset.top);
++}
++#endif // !TARGET_OS_TV
++
+ - (void)viewDidAppear:(BOOL)animated
+ {
+   [super viewDidAppear:animated];
+diff --git a/ios/react/containers/stack/host/RNSStackHostComponentView.mm b/ios/react/containers/stack/host/RNSStackHostComponentView.mm
+index 336980e8da33d6a35bb07a047b67a1e64703c537..dd71bbdd421ecbf9b1f1a250196c9090292eacc3 100644
+--- a/ios/react/containers/stack/host/RNSStackHostComponentView.mm
++++ b/ios/react/containers/stack/host/RNSStackHostComponentView.mm
+@@ -15,6 +15,8 @@
+ #import "RNSStackNavigationController.h"
+ #import "RNSStackOperationCoordinator.h"
+ #import "RNSStackScreenComponentView.h"
++#import "RCTSurfaceTouchHandler+RNSUtility.h"
++#import "UIView+RNSUtility.h"
+ 
+ namespace react = facebook::react;
+ 
+@@ -66,10 +68,33 @@ namespace react = facebook::react;
+                                                  withContainerView:self];
+     if (mountResult) {
+       [self setupViewConstraintsForController:_stackNavigationController];
++      [self observePopGestures];
+     }
+   }
+ }
+ 
++// React Native's touch handler can't be prevented by the pop gestures. Cancel its touches when one
++// begins, or the view under the finger is pressed when the finger lifts.
++- (void)observePopGestures
++{
++#if !TARGET_OS_TV
++  [_stackNavigationController.interactivePopGestureRecognizer addTarget:self action:@selector(handlePopGesture:)];
++#if RNS_IPHONE_OS_VERSION_AVAILABLE(26_0)
++  if (@available(iOS 26.0, *)) {
++    [_stackNavigationController.interactiveContentPopGestureRecognizer addTarget:self
++                                                                          action:@selector(handlePopGesture:)];
++  }
++#endif
++#endif // !TARGET_OS_TV
++}
++
++- (void)handlePopGesture:(UIGestureRecognizer *)recognizer
++{
++  if (recognizer.state == UIGestureRecognizerStateBegan) {
++    [[self rnscreens_findTouchHandlerInAncestorChain] rnscreens_cancelTouches];
++  }
++}
++
+ // By default, the header buttons that are not inside the native hit area
+ // cannot be clicked, so we check it by ourselves
+ - (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event
+diff --git a/android/src/main/java/com/swmansion/rnscreens/react/containers/stack/screen/StackScreen.kt b/android/src/main/java/com/swmansion/rnscreens/react/containers/stack/screen/StackScreen.kt
+index df3af7e..2692888 100644
+--- a/android/src/main/java/com/swmansion/rnscreens/react/containers/stack/screen/StackScreen.kt
++++ b/android/src/main/java/com/swmansion/rnscreens/react/containers/stack/screen/StackScreen.kt
+@@ -110,13 +110,14 @@ internal class StackScreen(
+     internal var headerConfig: StackHeaderConfig? = null
+         private set
+ 
+-    private var onHeaderConfigurationAttachListener: WeakReference<OnHeaderConfigurationAttachListener>? = null
++    // R8 removes the field that would keep a weakly held one alive.
++    private var onHeaderConfigurationAttachListener: OnHeaderConfigurationAttachListener? = null
+ 
+     override fun registerHeaderConfigAttachListener(listener: OnHeaderConfigurationAttachListener) {
+-        check(onHeaderConfigurationAttachListener?.get() == null) {
++        check(onHeaderConfigurationAttachListener == null) {
+             "[RNScreens] Attempted to register header config attach listener before previous listener was cleared."
+         }
+-        onHeaderConfigurationAttachListener = WeakReference(listener)
++        onHeaderConfigurationAttachListener = listener
+         headerConfig?.let { listener.onHeaderConfigAttached(it, it) }
+     }
+ 
+@@ -126,13 +127,13 @@ internal class StackScreen(
+ 
+     internal fun attachHeaderConfig(header: StackHeaderConfig) {
+         headerConfig = header
+-        onHeaderConfigurationAttachListener?.get()?.onHeaderConfigAttached(header, header)
++        onHeaderConfigurationAttachListener?.onHeaderConfigAttached(header, header)
+     }
+ 
+     internal fun detachHeaderConfig(header: StackHeaderConfig) {
+         if (headerConfig === header) {
+             headerConfig = null
+-            onHeaderConfigurationAttachListener?.get()?.onHeaderConfigAttached(null, null)
++            onHeaderConfigurationAttachListener?.onHeaderConfigAttached(null, null)
+         }
+     }
+ 

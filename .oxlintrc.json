@@ -126,6 +126,23 @@
         "effecttsgo/strict-effect-provide": "off",
         "effect-conventions/no-manual-tagged-construction": "off"
       }
+    },
+    {
+      // Values cross to and from native views untyped.
+      "files": ["apps/client/src/kit/**/*.ts"],
+      "rules": {
+        "typescript/no-unsafe-type-assertion": "off"
+      }
+    },
+    {
+      // Expo runs these as plain synchronous scripts.
+      "files": ["apps/client/plugins/**/*.ts"],
+      "rules": {
+        "effecttsgo/node-builtin-import": "off",
+        "effecttsgo/prefer-effect-array": "off",
+        "effecttsgo/prefer-effect-string": "off",
+        "import/no-nodejs-modules": "off"
+      }
     }
   ]
 }

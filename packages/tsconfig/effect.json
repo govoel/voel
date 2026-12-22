@@ -5,6 +5,7 @@
     "plugins": [
       {
         "name": "@effect/language-service",
+        "allowedExperimentalApis": ["@effect/ui-native", "effect/ui"],
         "allowedUnstableApis": [
           "@effect/platform-bun",
           "@effect/platform-node-shared/NodeChildProcessSpawner#layer",

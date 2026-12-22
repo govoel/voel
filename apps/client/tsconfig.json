@@ -1,0 +1,6 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "extends": "@repo/tsconfig/effect.json",
+  "compilerOptions": { "types": ["bun-types", "@effect/ui-native/assets"] },
+  "include": ["src", "plugins", "metro.config.ts", "vitest.config.ts"]
+}
