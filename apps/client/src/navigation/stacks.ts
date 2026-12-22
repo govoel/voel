@@ -12,12 +12,11 @@ const make = <Root extends AppRoute, Pushed extends AppRoute>({
   readonly root: Schema.Codec<Root, unknown>;
   readonly pushed: Schema.Codec<Pushed, unknown>;
 }) => {
-  // oxlint-disable-next-line effect-conventions/no-schema-struct-assignment -- its fields depend on the type parameters
-  const schema = Schema.Struct({
+  class StackSchema extends Schema.Struct({
     root: Schema.Struct({ id: ScreenId, route: root }),
     pushed: Schema.Array(Schema.Struct({ id: ScreenId, route: pushed })),
-  });
-  type Stack = typeof schema.Type;
+  }) {}
+  type Stack = typeof StackSchema.Type;
   const isPushed = Schema.is(pushed);
 
   const push = ({
@@ -34,7 +33,7 @@ const make = <Root extends AppRoute, Pushed extends AppRoute>({
       : { ...stack, pushed: Array.append(stack.pushed, { id, route }) };
 
   return {
-    schema,
+    schema: StackSchema,
     start: ({ id, route }: { readonly id: ScreenId; readonly route: Root }): Stack => ({
       root: { id, route },
       pushed: [],

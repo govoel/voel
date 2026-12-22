@@ -19,8 +19,7 @@ export const Navigator = Component.define({
   name: 'Navigator',
   props: Schema.Struct({
     initialLink: Schema.NullOr(AppRoute),
-    // Whether the account area's root goes once a screen opens over it, as a bottom sheet does.
-    areaRootGivesWay: Schema.Boolean,
+    areaRoot: Schema.Literals(['staysUnderPushed', 'closesWhenCovered']),
   }),
   model: Navigation.Navigation,
   message: NavigatorMessage,
@@ -35,7 +34,9 @@ export const Navigator = Component.define({
     const move = (step: Navigation.Move) =>
       Navigation.move(
         $.model,
-        $.props.areaRootGivesWay ? Navigation.pastAreaRoot($.model, step) : step
+        $.props.areaRoot === 'closesWhenCovered'
+          ? Navigation.closeAreaWithFirstPushed($.model, step)
+          : step
       );
     const moveSome = Option.match({ onNone: () => $.model, onSome: move });
     return NavigatorMessage.match(message, {
@@ -46,9 +47,11 @@ export const Navigator = Component.define({
         moveSome(Option.map(linked(url), (route) => Navigation.Move.Follow({ route }))),
     });
   },
-  subscriptions: ({ model }) => [
-    Linking.onURL((url) => NavigatorMessage.ReceivedUrl({ url })),
-    // Without a handler, Back leaves the app.
-    Option.isSome(Navigation.back(model)) && BackHandler.onPress(NavigatorMessage.PressedBack()),
-  ],
+  subscriptions: ({ model }) => {
+    const canGoBack = Option.isSome(Navigation.back(model));
+    return [
+      Linking.onURL((url) => NavigatorMessage.ReceivedUrl({ url })),
+      canGoBack && BackHandler.onPress(NavigatorMessage.PressedBack()),
+    ];
+  },
 });

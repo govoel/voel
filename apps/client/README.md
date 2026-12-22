@@ -19,7 +19,7 @@ bun run dev       # Metro only
 | iOS: cancel touches when a back swipe starts                   | The row under the finger is pressed                                               |
 | iOS: apply an update after a running transition, as one change | Popping during a swipe, or several screens at once, crashes or pops the wrong one |
 | iOS: expand the large title on first appearance                | It starts collapsed about half the time                                           |
-| Android: skip screens already popped, top down                 | The same crashes                                                                  |
+| Android: skip screens the user already popped                  | The same crashes                                                                  |
 | Android: make the selected tab the primary fragment            | Back leaves the app from inside a tab                                             |
 | Android: remove the fragments of replaced tabs                 | Starting the tabs over after a crash crashes the app                              |
 | Android: hold on to the title bar's listener                   | In minified builds a bar can stop following its page                              |

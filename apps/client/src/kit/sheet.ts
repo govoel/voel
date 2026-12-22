@@ -37,8 +37,12 @@ const Fitted = <Msg>(
   _h: Native.H<Msg>
 ): Native.ViewElement<Msg, never, Native.ViewEvents, 'sheetContent'> => fitted;
 
-// Material's gap over a sheet, its handle, and the system bars.
-const aroundSheet = 72 + 48 + 48;
+const gapAboveSheet = 72;
+const dragHandle = 48;
+const systemBars = 48;
+const heightAroundContent = gapAboveSheet + dragHandle + systemBars;
+
+const fitToContents = -1;
 
 const SheetMessage = UiSchema.TaggedEnum({
   ClearedEntries: { previous: EntriesSchema },
@@ -58,27 +62,29 @@ const SheetView = Native.component({
     draw: DrawSchema,
   }),
   model: Schema.Struct({
-    // Stays mounted until native has slid the sheet away.
-    closing: EntriesSchema,
-    isDismissed: Schema.Boolean,
+    mountedUntilClosed: EntriesSchema,
+    isDismissedByUser: Schema.Boolean,
     windowHeight: Schema.Finite,
   }),
   message: SheetMessage,
   events: SheetEvents,
 }).make({
-  init: () => ({ closing: [], isDismissed: false, windowHeight: 0 }),
+  init: () => ({ mountedUntilClosed: [], isDismissedByUser: false, windowHeight: 0 }),
   onPropsChange: ({ entries }, previous) =>
     entries.length === 0 && previous.entries.length > 0
       ? SheetMessage.ClearedEntries({ previous: previous.entries })
       : void 0,
   update: {
     ClearedEntries: ($, { previous }) =>
-      $.evolve({ closing: $.model.isDismissed ? [] : previous, isDismissed: false }),
+      $.evolve({
+        mountedUntilClosed: $.model.isDismissedByUser ? [] : previous,
+        isDismissedByUser: false,
+      }),
     DismissedSheet: ($) =>
       $.props.entries.length > 0
-        ? $.evolve({ isDismissed: true }).emit(SheetEvents.Dismissed())
-        : $.evolve({ closing: [] }),
-    ClosedSheet: ($) => $.evolve({ closing: [] }),
+        ? $.evolve({ isDismissedByUser: true }).emit(SheetEvents.Dismissed())
+        : $.evolve({ mountedUntilClosed: [] }),
+    ClosedSheet: ($) => $.evolve({ mountedUntilClosed: [] }),
     PoppedStack: ($, { screen }) => $.emit(SheetEvents.Popped({ screen })),
     ResizedWindow: ($, { height }) => $.evolve({ windowHeight: height }),
   },
@@ -86,9 +92,9 @@ const SheetView = Native.component({
     props.content === 'fitted' &&
       Dimensions.onChange(({ window }) => SheetMessage.ResizedWindow({ height: window.height })),
   ],
-  view: (h, { closing, windowHeight }) => {
+  view: (h, { mountedUntilClosed, windowHeight }) => {
     const { content, entries, draw } = h.props;
-    const shown = entries.length > 0 ? entries : closing;
+    const shown = entries.length > 0 ? entries : mountedUntilClosed;
     const host = SheetHost(h)
       .prop('isOpen', entries.length > 0)
       .on('nativeDismiss', SheetMessage.DismissedSheet())
@@ -106,11 +112,10 @@ const SheetView = Native.component({
             onEmit: { Popped: ({ screen }) => SheetMessage.PoppedStack({ screen }) },
           })
         )
-      : // A detent of -1 is as tall as the content.
-        host.props({ detents: [-1], prefersGrabberVisible: true }).children(
+      : host.props({ detents: [fitToContents], prefersGrabberVisible: true }).children(
           Fitted(h).children(
             h.scroll
-              .style({ maxHeight: Math.max(windowHeight - aroundSheet, 0) })
+              .style({ maxHeight: Math.max(windowHeight - heightAroundContent, 0) })
               .prop('nestedScrollEnabled', true)
               .contentContainerStyle({ paddingBottom: 16 })
               .children(

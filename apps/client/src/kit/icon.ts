@@ -13,9 +13,8 @@ export const Icon = <Msg>(
   }: { readonly symbol: AppSymbol; readonly size: number; readonly tint: Native.Color }
 ) =>
   SFSymbol(h, {
-    props: { name: symbol.ios, size, tint },
-    // React Native finds a drawable by its name.
-    fallback: Image(h, { source: { uri: symbol.android } }).style({
+    props: { name: symbol.sfSymbol, size, tint },
+    fallback: Image(h, { source: { uri: symbol.drawable } }).style({
       width: size,
       height: size,
       tintColor: tint,

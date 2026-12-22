@@ -80,7 +80,8 @@ export const Library = Native.component({
     return Tabs(h, {
       selected: tab,
       search: 'Search',
-      onSelect: (tapped) => LibraryMessage.TappedTab(tapped),
+      onSelect: ({ tab: tapped, isRepeated }) =>
+        Schema.is(TabName)(tapped) ? LibraryMessage.TappedTab({ tab: tapped, isRepeated }) : void 0,
     }).children(
       Tab(h, { name: 'Home', title: 'Home', symbol: symbols.home }).children(stack('Home')),
       Tab(h, { name: 'Books', title: 'Books', symbol: symbols.books }).children(stack('Books')),

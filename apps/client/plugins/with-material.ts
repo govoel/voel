@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 
 import { AndroidConfig, withAndroidStyles, withDangerousMod } from 'expo/config-plugins';
@@ -26,12 +26,7 @@ const withSymbols: ConfigPlugin = (config) =>
       const drawables = path.join(mod.modRequest.platformProjectRoot, 'app/src/main/res/drawable');
       mkdirSync(drawables, { recursive: true });
       for (const file of readdirSync(symbols)) {
-        // Its own translucent tint would dim the one the app gives it.
-        const symbol = readFileSync(path.join(symbols, file), 'utf8').replace(
-          /\s+android:tint="[^"]*"/u,
-          ''
-        );
-        writeFileSync(path.join(drawables, `symbol_${file}`), symbol);
+        copyFileSync(path.join(symbols, file), path.join(drawables, `symbol_${file}`));
       }
       return mod;
     },

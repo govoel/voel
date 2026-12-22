@@ -11,22 +11,23 @@ const Marker = <Msg>(
   _h: Native.H<Msg>
 ): Native.ViewElement<Msg, never, Native.ViewEvents, 'scrollMarker'> => marker;
 
-// Android draws the page behind the bar at the bottom. iOS insets the scroll view by itself.
-const clearOfBars = Native.defineView(
-  () => new Native.ViewElement<never, never, Native.ViewEvents, 'clearOfBars'>('clearOfBars'),
+const bottomSafeArea = Native.defineView(
+  () => new Native.ViewElement<never, never, Native.ViewEvents, 'bottomSafeArea'>('bottomSafeArea'),
   {
     viewName: (_node, { os }) => (os === 'android' ? 'RNSSafeAreaView' : 'RCTView'),
-    defaults: {
+    defaults: ({ os }) => ({
       flex: 1,
-      edges: { top: false, right: false, bottom: true, left: false },
-      insetType: 'all',
-    },
+      ...(os === 'android' && {
+        edges: { top: false, right: false, bottom: true, left: false },
+        insetType: 'all',
+      }),
+    }),
   }
 );
 
-const ClearOfBars = <Msg>(
+const BottomSafeArea = <Msg>(
   _h: Native.H<Msg>
-): Native.ViewElement<Msg, never, Native.ViewEvents, 'clearOfBars'> => clearOfBars;
+): Native.ViewElement<Msg, never, Native.ViewEvents, 'bottomSafeArea'> => bottomSafeArea;
 
 export const PageScroll = <Msg>(h: Native.H<Msg>) =>
   h.scroll
@@ -35,7 +36,7 @@ export const PageScroll = <Msg>(h: Native.H<Msg>) =>
     .prop('contentInsetAdjustmentBehavior', 'automatic')
     .prop('nestedScrollEnabled', true)
     .forward((scroll) =>
-      ClearOfBars(h)
+      BottomSafeArea(h)
         .style({ backgroundColor: colors.groupedBackground })
         .children(Marker(h).children(scroll))
     );

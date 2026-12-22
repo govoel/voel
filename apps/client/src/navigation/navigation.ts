@@ -32,8 +32,11 @@ export const Move = UiSchema.TaggedEnum({
 });
 export type Move = typeof Move.Type;
 
-// Ids are never reused, so a late report from native names a screen that is gone, not another one.
-const after = (id: ScreenId, count = 1) => ScreenId.make(id + count);
+const allocateIds = ({ nextId }: NavigationState) => ({
+  screen: nextId,
+  areaRoot: ScreenId.make(nextId + 1),
+  nextId: ScreenId.make(nextId + 2),
+});
 
 export const start: NavigationState = {
   tab: 'Home',
@@ -61,8 +64,7 @@ export const shown = ({ area, tabs, tab }: NavigationState) => area ?? tabs[tab]
 
 const follow = (navigation: NavigationState, target: AppRoute): NavigationState => {
   const { tabs } = navigation;
-  const id = navigation.nextId;
-  const nextId = after(id, 2);
+  const { screen: id, areaRoot, nextId } = allocateIds(navigation);
   const inTab = <Tab extends TabName>(
     tab: Tab,
     stack: NavigationState['tabs'][Tab]
@@ -73,8 +75,7 @@ const follow = (navigation: NavigationState, target: AppRoute): NavigationState 
     area: null,
     nextId,
   });
-  const area =
-    navigation.area ?? Stacks.Account.start({ id: after(id), route: AppRoute.Account() });
+  const area = navigation.area ?? Stacks.Account.start({ id: areaRoot, route: AppRoute.Account() });
   const inArea = (stack: typeof area): NavigationState => ({ ...navigation, area: stack, nextId });
 
   return AppRoute.match(target, {
@@ -94,15 +95,18 @@ const follow = (navigation: NavigationState, target: AppRoute): NavigationState 
   });
 };
 
+const isOnTop = (navigation: NavigationState, screen: ScreenId) =>
+  Array.some(stacks(navigation), (stack) => Stacks.top(stack).id === screen);
+
 const open = (
   navigation: NavigationState,
   { from, route }: { readonly from: ScreenId; readonly route: AppRoute }
 ): NavigationState => {
-  // A second tap during a push comes from a screen that is already covered.
-  if (!Array.some(stacks(navigation), (stack) => Stacks.top(stack).id === from)) {
+  if (!isOnTop(navigation, from)) {
     return navigation;
   }
-  const { tabs, area, nextId: id } = navigation;
+  const { tabs, area } = navigation;
+  const { screen: id, nextId } = allocateIds(navigation);
   const opened = {
     ...navigation,
     tabs: {
@@ -113,7 +117,7 @@ const open = (
       Search: Stacks.Search.pushFrom({ stack: tabs.Search, from, route, id }),
     },
     area: area === null ? null : Stacks.Account.pushFrom({ stack: area, from, route, id }),
-    nextId: after(id),
+    nextId,
   };
   return Array.some(stacks(opened), (stack) => Stacks.top(stack).id === id)
     ? opened
@@ -147,7 +151,7 @@ export const move = (navigation: NavigationState, step: Move): NavigationState =
     Follow: ({ route }) => follow(navigation, route),
   });
 
-export const pastAreaRoot = ({ area }: NavigationState, step: Move): Move =>
+export const closeAreaWithFirstPushed = ({ area }: NavigationState, step: Move): Move =>
   area !== null && Move.is('Close')(step) && area.pushed[0]?.id === step.screen
     ? Move.Close({ screen: area.root.id })
     : step;

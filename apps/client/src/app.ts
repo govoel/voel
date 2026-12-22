@@ -14,8 +14,7 @@ import { AccountPage } from './pages/account-page.ts';
 import { EmptyPage } from './pages/empty-page.ts';
 import { AppRoute } from './routes.ts';
 
-// On iOS the whole account area is in a sheet. On Android only its root is, and the rest are screens.
-const AreaStyle = Schema.Literals(['sheet', 'bottomSheet']);
+const AccountPresentation = Schema.Literals(['wholeAreaInSheet', 'rootInBottomSheet']);
 
 const AccountRoute = AppRoute.subset(['Account', 'Profile', 'Servers', 'Settings']);
 
@@ -44,7 +43,7 @@ export const AppNoDeps = Native.component({
   name: 'App',
   props: Schema.Struct({
     initialLink: Schema.NullOr(AppRoute),
-    areaStyle: AreaStyle,
+    accountPresentation: AccountPresentation,
   }),
   model: Schema.Null,
   message: AppMessage,
@@ -65,7 +64,7 @@ export const AppNoDeps = Native.component({
     const onPopped = (screen: ScreenId) => AppMessage.PoppedStack({ screen });
     const onDismissed = AppMessage.DismissedAccountSheet();
     const root = h.view.style({ flex: 1 });
-    if (h.props.areaStyle === 'bottomSheet') {
+    if (h.props.accountPresentation === 'rootInBottomSheet') {
       return root.children(
         Stack(h, {
           key: 'app',
@@ -97,9 +96,12 @@ export const AppNoDeps = Native.component({
 export const App = Component.provide(AppNoDeps, [
   {
     provider: Navigator,
-    props: ({ initialLink, areaStyle }) => ({
+    props: ({ initialLink, accountPresentation }) => ({
       initialLink,
-      areaRootGivesWay: areaStyle === 'bottomSheet',
+      areaRoot:
+        accountPresentation === 'rootInBottomSheet'
+          ? ('closesWhenCovered' as const)
+          : ('staysUnderPushed' as const),
     }),
   },
 ]);

@@ -81,16 +81,14 @@ export const StackView = Native.component({
   name: 'Stack',
   props: Schema.Struct({ entries: EntriesSchema, draw: DrawSchema }),
   model: Schema.Struct({
-    // Native needs a screen mounted until it has animated it away.
-    leaving: EntriesSchema,
-    // The user popped these, so native has nothing left to report about them.
-    dismissed: Schema.Array(Schema.Int),
+    mountedUntilDismissed: EntriesSchema,
+    poppedByUser: Schema.Array(Schema.Int),
     retried: Schema.Array(Schema.Int),
   }),
   message: StackMessage,
   events: StackEvents,
 }).make({
-  init: () => ({ leaving: [], dismissed: [], retried: [] }),
+  init: () => ({ mountedUntilDismissed: [], poppedByUser: [], retried: [] }),
   onPropsChange: ({ entries }, previous) => {
     const removed = Array.filter(previous.entries, ({ id }) => !has(entries, id));
     return Array.isReadonlyArrayNonEmpty(removed)
@@ -100,19 +98,19 @@ export const StackView = Native.component({
   update: {
     RemovedEntries: ($, { entries }) =>
       $.evolve({
-        leaving: (leaving) => [
-          ...Array.filter(entries, ({ id }) => !$.model.dismissed.includes(id)),
-          ...leaving,
+        mountedUntilDismissed: (mounted) => [
+          ...Array.filter(entries, ({ id }) => !$.model.poppedByUser.includes(id)),
+          ...mounted,
         ],
-        dismissed: Array.filter((id) => !has(entries, id)),
+        poppedByUser: Array.filter((id) => !has(entries, id)),
       }),
     DismissedScreen: ($, { screen }) =>
       has($.props.entries, screen)
-        ? $.evolve({ dismissed: Array.append(screen) }).emit(StackEvents.Popped({ screen }))
-        : $.evolve({ leaving: Array.filter(({ id }) => id !== screen) }),
+        ? $.evolve({ poppedByUser: Array.append(screen) }).emit(StackEvents.Popped({ screen }))
+        : $.evolve({ mountedUntilDismissed: Array.filter(({ id }) => id !== screen) }),
     PressedTryAgain: ($, { screen }) => $.evolve({ retried: Array.append(screen) }),
   },
-  view: (h, { leaving, retried }) => {
+  view: (h, { mountedUntilDismissed, retried }) => {
     const { entries, draw } = h.props;
     const screen = (entry: Entry, isLeaving: boolean) => {
       const { id } = entry;
@@ -132,7 +130,7 @@ export const StackView = Native.component({
     };
     return StackHost(h).children(
       Array.map(entries, (entry) => screen(entry, false)),
-      Array.map(leaving, (entry) => screen(entry, true))
+      Array.map(mountedUntilDismissed, (entry) => screen(entry, true))
     );
   },
 });

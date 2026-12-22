@@ -11,7 +11,8 @@ const props = Effect.gen(function* () {
   const url = yield* Linking.initialURL.pipe(Effect.orElseSucceed(Option.none));
   return {
     initialLink: Option.getOrNull(Option.flatMap(url, linked)),
-    areaStyle: os === 'android' ? ('bottomSheet' as const) : ('sheet' as const),
+    accountPresentation:
+      os === 'android' ? ('rootInBottomSheet' as const) : ('wholeAreaInSheet' as const),
   };
 });
 

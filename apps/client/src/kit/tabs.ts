@@ -28,7 +28,6 @@ const host = Native.defineView(
       flex: 1,
       width: '100%',
       height: '100%',
-      // Native refuses a request made before JS heard of the user's latest tap.
       rejectStaleNavStateUpdates: true,
       tabBarMinimizeBehavior: 'onScrollDown',
     },
@@ -78,24 +77,21 @@ const screen = Native.defineView(
   }
 );
 
-export const Tabs = <Msg, Name extends string>(
+export const Tabs = <Msg>(
   _h: Native.H<Msg>,
   {
     selected,
     search,
     onSelect,
   }: {
-    readonly selected: Name;
-    readonly search: NoInfer<Name>;
-    readonly onSelect: (tap: { readonly tab: NoInfer<Name>; readonly isRepeated: boolean }) => Msg;
+    readonly selected: string;
+    readonly search: string;
+    readonly onSelect: (tap: TabsEvents['select']) => Msg | undefined;
   }
 ): Native.ViewElement<Msg, never, TabsEvents, 'tabs'> =>
   View.withFields(host, {
     elementProps: { value: selected, prominentScreenKey: search },
-    handlers: {
-      select: ({ tab, isRepeated }: TabsEvents['select']) =>
-        onSelect({ tab: tab as Name, isRepeated }),
-    },
+    handlers: { select: onSelect },
   });
 
 export const Tab = <Msg>(
@@ -118,8 +114,8 @@ export const Tab = <Msg>(
       screenKey: name,
       title,
       tabRole: role,
-      iconResourceName: symbol.ios,
-      drawableIconResourceName: symbol.android,
-      selectedDrawableIconResourceName: `${symbol.android}_fill1`,
+      iconResourceName: symbol.sfSymbol,
+      drawableIconResourceName: symbol.drawable,
+      selectedDrawableIconResourceName: `${symbol.drawable}_fill1`,
     },
   });

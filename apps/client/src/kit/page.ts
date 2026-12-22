@@ -1,4 +1,5 @@
 import * as Native from '@effect/ui-native/Native';
+import { Schema } from 'effect';
 import { View } from 'effect/ui';
 
 import { colors } from './colors.ts';
@@ -11,6 +12,8 @@ interface HeaderAction<Msg> {
   readonly symbol: AppSymbol;
   readonly onPress: Msg;
 }
+
+class ToolbarItem extends Schema.Struct({ title: Schema.String, drawable: Schema.String }) {}
 
 type Empty = Readonly<Record<string, never>>;
 
@@ -26,26 +29,23 @@ const header = Native.defineView(
       os === 'android'
         ? { ...fill, collapsable: false }
         : { position: 'absolute', top: 0, left: 0, collapsable: false },
-    // Buttons are child views on iOS, and one menu prop on Android.
     children: ({ os }) => os !== 'android',
     props: {
-      action: (node, value, { os, set, color }) => {
+      toolbarItem: (node, value, { os, set, color }) => {
         if (os === 'android') {
-          const action = value as Omit<HeaderAction<unknown>, 'onPress'> | null;
           set(node, 'toolbarMenu', {
-            children:
-              action === null
-                ? []
-                : [
-                    {
-                      type: 'menuItem',
-                      id: 'action',
-                      title: action.title,
-                      showAsAction: 'always',
-                      drawableIconResourceName: action.symbol.android,
-                      iconTintColorNormal: color(colors.text),
-                    },
-                  ],
+            children: Schema.is(ToolbarItem)(value)
+              ? [
+                  {
+                    type: 'menuItem',
+                    id: 'action',
+                    title: value.title,
+                    showAsAction: 'always',
+                    drawableIconResourceName: value.drawable,
+                    iconTintColorNormal: color(colors.text),
+                  },
+                ]
+              : [],
           });
         }
       },
@@ -127,7 +127,8 @@ export const Page = <Msg>(
       elementProps: {
         title,
         large,
-        action: action === void 0 ? null : { title: action.title, symbol: action.symbol },
+        toolbarItem:
+          action === void 0 ? null : { title: action.title, drawable: action.symbol.drawable },
       },
       handlers: action === void 0 ? {} : { toolbarMenuItemPress: action.onPress },
     });
@@ -140,7 +141,7 @@ export const Page = <Msg>(
           barButton(h, {
             id: 'action',
             title: action.title,
-            symbol: action.symbol.ios,
+            symbol: action.symbol.sfSymbol,
             onPress: action.onPress,
           }),
         onClose !== void 0 &&

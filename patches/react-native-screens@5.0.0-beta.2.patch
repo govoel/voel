@@ -28,25 +28,17 @@ diff --git a/android/src/main/java/com/swmansion/rnscreens/core/containers/stack
 index 2067c8dd0eef9d6b2a30e5169ae43504c5e83337..3812d6ffd191309c97ffb2d94ca41e0296e39993 100644
 --- a/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/host/StackContainer.kt
 +++ b/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/host/StackContainer.kt
-@@ -231,12 +231,15 @@ internal class StackContainer(
+@@ -231,12 +231,9 @@ internal class StackContainer(
  
          val modelBeforeBatch = stackModel.toList()
  
--        pendingPopOperations.forEach { operation ->
+         pendingPopOperations.forEach { operation ->
 -            val fragment =
 -                checkNotNull(stackModel.find { it.item === operation.item }) {
 -                    "[RNScreens] Unable to find a fragment to pop"
 -                }
--
-+        // The user may already have popped a screen the update pops, and Fabric reports several
-+        // removed screens in no useful order: pop what is still here, top down.
-+        val fragmentsToPop =
-+            pendingPopOperations
-+                .mapNotNull { operation -> stackModel.find { it.item === operation.item } }
-+                .distinct()
-+                .sortedByDescending { stackModel.indexOf(it) }
-+
-+        fragmentsToPop.forEach { fragment ->
++            val fragment = stackModel.find { it.item === operation.item } ?: return@forEach
+ 
              check(stackModel.size > 1) {
                  "[RNScreens] Attempt to pop last screen from the stack"
              }
@@ -54,13 +46,12 @@ diff --git a/android/src/main/java/com/swmansion/rnscreens/core/containers/tabs/
 index cb05d50cd91d0abca59404c0f009389643dfc134..21184fde5b7ab1837a57d9c65d57f4d244a72927 100644
 --- a/android/src/main/java/com/swmansion/rnscreens/core/containers/tabs/container/TabsContainer.kt
 +++ b/android/src/main/java/com/swmansion/rnscreens/core/containers/tabs/container/TabsContainer.kt
-@@ -125,13 +125,17 @@ class TabsContainer internal constructor(
+@@ -125,13 +125,16 @@ class TabsContainer internal constructor(
      private var isInExternalOperationContext: Boolean = false
  
      private var fragmentManager: FragmentManager? = null
 +
-+    // Kept after the container is detached or its items are gone, for `removeFragments`.
-+    private var usedFragmentManager: FragmentManager? = null
++    private var fragmentManagerForCleanup: FragmentManager? = null
 +    private val addedFragments: MutableSet<TabsScreenFragment> = mutableSetOf()
      private val requireFragmentManager: FragmentManager
          get() = checkNotNull(fragmentManager) { "[RNScreens] Attempt to use nullish FragmentManager" }
@@ -73,11 +64,11 @@ index cb05d50cd91d0abca59404c0f009389643dfc134..21184fde5b7ab1837a57d9c65d57f4d2
          )
  
      internal val bottomNavigationView: TabsBottomNavigationView =
-@@ -272,6 +276,22 @@ class TabsContainer internal constructor(
+@@ -272,6 +275,22 @@ class TabsContainer internal constructor(
              checkNotNull(delegate.get()) {
                  "[RNScreens] TabsContainer has no delegate to resolve the fragment manager from"
              }.resolveFragmentManager()
-+        usedFragmentManager = fragmentManager
++        fragmentManagerForCleanup = fragmentManager
 +    }
 +
 +    /**
@@ -85,18 +76,18 @@ index cb05d50cd91d0abca59404c0f009389643dfc134..21184fde5b7ab1837a57d9c65d57f4d2
 +     * screen. They would look for this container's view, which is gone, once the screen is back.
 +     */
 +    private fun removeFragments() {
-+        val manager = usedFragmentManager
++        val manager = fragmentManagerForCleanup
 +        if (manager != null && !manager.isDestroyed && addedFragments.isNotEmpty()) {
 +            val transaction = manager.beginTransaction()
 +            addedFragments.forEach { transaction.remove(it) }
 +            transaction.commitAllowingStateLoss()
 +        }
 +        addedFragments.clear()
-+        usedFragmentManager = null
++        fragmentManagerForCleanup = null
      }
  
      internal fun teardownFragmentManager() {
-@@ -287,6 +307,7 @@ class TabsContainer internal constructor(
+@@ -287,6 +306,7 @@ class TabsContainer internal constructor(
          observerRegistry.clear()
          setPendingNavigationStateUpdate(null)
          updateScheduler.cancel()
@@ -104,7 +95,7 @@ index cb05d50cd91d0abca59404c0f009389643dfc134..21184fde5b7ab1837a57d9c65d57f4d2
      }
  
      // endregion
-@@ -676,9 +697,12 @@ class TabsContainer internal constructor(
+@@ -676,9 +696,12 @@ class TabsContainer internal constructor(
              .let {
                  tabsModel.forEach { fragment ->
                      it.add(contentView.id, fragment)
@@ -117,7 +108,7 @@ index cb05d50cd91d0abca59404c0f009389643dfc134..21184fde5b7ab1837a57d9c65d57f4d2
              }.commitNowAllowingStateLoss()
      }
  
-@@ -691,6 +715,7 @@ class TabsContainer internal constructor(
+@@ -691,6 +714,7 @@ class TabsContainer internal constructor(
              .let {
                  it.detach(currSelectedFragment)
                  it.attach(nextSelectedFragment)
@@ -125,7 +116,7 @@ index cb05d50cd91d0abca59404c0f009389643dfc134..21184fde5b7ab1837a57d9c65d57f4d2
              }.commitNowAllowingStateLoss()
      }
  
-@@ -818,15 +843,15 @@ class TabsContainer internal constructor(
+@@ -818,15 +842,15 @@ class TabsContainer internal constructor(
          // update the appearance when user toggles between dark/light mode
          when (uiMode) {
              Configuration.UI_MODE_NIGHT_YES -> {
@@ -169,7 +160,7 @@ index dff4855571eacc7e2e1ba46c21c380a07a9ae505..c07667d44a4044df3d3d4dcdb866ac51
  }
  
  - (instancetype)init
-@@ -133,28 +134,44 @@
+@@ -133,28 +134,42 @@
  
  - (void)commitTransaction
  {
@@ -208,8 +199,6 @@ index dff4855571eacc7e2e1ba46c21c380a07a9ae505..c07667d44a4044df3d3d4dcdb866ac51
 +    }
    }
  
-+  // Removing a screen the user has already popped does nothing, and removing several at once
-+  // is a single transition, in whatever order they were reported.
 +  NSMutableArray<UIViewController *> *viewControllers = [self.viewControllers mutableCopy];
 +  for (RNSPopOperation *op in _pendingPopOperations) {
 +    [viewControllers removeObject:op.screenController];
@@ -220,14 +209,14 @@ index dff4855571eacc7e2e1ba46c21c380a07a9ae505..c07667d44a4044df3d3d4dcdb866ac51
    }
  
 -  RNSAssert([self.viewControllers count] > 0, @"[RNScreens] Stack should never be empty after updates");
-+  // Empty when the host itself is being removed.
-+  if (viewControllers.count > 0 && ![viewControllers isEqualToArray:self.viewControllers]) {
++  BOOL isHostUnmounting = viewControllers.count == 0;
++  if (!isHostUnmounting && ![viewControllers isEqualToArray:self.viewControllers]) {
 +    [self setViewControllers:viewControllers animated:self.viewControllers.count > 0];
 +  }
  
    [self dumpStackModel];
  
-@@ -162,6 +179,12 @@
+@@ -162,6 +177,12 @@
    [_pendingPushOperations removeAllObjects];
  }
  
@@ -252,20 +241,22 @@ index b82c8d400f2a3a2c7ac56b044e3e63011014282b..d8435a6e9e96220778408655f9f28838
  }
  
  - (instancetype)init
-@@ -52,6 +53,29 @@
+@@ -52,6 +53,31 @@
    [_delegate viewControllerViewWillAppear:self];
  }
  
 +#if !TARGET_OS_TV
-+// The content can be laid out under the bar before the bar has its large title. The scroll view then
-+// keeps the smaller inset's offset, which UIKit reads as scrolled, and the title starts collapsed.
 +- (void)viewIsAppearing:(BOOL)animated
 +{
 +  [super viewIsAppearing:animated];
-+  if (_hasAppeared) {
-+    return;
++  if (!_hasAppeared) {
++    _hasAppeared = YES;
++    [self expandLargeTitleOnFirstAppearance];
 +  }
-+  _hasAppeared = YES;
++}
++
++- (void)expandLargeTitleOnFirstAppearance
++{
 +  if (self.navigationItem.largeTitleDisplayMode != UINavigationItemLargeTitleDisplayModeAlways) {
 +    return;
 +  }
@@ -277,7 +268,7 @@ index b82c8d400f2a3a2c7ac56b044e3e63011014282b..d8435a6e9e96220778408655f9f28838
 +  [self.navigationController.view layoutIfNeeded];
 +  scrollView.contentOffset = CGPointMake(scrollView.contentOffset.x, -scrollView.adjustedContentInset.top);
 +}
-+#endif // !TARGET_OS_TV
++#endif
 +
  - (void)viewDidAppear:(BOOL)animated
  {
@@ -316,7 +307,7 @@ index 336980e8da33d6a35bb07a047b67a1e64703c537..dd71bbdd421ecbf9b1f1a250196c9090
 +                                                                          action:@selector(handlePopGesture:)];
 +  }
 +#endif
-+#endif // !TARGET_OS_TV
++#endif
 +}
 +
 +- (void)handlePopGesture:(UIGestureRecognizer *)recognizer

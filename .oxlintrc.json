@@ -128,14 +128,12 @@
       }
     },
     {
-      // Values cross to and from native views untyped.
-      "files": ["apps/client/src/kit/**/*.ts"],
+      "files": ["apps/client/src/kit/sheet.ts", "apps/client/src/kit/stack.ts"],
       "rules": {
         "typescript/no-unsafe-type-assertion": "off"
       }
     },
     {
-      // Expo runs these as plain synchronous scripts.
       "files": ["apps/client/plugins/**/*.ts"],
       "rules": {
         "effecttsgo/node-builtin-import": "off",
