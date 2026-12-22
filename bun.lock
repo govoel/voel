@@ -9,7 +9,7 @@
         "@oxlint/plugins": "1.96.0",
         "agent-browser": "0.45.0",
         "agent-device": "0.21.46",
-        "bun-types": "1.4.5",
+        "bun-types": "1.5.0",
         "effect": "4.2.1",
         "eslint-plugin-sql": "3.4.1",
         "eslint-plugin-turbo": "2.11.14",
@@ -37,7 +37,7 @@
         "@effect/vitest": "4.2.1",
         "@repo/effect-turso-sync-bun": "workspace:*",
         "@repo/tsconfig": "workspace:*",
-        "bun-types": "1.4.5",
+        "bun-types": "1.5.0",
         "portless": "0.19.0",
         "typescript": "7.0.2",
         "vitest": "5.1.2",
@@ -53,7 +53,7 @@
       },
       "devDependencies": {
         "@repo/tsconfig": "workspace:*",
-        "bun-types": "1.4.5",
+        "bun-types": "1.5.0",
         "typescript": "7.0.2",
       },
     },
@@ -68,7 +68,7 @@
         "@effect/platform-bun": "4.2.1",
         "@effect/vitest": "4.2.1",
         "@repo/tsconfig": "workspace:*",
-        "bun-types": "1.4.5",
+        "bun-types": "1.5.0",
         "typescript": "7.0.2",
         "vitest": "5.1.2",
       },
@@ -81,7 +81,7 @@
       },
       "devDependencies": {
         "@repo/tsconfig": "workspace:*",
-        "bun-types": "1.4.5",
+        "bun-types": "1.5.0",
         "typescript": "7.0.2",
       },
     },
@@ -99,7 +99,7 @@
         "@effect/vitest": "4.2.1",
         "@repo/effect-turso": "workspace:*",
         "@repo/tsconfig": "workspace:*",
-        "bun-types": "1.4.5",
+        "bun-types": "1.5.0",
         "typescript": "7.0.2",
         "vitest": "5.1.2",
       },
@@ -114,7 +114,7 @@
       },
       "devDependencies": {
         "@repo/tsconfig": "workspace:*",
-        "bun-types": "1.4.5",
+        "bun-types": "1.5.0",
         "typescript": "7.0.2",
       },
     },
@@ -124,7 +124,7 @@
       "devDependencies": {
         "@effect/vitest": "4.2.1",
         "@repo/tsconfig": "workspace:*",
-        "bun-types": "1.4.5",
+        "bun-types": "1.5.0",
         "effect": "4.2.1",
         "typescript": "7.0.2",
         "vitest": "5.1.2",
@@ -143,7 +143,7 @@
       },
       "devDependencies": {
         "@repo/tsconfig": "workspace:*",
-        "bun-types": "1.4.5",
+        "bun-types": "1.5.0",
         "typescript": "7.0.2",
       },
     },
@@ -635,7 +635,7 @@
 
     "buffer-from": ["buffer-from@1.1.2", "", {}, "sha512-E+XQCRwSbaaiChtv6k6Dwgc+bx+Bs6vuKJHHl5kox/BaKbhiXzqQOwK4cO22yElGp2OCmjwVhT3HmxgyPGnJfQ=="],
 
-    "bun-types": ["bun-types@1.4.5", "", { "dependencies": { "@types/node": "*", "undici-types": "*" } }, "sha512-ECHn+9dhL3wv0G6u0+7dQvrnaimXiRDxxerYBmhTaLyJEEuvTPWk2Fye3XIf5Y++JIIiHKfQw4Z7V5D8KuiXbg=="],
+    "bun-types": ["bun-types@1.5.0", "", { "dependencies": { "@types/node": "*", "undici-types": "*" } }, "sha512-HRxf3tNMrtEtkN0nxmBQYyMGxXufB67mFDxuDqxjvBsPsl7w1sdegPZbB7m8I57YhK+wMCNQt3yaKI4NFATr6w=="],
 
     "cacheable": ["cacheable@2.5.0", "", { "dependencies": { "@cacheable/memory": "^2.2.0", "@cacheable/utils": "^2.5.0", "hookified": "^1.15.0", "keyv": "^5.6.0", "qified": "^0.10.1" } }, "sha512-60cyAOytib/OzBw1JNSoSV/boK1AtHryDIjvVBk7XbN4ugfkM3+Sry7fEjNgPMGgOjuaZPAp8ruZ0Cxafwyq9g=="],
 
