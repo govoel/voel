@@ -152,8 +152,23 @@ index fe431b00fe89257f39c0286d97391d1d06811d5c..2a94a6ec1bb64bb8c01ac8d0798263a0
          )
  
      // Eagerly create the container so it's always ready for the provided content view
+diff --git a/android/src/main/java/com/swmansion/rnscreens/react/containers/stack/host/StackHost.kt b/android/src/main/java/com/swmansion/rnscreens/react/containers/stack/host/StackHost.kt
+index c97f2debac7035227cdd1bee18d6153685433f8b..a80bfc9830f5f5421d955790b9295e724bd8a490 100644
+--- a/android/src/main/java/com/swmansion/rnscreens/react/containers/stack/host/StackHost.kt
++++ b/android/src/main/java/com/swmansion/rnscreens/react/containers/stack/host/StackHost.kt
+@@ -103,9 +103,7 @@ internal class StackHost(
+         check(item is StackScreen) {
+             "[RNScreens] Unexpected stack item type: ${item.javaClass.simpleName}"
+         }
+-        if (item.activityMode == StackScreen.ActivityMode.ATTACHED) {
+-            item.isNativelyDismissed = true
+-        }
++        item.onNativePopCommitted()
+     }
+ 
+     override fun resolveFragmentManager(): FragmentManager =
 diff --git a/android/src/main/java/com/swmansion/rnscreens/react/containers/stack/screen/StackScreen.kt b/android/src/main/java/com/swmansion/rnscreens/react/containers/stack/screen/StackScreen.kt
-index df3af7e9f11624e024ba3680c9d78788b4b07b2d..e9bc57d05c2a0c9fe57c039b21947d7d5fa7a327 100644
+index df3af7e9f11624e024ba3680c9d78788b4b07b2d..6e3b81e0fe47286b66adf08037be3a959fe1338e 100644
 --- a/android/src/main/java/com/swmansion/rnscreens/react/containers/stack/screen/StackScreen.kt
 +++ b/android/src/main/java/com/swmansion/rnscreens/react/containers/stack/screen/StackScreen.kt
 @@ -110,13 +110,14 @@ internal class StackScreen(
@@ -190,6 +205,26 @@ index df3af7e9f11624e024ba3680c9d78788b4b07b2d..e9bc57d05c2a0c9fe57c039b21947d7d
          }
      }
  
+@@ -163,11 +164,16 @@ internal class StackScreen(
+     override val appearanceEventEmitter: ViewAppearanceEventEmitter
+         get() = eventEmitter
+ 
+-    override fun onDismiss() {
+-        if (activityMode == ActivityMode.ATTACHED) {
++    internal fun onNativePopCommitted() {
++        if (activityMode == ActivityMode.ATTACHED && !isNativelyDismissed) {
+             isNativelyDismissed = true
++            eventEmitter.emitOnDismiss(isNativeDismiss = true)
+         }
+-        eventEmitter.emitOnDismiss(isNativelyDismissed)
++    }
++
++    override fun onDismiss() {
++        onNativePopCommitted()
++        eventEmitter.emitOnDismiss(isNativeDismiss = false)
+     }
+ 
+     override fun onNativeDismissPrevented() {
 diff --git a/ios/core/containers/stack/container/RNSStackNavigationController.mm b/ios/core/containers/stack/container/RNSStackNavigationController.mm
 index dff4855571eacc7e2e1ba46c21c380a07a9ae505..55a8bb43bd71c7a11e2733eb3ddc52a48a686ca2 100644
 --- a/ios/core/containers/stack/container/RNSStackNavigationController.mm
@@ -368,6 +403,56 @@ index 336980e8da33d6a35bb07a047b67a1e64703c537..176f9c2f29767bdc075a72e8419ff9c8
  // By default, the header buttons that are not inside the native hit area
  // cannot be clicked, so we check it by ourselves
  - (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event
+diff --git a/ios/react/containers/stack/screen/RNSStackScreenComponentView.mm b/ios/react/containers/stack/screen/RNSStackScreenComponentView.mm
+index e346ddd58680bbfc05b035b0e987f88a5d59a655..7e7fce5bd360e2956cfa88b2cc4ddbd642d746ac 100644
+--- a/ios/react/containers/stack/screen/RNSStackScreenComponentView.mm
++++ b/ios/react/containers/stack/screen/RNSStackScreenComponentView.mm
+@@ -161,6 +161,29 @@ namespace react = facebook::react;
+ - (void)viewControllerViewWillDisappear:(RNSStackScreenController *)controller
+ {
+   [self.reactEventEmitter emitOnWillDisappear];
++
++  if (!controller.isMovingFromParentViewController) {
++    return;
++  }
++  id<UIViewControllerTransitionCoordinator> coordinator = controller.transitionCoordinator;
++  if (!coordinator.isInteractive) {
++    [self nativePopWasCommitted];
++    return;
++  }
++  __weak auto weakSelf = self;
++  [coordinator notifyWhenInteractionChangesUsingBlock:^(id<UIViewControllerTransitionCoordinatorContext> context) {
++    if (!context.isCancelled) {
++      [weakSelf nativePopWasCommitted];
++    }
++  }];
++}
++
++- (void)nativePopWasCommitted
++{
++  if (_activityMode == RNSStackScreenActivityModeAttached && !_isNativelyDismissed) {
++    _isNativelyDismissed = YES;
++    [self.reactEventEmitter emitOnNativeDismiss];
++  }
+ }
+ 
+ - (void)viewControllerViewDidDisappear:(RNSStackScreenController *)controller
+@@ -170,13 +193,8 @@ namespace react = facebook::react;
+ 
+ - (void)stackScreenControllerDidLeaveStack:(RNSStackScreenController *)controller
+ {
+-  // A detached screen was popped on request; otherwise UIKit removed it (e.g. the back gesture).
+-  if (_activityMode == RNSStackScreenActivityModeDetached) {
+-    [self.reactEventEmitter emitOnDismiss];
+-  } else {
+-    _isNativelyDismissed = YES;
+-    [self.reactEventEmitter emitOnNativeDismiss];
+-  }
++  [self nativePopWasCommitted];
++  [self.reactEventEmitter emitOnDismiss];
+ }
+ 
+ #pragma mark - RNSSafeAreaProviding
 diff --git a/ios/react/utils/UIView+RNSUtility.mm b/ios/react/utils/UIView+RNSUtility.mm
 index 4c4cc7ed8a24f7c906b045e02ad9628da3f91425..45559878a844f67a9b49a74e6b38486030426e34 100644
 --- a/ios/react/utils/UIView+RNSUtility.mm

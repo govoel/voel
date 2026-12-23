@@ -101,8 +101,8 @@ const barButton = <Msg>(
     handlers: { headerItemPress: onPress },
   });
 
-// The title bar has to be mounted right inside its screen. React Native leaves this view out of the
-// native tree, and so puts the bar there, as long as nothing but its layout is set.
+// With layout props only, React Native flattens this view, which puts the title bar directly in its
+// screen, where react-native-screens needs it.
 const page = Native.defineView(
   () => new Native.ViewElement<never, never, Native.ViewEvents, 'page'>('page'),
   { viewName: 'RCTView', defaults: fill }

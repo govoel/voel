@@ -50,6 +50,7 @@ const SheetMessage = UiSchema.TaggedEnum({
   ClosedSheet: {},
   PoppedStack: { screen: Schema.Int },
   ResizedWindow: { height: Schema.Finite },
+  ResizedContent: { height: Schema.Finite },
 });
 
 const SheetEvents = UiSchema.TaggedEnum({ Popped: { screen: Schema.Int }, Dismissed: {} });
@@ -65,11 +66,17 @@ const SheetView = Native.component({
     mountedUntilClosed: EntriesSchema,
     isDismissedByUser: Schema.Boolean,
     windowHeight: Schema.Finite,
+    contentHeight: Schema.Finite,
   }),
   message: SheetMessage,
   events: SheetEvents,
 }).make({
-  init: () => ({ mountedUntilClosed: [], isDismissedByUser: false, windowHeight: 0 }),
+  init: () => ({
+    mountedUntilClosed: [],
+    isDismissedByUser: false,
+    windowHeight: 0,
+    contentHeight: 0,
+  }),
   onPropsChange: ({ entries }, previous) =>
     entries.length === 0 && previous.entries.length > 0
       ? SheetMessage.ClearedEntries({ previous: previous.entries })
@@ -87,12 +94,13 @@ const SheetView = Native.component({
     ClosedSheet: ($) => $.evolve({ mountedUntilClosed: [] }),
     PoppedStack: ($, { screen }) => $.emit(SheetEvents.Popped({ screen })),
     ResizedWindow: ($, { height }) => $.evolve({ windowHeight: height }),
+    ResizedContent: ($, { height }) => $.evolve({ contentHeight: height }),
   },
   subscriptions: ({ props }) => [
     props.content === 'fitted' &&
       Dimensions.onChange(({ window }) => SheetMessage.ResizedWindow({ height: window.height })),
   ],
-  view: (h, { mountedUntilClosed, windowHeight }) => {
+  view: (h, { mountedUntilClosed, windowHeight, contentHeight }) => {
     const { content, entries, draw } = h.props;
     const shown = entries.length > 0 ? entries : mountedUntilClosed;
     const host = SheetHost(h)
@@ -103,6 +111,7 @@ const SheetView = Native.component({
       return host;
     }
     const root = Array.headNonEmpty(shown);
+    const maxHeight = Math.max(windowHeight - heightAroundContent, 0);
     const key = String(root.id);
     return content === 'stack'
       ? host.children(
@@ -115,8 +124,9 @@ const SheetView = Native.component({
       : host.props({ detents: [fitToContents], prefersGrabberVisible: true }).children(
           Fitted(h).children(
             h.scroll
-              .style({ maxHeight: Math.max(windowHeight - heightAroundContent, 0) })
-              .prop('nestedScrollEnabled', true)
+              .style({ maxHeight })
+              .prop('nestedScrollEnabled', contentHeight > maxHeight)
+              .on('contentSizeChange', ({ height }) => SheetMessage.ResizedContent({ height }))
               .contentContainerStyle({ paddingBottom: 16 })
               .children(
                 draw(h as Native.H<never>, root, {

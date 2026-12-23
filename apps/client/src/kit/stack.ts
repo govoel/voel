@@ -41,7 +41,8 @@ const StackHost = <Msg>(
 ): Native.ViewElement<Msg, never, Native.ViewEvents, 'stack'> => stackHost;
 
 interface ScreenEvents {
-  readonly dismiss: { readonly isNativeDismiss: boolean };
+  readonly pop: Readonly<Record<string, never>>;
+  readonly dismiss: Readonly<Record<string, never>>;
 }
 
 const stackScreen = Native.defineView(
@@ -49,6 +50,11 @@ const stackScreen = Native.defineView(
   {
     viewName: 'RNSStackScreen',
     defaults: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
+    events: {
+      topDismiss: (node, { isNativeDismiss }: { readonly isNativeDismiss: boolean }, { fire }) => {
+        fire(node, isNativeDismiss ? 'pop' : 'dismiss', {});
+      },
+    },
   }
 );
 
@@ -57,57 +63,52 @@ const StackScreen = <Msg>(
   {
     id,
     isLeaving,
+    onPop,
     onDismiss,
-  }: { readonly id: number; readonly isLeaving: boolean; readonly onDismiss: Msg }
+  }: {
+    readonly id: number;
+    readonly isLeaving: boolean;
+    readonly onPop: Msg;
+    readonly onDismiss: Msg;
+  }
 ): Native.ViewElement<Msg, never, ScreenEvents, 'screen'> =>
   View.withFields(stackScreen, {
     elementKey: String(id),
     elementProps: { screenKey: String(id), activityMode: isLeaving ? 'detached' : 'attached' },
-    handlers: { dismiss: onDismiss },
+    handlers: { pop: onPop, dismiss: onDismiss },
   });
 
 const StackMessage = UiSchema.TaggedEnum({
-  RemovedEntries: { entries: EntriesSchema },
+  ChangedEntries: { entries: EntriesSchema },
+  PoppedScreen: { screen: Schema.Int },
   DismissedScreen: { screen: Schema.Int },
   PressedTryAgain: { screen: Schema.Int },
 });
 
 const StackEvents = UiSchema.TaggedEnum({ Popped: { screen: Schema.Int } });
 
-const has = (entries: ReadonlyArray<Entry>, screen: number) =>
-  Array.some(entries, ({ id }) => id === screen);
+const without = (entries: ReadonlyArray<Entry>, removed: ReadonlyArray<Entry>) =>
+  Array.filter(entries, ({ id }) => !Array.some(removed, (entry) => entry.id === id));
 
 export const StackView = Native.component({
   name: 'Stack',
   props: Schema.Struct({ entries: EntriesSchema, draw: DrawSchema }),
   model: Schema.Struct({
     mountedUntilDismissed: EntriesSchema,
-    poppedByUser: Schema.Array(Schema.Int),
     retried: Schema.Array(Schema.Int),
   }),
   message: StackMessage,
   events: StackEvents,
 }).make({
-  init: () => ({ mountedUntilDismissed: [], poppedByUser: [], retried: [] }),
-  onPropsChange: ({ entries }, previous) => {
-    const removed = Array.filter(previous.entries, ({ id }) => !has(entries, id));
-    return Array.isReadonlyArrayNonEmpty(removed)
-      ? StackMessage.RemovedEntries({ entries: removed })
-      : void 0;
-  },
+  init: ({ props: { entries } }) => ({ mountedUntilDismissed: entries, retried: [] }),
+  onPropsChange: ({ entries }, previous) =>
+    entries === previous.entries ? void 0 : StackMessage.ChangedEntries({ entries }),
   update: {
-    RemovedEntries: ($, { entries }) =>
-      $.evolve({
-        mountedUntilDismissed: (mounted) => [
-          ...Array.filter(entries, ({ id }) => !$.model.poppedByUser.includes(id)),
-          ...mounted,
-        ],
-        poppedByUser: Array.filter((id) => !has(entries, id)),
-      }),
+    ChangedEntries: ($, { entries }) =>
+      $.evolve({ mountedUntilDismissed: (mounted) => [...entries, ...without(mounted, entries)] }),
+    PoppedScreen: ($, { screen }) => $.emit(StackEvents.Popped({ screen })),
     DismissedScreen: ($, { screen }) =>
-      has($.props.entries, screen)
-        ? $.evolve({ poppedByUser: Array.append(screen) }).emit(StackEvents.Popped({ screen }))
-        : $.evolve({ mountedUntilDismissed: Array.filter(({ id }) => id !== screen) }),
+      $.evolve({ mountedUntilDismissed: Array.filter(({ id }) => id !== screen) }),
     PressedTryAgain: ($, { screen }) => $.evolve({ retried: Array.append(screen) }),
   },
   view: (h, { mountedUntilDismissed, retried }) => {
@@ -117,6 +118,7 @@ export const StackView = Native.component({
       return StackScreen(h, {
         id,
         isLeaving,
+        onPop: StackMessage.PoppedScreen({ screen: id }),
         onDismiss: StackMessage.DismissedScreen({ screen: id }),
       }).children(
         draw(h as Native.H<never>, entry, {
@@ -130,7 +132,7 @@ export const StackView = Native.component({
     };
     return StackHost(h).children(
       Array.map(entries, (entry) => screen(entry, false)),
-      Array.map(mountedUntilDismissed, (entry) => screen(entry, true))
+      Array.map(without(mountedUntilDismissed, entries), (entry) => screen(entry, true))
     );
   },
 });
