@@ -17,14 +17,14 @@ interface StackScreenEvents {
 
 const stackScreen = Native.defineView(
   () => new Native.ViewElement<never, never, StackScreenEvents, 'stackScreen'>('stackScreen'),
-  { viewName: 'RNSStackScreen', defaults: { ...fill, activityMode: 'attached' } }
+  { viewName: 'RNSStackScreen', defaults: fill }
 );
 
 export const StackScreen = <Msg>(
   _h: Native.H<Msg>,
-  { key }: { readonly key: string }
+  { key, isClosing = false }: { readonly key: string; readonly isClosing?: boolean }
 ): Native.ViewElement<Msg, never, StackScreenEvents, 'stackScreen'> =>
-  stackScreen.key(key).prop('screenKey', key);
+  stackScreen.key(key).props({ screenKey: key, activityMode: isClosing ? 'detached' : 'attached' });
 
 interface HeaderEvents {
   readonly toolbarMenuItemPress: { readonly id: string };

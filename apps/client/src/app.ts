@@ -9,10 +9,11 @@ import { BottomSheet, BottomSheetContent, Sheet } from '#src/kit/sheet.ts';
 import { Header, Stack, StackScreen } from '#src/kit/stack.ts';
 import { Library } from '#src/library.ts';
 import { Navigator, NavigatorMessage } from '#src/navigator.ts';
+import { AppRoute } from '#src/routes.ts';
 
 const AppNoDeps = Native.component({
   name: 'App',
-  props: Schema.Struct({ os: Schema.Literals(['android', 'ios']) }),
+  props: Schema.Struct({ os: Schema.Literals(['android', 'ios']), initialRoute: AppRoute }),
   model: Schema.Null,
   message: NavigatorMessage,
   reads: { navigator: Navigator },
@@ -29,10 +30,10 @@ const AppNoDeps = Native.component({
           .prop('accessibilityRole', 'alert')
           .children('Something went wrong.'),
     });
-    const accountPageScreens = Array.map(accountPages, (page) =>
-      StackScreen(h, { key: page })
+    const accountPageScreens = Array.map(accountPages, ({ page, isClosing }) =>
+      StackScreen(h, { key: AppRoute.print(page), isClosing })
         .on('dismiss', NavigatorMessage.ClosedAccountPage({ page }))
-        .children(PageScroll(h), Header(h, { title: page }))
+        .children(PageScroll(h), Header(h, { title: page._tag }))
     );
     return h.view.style({ flex: 1 }).children(
       Match.value(h.props.os).pipe(
@@ -75,4 +76,6 @@ const AppNoDeps = Native.component({
   },
 });
 
-export const App = Component.provide(AppNoDeps, [Navigator]);
+export const App = Component.provide(AppNoDeps, [
+  { provider: Navigator, props: ({ os, initialRoute }) => ({ os, initialRoute }) },
+]);

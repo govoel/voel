@@ -5,6 +5,7 @@ import { PageScroll } from '#src/kit/page-scroll.ts';
 import { Header, Stack, StackScreen } from '#src/kit/stack.ts';
 import { Tab, Tabs } from '#src/kit/tabs.ts';
 import { Navigator, NavigatorMessage } from '#src/navigator.ts';
+import { AppRoute } from '#src/routes.ts';
 
 const tabs = [
   { name: 'Home', sfSymbol: 'house', drawable: 'symbol_home' },
@@ -41,7 +42,7 @@ export const Library = Native.component({
                     title: 'Account',
                     sfSymbol: 'person.crop.circle',
                     drawable: 'symbol_account_circle',
-                    onPress: NavigatorMessage.OpenedAccount(),
+                    onPress: NavigatorMessage.OpenedRoute({ route: AppRoute.Account() }),
                   },
                 })
               )

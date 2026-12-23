@@ -1,15 +1,15 @@
 import { Native } from '@effect/ui-native';
 import { Image, Pressable, SFSymbol } from '@effect/ui-native/kit';
-import { Array, Match, Schema } from 'effect';
-import { UiSchema } from 'effect/ui';
+import { Array, Schema } from 'effect';
 
 import { colors } from '#src/kit/colors.ts';
-import { AccountPage, Navigator, NavigatorMessage } from '#src/navigator.ts';
+import { Navigator, NavigatorMessage } from '#src/navigator.ts';
+import { AppRoute } from '#src/routes.ts';
 
 const links = [
-  { page: 'Profile', sfSymbol: 'person.crop.circle', drawable: 'symbol_account_circle' },
-  { page: 'Servers', sfSymbol: 'server.rack', drawable: 'symbol_dns' },
-  { page: 'Settings', sfSymbol: 'gearshape', drawable: 'symbol_settings' },
+  { route: AppRoute.Profile(), sfSymbol: 'person.crop.circle', drawable: 'symbol_account_circle' },
+  { route: AppRoute.Servers(), sfSymbol: 'server.rack', drawable: 'symbol_dns' },
+  { route: AppRoute.Settings(), sfSymbol: 'gearshape', drawable: 'symbol_settings' },
 ] as const;
 
 const styles = {
@@ -25,39 +25,25 @@ const styles = {
   },
 } as const;
 
-const AccountLinksMessage = UiSchema.TaggedEnum({ PressedLink: { page: AccountPage } });
-
 export const AccountLinks = Native.component({
   name: 'AccountLinks',
   props: Schema.Struct({ os: Schema.Literals(['android', 'ios']) }),
   model: Schema.Null,
-  message: AccountLinksMessage,
+  message: NavigatorMessage,
 }).make({
   init: () => null,
-  update: {
-    PressedLink: ($, { page }) =>
-      Match.value($.props.os).pipe(
-        Match.literalsExhaustive({
-          android: () =>
-            $.send(Navigator, NavigatorMessage.ClosedAccount()).send(
-              Navigator,
-              NavigatorMessage.OpenedAccountPage({ page })
-            ),
-          ios: () => $.send(Navigator, NavigatorMessage.OpenedAccountPage({ page })),
-        })
-      ),
-  },
+  update: ($, message) => $.send(Navigator, message),
   view: (h) => {
     const { group, row, label } = styles[h.props.os];
     return h.view
       .style({ marginHorizontal: 16, marginBottom: 16, overflow: 'hidden', ...group })
       .children(
-        Array.map(links, ({ page, sfSymbol, drawable }, index) =>
+        Array.map(links, ({ route, sfSymbol, drawable }, index) =>
           Pressable(h, {
-            onPress: AccountLinksMessage.PressedLink({ page }),
+            onPress: NavigatorMessage.OpenedRoute({ route }),
             props: { android_ripple: {}, pressedStyle: { opacity: 0.5 } },
           })
-            .key(page)
+            .key(route._tag)
             .style({
               flexDirection: 'row',
               alignItems: 'center',
@@ -67,7 +53,11 @@ export const AccountLinks = Native.component({
               backgroundColor: colors.container,
               ...row,
             })
-            .props({ accessible: true, accessibilityRole: 'button', accessibilityLabel: page })
+            .props({
+              accessible: true,
+              accessibilityRole: 'button',
+              accessibilityLabel: route._tag,
+            })
             .children(
               h.view.style({ width: 28, alignItems: 'center' }).children(
                 SFSymbol(h, {
@@ -86,7 +76,7 @@ export const AccountLinks = Native.component({
                   justifyContent: 'center',
                   ...(index > 0 && label),
                 })
-                .children(h.text.style({ fontSize: 17, color: colors.text }).children(page))
+                .children(h.text.style({ fontSize: 17, color: colors.text }).children(route._tag))
             )
         )
       );
