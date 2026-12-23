@@ -3,10 +3,10 @@ import { Array, Match, Schema } from 'effect';
 import { Component } from 'effect/ui';
 
 import { AccountLinks } from '#src/account-links.ts';
-import { colors } from '#src/kit/colors.ts';
 import { PageScroll } from '#src/kit/page-scroll.ts';
 import { BottomSheet, BottomSheetContent, Sheet } from '#src/kit/sheet.ts';
 import { Header, Stack, StackScreen } from '#src/kit/stack.ts';
+import { Text } from '#src/kit/text.ts';
 import { Library } from '#src/library.ts';
 import { Navigator, NavigatorMessage } from '#src/navigator.ts';
 import { AppRoute } from '#src/routes.ts';
@@ -25,8 +25,8 @@ const AppNoDeps = Native.component({
     const accountLinks = AccountLinks(h, {
       props: { os: h.props.os },
       fallback: () =>
-        h.text
-          .style({ marginHorizontal: 32, fontSize: 17, color: colors.text })
+        Text(h)
+          .style({ marginHorizontal: 32 })
           .prop('accessibilityRole', 'alert')
           .children('Something went wrong.'),
     });

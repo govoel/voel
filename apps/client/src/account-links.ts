@@ -1,8 +1,8 @@
 import { Native } from '@effect/ui-native';
-import { Image, Pressable, SFSymbol } from '@effect/ui-native/kit';
+import { Image, PlatformColor, Pressable, SFSymbol } from '@effect/ui-native/kit';
 import { Array, Schema } from 'effect';
 
-import { colors } from '#src/kit/colors.ts';
+import { Text } from '#src/kit/text.ts';
 import { Navigator, NavigatorMessage } from '#src/navigator.ts';
 import { AppRoute } from '#src/routes.ts';
 
@@ -15,13 +15,16 @@ const links = [
 const styles = {
   android: {
     group: { borderRadius: 20, gap: 2 },
-    row: { borderRadius: 4 },
+    row: {
+      borderRadius: 4,
+      backgroundColor: PlatformColor.make({ android: '?attr/colorSurfaceContainerHigh' }),
+    },
     label: {},
   },
   ios: {
     group: { borderRadius: 26 },
-    row: {},
-    label: { borderTopWidth: 0.33, borderTopColor: colors.separator },
+    row: { backgroundColor: PlatformColor.make({ ios: 'secondarySystemGroupedBackground' }) },
+    label: { borderTopWidth: 0.33, borderTopColor: PlatformColor.make({ ios: 'separator' }) },
   },
 } as const;
 
@@ -50,7 +53,6 @@ export const AccountLinks = Native.component({
               gap: 16,
               paddingHorizontal: 16,
               overflow: 'hidden',
-              backgroundColor: colors.container,
               ...row,
             })
             .props({
@@ -61,11 +63,15 @@ export const AccountLinks = Native.component({
             .children(
               h.view.style({ width: 28, alignItems: 'center' }).children(
                 SFSymbol(h, {
-                  props: { name: sfSymbol, size: 22, tint: colors.accent },
+                  props: {
+                    name: sfSymbol,
+                    size: 22,
+                    tint: PlatformColor.make({ ios: 'systemBlue' }),
+                  },
                   fallback: Image(h, { source: { uri: drawable } }).style({
                     width: 24,
                     height: 24,
-                    tintColor: colors.accent,
+                    tintColor: PlatformColor.make({ android: '?attr/colorPrimary' }),
                   }),
                 })
               ),
@@ -76,7 +82,7 @@ export const AccountLinks = Native.component({
                   justifyContent: 'center',
                   ...(index > 0 && label),
                 })
-                .children(h.text.style({ fontSize: 17, color: colors.text }).children(route._tag))
+                .children(Text(h).children(route._tag))
             )
         )
       );
