@@ -3,7 +3,6 @@ import type { ExpoConfig } from 'expo/config';
 export default {
   name: 'Voel',
   slug: 'voel',
-  scheme: 'voel',
   version: '0.0.0',
   orientation: 'default',
   userInterfaceStyle: 'automatic',

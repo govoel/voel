@@ -1,61 +1,26 @@
-import * as Native from '@effect/ui-native/Native';
-import type { NativeNode } from '@effect/ui-native/NativeHost';
-import { String } from 'effect';
-import { View } from 'effect/ui';
+import { Native } from '@effect/ui-native';
 
-import type { AppSymbol } from './symbols.ts';
+import type { TabName } from '#src/navigator.ts';
 
 interface TabsEvents {
-  readonly select: { readonly tab: string; readonly isRepeated: boolean };
+  readonly tabSelected: {
+    readonly selectedScreenKey: typeof TabName.Type;
+    readonly provenance: number;
+  };
 }
 
-const provenances = new WeakMap<NativeNode, number>();
-
-const rememberProvenance = (node: NativeNode, { provenance }: { readonly provenance: number }) => {
-  provenances.set(node, provenance);
-};
-
-const host = Native.defineView(
+const tabs = Native.defineView(
   () => new Native.ViewElement<never, never, TabsEvents, 'tabs'>('tabs'),
   {
     viewName: (_node, { os }) => (os === 'android' ? 'RNSTabsHostAndroid' : 'RNSTabsHostIOS'),
-    defaults: {
-      flex: 1,
-      width: '100%',
-      height: '100%',
-      rejectStaleNavStateUpdates: true,
-      tabBarMinimizeBehavior: 'onScrollDown',
-    },
-    props: {
-      value: (node, value, { set }) => {
-        set(node, 'navStateRequest', {
-          selectedScreenKey: value,
-          baseProvenance: provenances.get(node) ?? 0,
-        });
-      },
-    },
-    events: {
-      topTabSelected: (
-        node,
-        event: {
-          readonly selectedScreenKey: string;
-          readonly provenance: number;
-          readonly actionOrigin: string;
-          readonly isRepeated: boolean;
-        },
-        { fire }
-      ) => {
-        rememberProvenance(node, event);
-        if (!String.startsWith('programmatic')(event.actionOrigin)) {
-          fire(node, 'select', { tab: event.selectedScreenKey, isRepeated: event.isRepeated });
-        }
-      },
-      topTabSelectionRejected: rememberProvenance,
-    },
+    defaults: { flex: 1, rejectStaleNavStateUpdates: true, prominentScreenKey: 'Search' },
   }
 );
 
-const screen = Native.defineView(
+export const Tabs = <Msg>(_h: Native.H<Msg>): Native.ViewElement<Msg, never, TabsEvents, 'tabs'> =>
+  tabs;
+
+const tab = Native.defineView(
   () => new Native.ViewElement<never, never, Native.ViewEvents, 'tab'>('tab'),
   {
     viewName: (_node, { os }) => (os === 'android' ? 'RNSTabsScreenAndroid' : 'RNSTabsScreenIOS'),
@@ -69,50 +34,23 @@ const screen = Native.defineView(
       isTitleUndefined: false,
       iconType: 'sfSymbol',
       standardAppearance: { tabBarItemLabelVisibilityMode: 'labeled' },
-      specialEffects: { repeatedTabSelection: { popToRoot: false, scrollToTop: true } },
     },
   }
 );
-
-export const Tabs = <Msg>(
-  _h: Native.H<Msg>,
-  {
-    selected,
-    search,
-    onSelect,
-  }: {
-    readonly selected: string;
-    readonly search: string;
-    readonly onSelect: (tap: TabsEvents['select']) => Msg | undefined;
-  }
-): Native.ViewElement<Msg, never, TabsEvents, 'tabs'> =>
-  View.withFields(host, {
-    elementProps: { value: selected, prominentScreenKey: search },
-    handlers: { select: onSelect },
-  });
 
 export const Tab = <Msg>(
   _h: Native.H<Msg>,
   {
     name,
-    title,
-    symbol,
-    role = 'none',
-  }: {
-    readonly name: string;
-    readonly title: string;
-    readonly symbol: AppSymbol;
-    readonly role?: 'none' | 'search';
-  }
+    sfSymbol,
+    drawable,
+  }: { readonly name: string; readonly sfSymbol: string; readonly drawable: string }
 ): Native.ViewElement<Msg, never, Native.ViewEvents, 'tab'> =>
-  View.withFields(screen, {
-    elementKey: name,
-    elementProps: {
-      screenKey: name,
-      title,
-      tabRole: role,
-      iconResourceName: symbol.sfSymbol,
-      drawableIconResourceName: symbol.drawable,
-      selectedDrawableIconResourceName: `${symbol.drawable}_fill1`,
-    },
+  tab.key(name).props({
+    screenKey: name,
+    title: name,
+    tabRole: name === 'Search' ? 'search' : 'none',
+    iconResourceName: sfSymbol,
+    drawableIconResourceName: drawable,
+    selectedDrawableIconResourceName: `${drawable}_fill1`,
   });

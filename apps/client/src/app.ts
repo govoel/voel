@@ -1,107 +1,78 @@
-import * as Native from '@effect/ui-native/Native';
-import { Schema } from 'effect';
-import { Component, UiSchema } from 'effect/ui';
+import { Native } from '@effect/ui-native';
+import { Array, Match, Schema } from 'effect';
+import { Component } from 'effect/ui';
 
-import { BottomSheet, Sheet } from './kit/sheet.ts';
-import { Stack } from './kit/stack.ts';
-import type { DrawnOptions } from './kit/stack.ts';
-import { Library } from './library.ts';
-import { Move } from './navigation/navigation.ts';
-import type { NavigationState } from './navigation/navigation.ts';
-import { Navigator, NavigatorMessage } from './navigation/navigator.ts';
-import { ScreenId, screens } from './navigation/stacks.ts';
-import { AccountPage } from './pages/account-page.ts';
-import { EmptyPage } from './pages/empty-page.ts';
-import { AppRoute } from './routes.ts';
+import { AccountLinks } from '#src/account-links.ts';
+import { colors } from '#src/kit/colors.ts';
+import { PageScroll } from '#src/kit/page-scroll.ts';
+import { BottomSheet, BottomSheetContent, Sheet } from '#src/kit/sheet.ts';
+import { Header, Stack, StackScreen } from '#src/kit/stack.ts';
+import { Library } from '#src/library.ts';
+import { Navigator, NavigatorMessage } from '#src/navigator.ts';
 
-const AccountPresentation = Schema.Literals(['wholeAreaInSheet', 'rootInBottomSheet']);
-
-const AccountRoute = AppRoute.subset(['Account', 'Profile', 'Servers', 'Settings']);
-
-type AccountScreen = ReturnType<typeof screens<NonNullable<NavigationState['area']>>>[number];
-
-const drawAccountScreen = (
-  h: Native.H<never>,
-  { id, route }: AccountScreen,
-  options: DrawnOptions
-) =>
-  AccountRoute.match(route, {
-    Account: () => AccountPage(h, { ...options, props: { screen: id, frame: 'screen' } }),
-    Profile: () => EmptyPage(h, { ...options, props: { title: 'Profile' } }),
-    Servers: () => EmptyPage(h, { ...options, props: { title: 'Servers' } }),
-    Settings: () => EmptyPage(h, { ...options, props: { title: 'Settings' } }),
-  });
-
-const library = { id: ScreenId.make(-1), route: null };
-
-const AppMessage = UiSchema.TaggedEnum({
-  PoppedStack: { screen: ScreenId },
-  DismissedAccountSheet: {},
-});
-
-export const AppNoDeps = Native.component({
+const AppNoDeps = Native.component({
   name: 'App',
-  props: Schema.Struct({
-    initialLink: Schema.NullOr(AppRoute),
-    accountPresentation: AccountPresentation,
-  }),
+  props: Schema.Struct({ os: Schema.Literals(['android', 'ios']) }),
   model: Schema.Null,
-  message: AppMessage,
+  message: NavigatorMessage,
   reads: { navigator: Navigator },
 }).make({
   init: () => null,
-  update: ($, message) => {
-    const { area } = $.reads.navigator;
-    const close = (screen: ScreenId) =>
-      $.send(Navigator, NavigatorMessage.RequestedMove({ move: Move.Close({ screen }) }));
-    return AppMessage.match(message, {
-      PoppedStack: ({ screen }) => close(screen),
-      DismissedAccountSheet: () => (area === null ? $.model : close(area.root.id)),
-    });
-  },
+  update: ($, message) => $.send(Navigator, message),
   view: (h) => {
-    const { area } = h.reads.navigator;
-    const onPopped = (screen: ScreenId) => AppMessage.PoppedStack({ screen });
-    const onDismissed = AppMessage.DismissedAccountSheet();
-    const root = h.view.style({ flex: 1 });
-    if (h.props.accountPresentation === 'rootInBottomSheet') {
-      return root.children(
-        Stack(h, {
-          key: 'app',
-          entries: [library, ...(area?.pushed ?? [])],
-          draw: (s, entry, options) =>
-            entry.route === null ? Library(s, options) : drawAccountScreen(s, entry, options),
-          onPopped,
-        }),
-        BottomSheet(h, {
-          entry: area?.pushed.length === 0 ? area.root : null,
-          draw: (s, { id }, options) =>
-            AccountPage(s, { ...options, props: { screen: id, frame: 'sheet' } }),
-          onDismissed,
+    const { isAccountOpen, accountPages } = h.reads.navigator;
+    const accountLinks = AccountLinks(h, {
+      props: { os: h.props.os },
+      fallback: () =>
+        h.text
+          .style({ marginHorizontal: 32, fontSize: 17, color: colors.text })
+          .prop('accessibilityRole', 'alert')
+          .children('Something went wrong.'),
+    });
+    const accountPageScreens = Array.map(accountPages, (page) =>
+      StackScreen(h, { key: page })
+        .on('dismiss', NavigatorMessage.ClosedAccountPage({ page }))
+        .children(PageScroll(h), Header(h, { title: page }))
+    );
+    return h.view.style({ flex: 1 }).children(
+      Match.value(h.props.os).pipe(
+        Match.literalsExhaustive({
+          android: () => [
+            Stack(h).children(
+              StackScreen(h, { key: 'Library' }).children(Library(h, {})),
+              accountPageScreens
+            ),
+            BottomSheet(h)
+              .prop('isOpen', isAccountOpen)
+              .on('nativeDismiss', NavigatorMessage.ClosedAccount())
+              .children(BottomSheetContent(h).children(accountLinks)),
+          ],
+          ios: () => [
+            Library(h, {}),
+            Sheet(h)
+              .prop('isOpen', isAccountOpen)
+              .on('nativeDismiss', NavigatorMessage.ClosedAccount())
+              .children(
+                Stack(h).children(
+                  StackScreen(h, { key: 'Account' }).children(
+                    PageScroll(h).children(accountLinks),
+                    Header(h, {
+                      title: 'Account',
+                      action: {
+                        title: 'Close',
+                        sfSymbol: 'xmark',
+                        onPress: NavigatorMessage.ClosedAccount(),
+                      },
+                    })
+                  ),
+                  accountPageScreens
+                )
+              ),
+          ],
         })
-      );
-    }
-    return root.children(
-      Library(h, {}),
-      Sheet(h, {
-        entries: area === null ? [] : screens(area),
-        draw: drawAccountScreen,
-        onPopped,
-        onDismissed,
-      })
+      )
     );
   },
 });
 
-export const App = Component.provide(AppNoDeps, [
-  {
-    provider: Navigator,
-    props: ({ initialLink, accountPresentation }) => ({
-      initialLink,
-      areaRoot:
-        accountPresentation === 'rootInBottomSheet'
-          ? ('closesWhenCovered' as const)
-          : ('staysUnderPushed' as const),
-    }),
-  },
-]);
+export const App = Component.provide(AppNoDeps, [Navigator]);

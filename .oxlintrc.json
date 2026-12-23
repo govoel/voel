@@ -128,12 +128,6 @@
       }
     },
     {
-      "files": ["apps/client/src/kit/sheet.ts", "apps/client/src/kit/stack.ts"],
-      "rules": {
-        "typescript/no-unsafe-type-assertion": "off"
-      }
-    },
-    {
       "files": ["apps/client/plugins/**/*.ts"],
       "rules": {
         "effecttsgo/node-builtin-import": "off",

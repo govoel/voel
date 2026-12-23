@@ -24,42 +24,11 @@ index ee415a940477f08bd12631d201d6514018fe8538..40027da23759bc43be9e5d56f19ca8f5
              },
          )
  
-diff --git a/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/host/StackContainer.kt b/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/host/StackContainer.kt
-index 2067c8dd0eef9d6b2a30e5169ae43504c5e83337..b33b63c14eccf2866156ca3cd07f073f40d29b52 100644
---- a/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/host/StackContainer.kt
-+++ b/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/host/StackContainer.kt
-@@ -232,10 +232,14 @@ internal class StackContainer(
-         val modelBeforeBatch = stackModel.toList()
- 
-         pendingPopOperations.forEach { operation ->
--            val fragment =
--                checkNotNull(stackModel.find { it.item === operation.item }) {
--                    "[RNScreens] Unable to find a fragment to pop"
-+            val fragment = stackModel.find { it.item === operation.item }
-+            if (fragment == null) {
-+                val isPushCancelled = pendingPushOperations.removeAll { it.item === operation.item }
-+                if (isPushCancelled) {
-+                    operation.item.onDismiss()
-                 }
-+                return@forEach
-+            }
- 
-             check(stackModel.size > 1) {
-                 "[RNScreens] Attempt to pop last screen from the stack"
 diff --git a/android/src/main/java/com/swmansion/rnscreens/core/containers/tabs/container/TabsContainer.kt b/android/src/main/java/com/swmansion/rnscreens/core/containers/tabs/container/TabsContainer.kt
-index cb05d50cd91d0abca59404c0f009389643dfc134..ab94e5f445de3fddd57066b099c8113331d4e0b3 100644
+index cb05d50cd91d0abca59404c0f009389643dfc134..c576cf2a71fc2e2219e9d46aa02ff840f549ac40 100644
 --- a/android/src/main/java/com/swmansion/rnscreens/core/containers/tabs/container/TabsContainer.kt
 +++ b/android/src/main/java/com/swmansion/rnscreens/core/containers/tabs/container/TabsContainer.kt
-@@ -125,13 +125,16 @@ class TabsContainer internal constructor(
-     private var isInExternalOperationContext: Boolean = false
- 
-     private var fragmentManager: FragmentManager? = null
-+
-+    private var fragmentManagerForCleanup: FragmentManager? = null
-+    private val addedFragments: MutableSet<TabsScreenFragment> = mutableSetOf()
-     private val requireFragmentManager: FragmentManager
-         get() = checkNotNull(fragmentManager) { "[RNScreens] Attempt to use nullish FragmentManager" }
- 
+@@ -131,7 +131,7 @@ class TabsContainer internal constructor(
      private val themedContext =
          ContextThemeWrapper(
              context,
@@ -68,59 +37,7 @@ index cb05d50cd91d0abca59404c0f009389643dfc134..ab94e5f445de3fddd57066b099c81133
          )
  
      internal val bottomNavigationView: TabsBottomNavigationView =
-@@ -272,6 +275,22 @@ class TabsContainer internal constructor(
-             checkNotNull(delegate.get()) {
-                 "[RNScreens] TabsContainer has no delegate to resolve the fragment manager from"
-             }.resolveFragmentManager()
-+        fragmentManagerForCleanup = fragmentManager
-+    }
-+
-+    /**
-+     * A container removed under a covered screen leaves its fragments behind, detached with that
-+     * screen. They would look for this container's view, which is gone, once the screen is back.
-+     */
-+    private fun removeFragments() {
-+        val manager = fragmentManagerForCleanup
-+        if (manager != null && !manager.isDestroyed && addedFragments.isNotEmpty()) {
-+            val transaction = manager.beginTransaction()
-+            addedFragments.forEach { transaction.remove(it) }
-+            transaction.commitAllowingStateLoss()
-+        }
-+        addedFragments.clear()
-+        fragmentManagerForCleanup = null
-     }
- 
-     internal fun teardownFragmentManager() {
-@@ -287,6 +306,7 @@ class TabsContainer internal constructor(
-         observerRegistry.clear()
-         setPendingNavigationStateUpdate(null)
-         updateScheduler.cancel()
-+        removeFragments()
-     }
- 
-     // endregion
-@@ -676,9 +696,12 @@ class TabsContainer internal constructor(
-             .let {
-                 tabsModel.forEach { fragment ->
-                     it.add(contentView.id, fragment)
-+                    addedFragments.add(fragment)
-                     it.detach(fragment)
-                 }
-                 it.attach(nextSelectedFragment)
-+                // Back reaches a stack inside the tab only through the primary navigation fragments.
-+                it.setPrimaryNavigationFragment(nextSelectedFragment)
-             }.commitNowAllowingStateLoss()
-     }
- 
-@@ -691,6 +714,7 @@ class TabsContainer internal constructor(
-             .let {
-                 it.detach(currSelectedFragment)
-                 it.attach(nextSelectedFragment)
-+                it.setPrimaryNavigationFragment(nextSelectedFragment)
-             }.commitNowAllowingStateLoss()
-     }
- 
-@@ -818,15 +842,15 @@ class TabsContainer internal constructor(
+@@ -818,15 +818,15 @@ class TabsContainer internal constructor(
          // update the appearance when user toggles between dark/light mode
          when (uiMode) {
              Configuration.UI_MODE_NIGHT_YES -> {
@@ -153,22 +70,20 @@ index fe431b00fe89257f39c0286d97391d1d06811d5c..2a94a6ec1bb64bb8c01ac8d0798263a0
  
      // Eagerly create the container so it's always ready for the provided content view
 diff --git a/android/src/main/java/com/swmansion/rnscreens/react/containers/stack/host/StackHost.kt b/android/src/main/java/com/swmansion/rnscreens/react/containers/stack/host/StackHost.kt
-index c97f2debac7035227cdd1bee18d6153685433f8b..a80bfc9830f5f5421d955790b9295e724bd8a490 100644
+index c97f2debac7035227cdd1bee18d6153685433f8b..4aba8f31c869865bcf96242db95bcea91cb3fce6 100644
 --- a/android/src/main/java/com/swmansion/rnscreens/react/containers/stack/host/StackHost.kt
 +++ b/android/src/main/java/com/swmansion/rnscreens/react/containers/stack/host/StackHost.kt
-@@ -103,9 +103,7 @@ internal class StackHost(
-         check(item is StackScreen) {
-             "[RNScreens] Unexpected stack item type: ${item.javaClass.simpleName}"
-         }
--        if (item.activityMode == StackScreen.ActivityMode.ATTACHED) {
--            item.isNativelyDismissed = true
--        }
-+        item.onNativePopCommitted()
+@@ -49,6 +49,8 @@ internal class StackHost(
+         RNSLog.d(TAG, "StackHost [$id] attached to window")
+         super.onAttachedToWindow()
+         verifyReactTagSchemeInDebug(this)
++        // React Native sends no didMountItems for views it mounts while attaching the surface.
++        containerUpdateCoordinator.enqueuePendingOperations(container, renderedScreens)
      }
  
-     override fun resolveFragmentManager(): FragmentManager =
+     internal fun mountReactSubviewAt(
 diff --git a/android/src/main/java/com/swmansion/rnscreens/react/containers/stack/screen/StackScreen.kt b/android/src/main/java/com/swmansion/rnscreens/react/containers/stack/screen/StackScreen.kt
-index df3af7e9f11624e024ba3680c9d78788b4b07b2d..6e3b81e0fe47286b66adf08037be3a959fe1338e 100644
+index df3af7e9f11624e024ba3680c9d78788b4b07b2d..e9bc57d05c2a0c9fe57c039b21947d7d5fa7a327 100644
 --- a/android/src/main/java/com/swmansion/rnscreens/react/containers/stack/screen/StackScreen.kt
 +++ b/android/src/main/java/com/swmansion/rnscreens/react/containers/stack/screen/StackScreen.kt
 @@ -110,13 +110,14 @@ internal class StackScreen(
@@ -205,157 +120,6 @@ index df3af7e9f11624e024ba3680c9d78788b4b07b2d..6e3b81e0fe47286b66adf08037be3a95
          }
      }
  
-@@ -163,11 +164,16 @@ internal class StackScreen(
-     override val appearanceEventEmitter: ViewAppearanceEventEmitter
-         get() = eventEmitter
- 
--    override fun onDismiss() {
--        if (activityMode == ActivityMode.ATTACHED) {
-+    internal fun onNativePopCommitted() {
-+        if (activityMode == ActivityMode.ATTACHED && !isNativelyDismissed) {
-             isNativelyDismissed = true
-+            eventEmitter.emitOnDismiss(isNativeDismiss = true)
-         }
--        eventEmitter.emitOnDismiss(isNativelyDismissed)
-+    }
-+
-+    override fun onDismiss() {
-+        onNativePopCommitted()
-+        eventEmitter.emitOnDismiss(isNativeDismiss = false)
-     }
- 
-     override fun onNativeDismissPrevented() {
-diff --git a/ios/core/containers/stack/container/RNSStackNavigationController.mm b/ios/core/containers/stack/container/RNSStackNavigationController.mm
-index dff4855571eacc7e2e1ba46c21c380a07a9ae505..55a8bb43bd71c7a11e2733eb3ddc52a48a686ca2 100644
---- a/ios/core/containers/stack/container/RNSStackNavigationController.mm
-+++ b/ios/core/containers/stack/container/RNSStackNavigationController.mm
-@@ -13,6 +13,7 @@
-   NSMutableArray<RNSPushOperation *> *_Nonnull _pendingPushOperations;
-   NSMutableArray<RNSPopOperation *> *_Nonnull _pendingPopOperations;
-   RNSParentContainerItemRegistry *_Nonnull _parentContainerRegistry;
-+  BOOL _isCommitDeferred;
- }
- 
- - (instancetype)init
-@@ -133,28 +134,48 @@
- 
- - (void)commitTransaction
- {
--  // NOTE: We consider UINavigationController.viewControllers to be part of
--  // the internal state of our stack implementation and expect it to be
--  // *synchronously* updated by UIKit while we perform our pop and push operations
--  //
--  // The assertions below work under this assumption
--
-   if (![self hasPendingOperations]) {
-     return;
-   }
- 
--  for ([[maybe_unused]] RNSPopOperation *op in _pendingPopOperations) {
--    RNSAssert([self.viewControllers count] > 1, @"[RNScreens] Attempt to pop last screen from the stack");
--    RNSAssert(self.topViewController == static_cast<UIViewController *>(op.screenController),
--              @"[RNScreens] Attempt to pop non-top screen");
--    [self popViewControllerAnimated:YES];
-+  // `viewControllers` isn't settled during a transition: a pop the user cancels puts its screen back
-+  // when the animation ends. Apply the update afterwards.
-+  id<UIViewControllerTransitionCoordinator> coordinator = self.transitionCoordinator;
-+  if (_isCommitDeferred) {
-+    return;
-+  }
-+  if (coordinator != nil && self.viewControllers.count > 0) {
-+    __weak RNSStackNavigationController *weakSelf = self;
-+    _isCommitDeferred =
-+        [coordinator animateAlongsideTransition:nil
-+                                     completion:^(id<UIViewControllerTransitionCoordinatorContext> context) {
-+                                       dispatch_async(dispatch_get_main_queue(), ^{
-+                                         [weakSelf commitDeferredTransaction];
-+                                       });
-+                                     }];
-+    if (_isCommitDeferred) {
-+      return;
-+    }
-   }
- 
-+  NSMutableArray<UIViewController *> *viewControllers = [self.viewControllers mutableCopy];
-   for (RNSPushOperation *op in _pendingPushOperations) {
--    [self pushViewController:op.screenController animated:YES];
-+    [viewControllers addObject:op.screenController];
-+  }
-+  for (RNSPopOperation *op in _pendingPopOperations) {
-+    RNSStackScreenController *screenController = op.screenController;
-+    BOOL isPushCancelled = [viewControllers containsObject:screenController] &&
-+        ![self.viewControllers containsObject:screenController];
-+    [viewControllers removeObject:screenController];
-+    if (isPushCancelled) {
-+      [screenController.delegate stackScreenControllerDidLeaveStack:screenController];
-+    }
-   }
- 
--  RNSAssert([self.viewControllers count] > 0, @"[RNScreens] Stack should never be empty after updates");
-+  BOOL isHostUnmounting = viewControllers.count == 0;
-+  if (!isHostUnmounting && ![viewControllers isEqualToArray:self.viewControllers]) {
-+    [self setViewControllers:viewControllers animated:self.viewControllers.count > 0];
-+  }
- 
-   [self dumpStackModel];
- 
-@@ -162,6 +183,12 @@
-   [_pendingPushOperations removeAllObjects];
- }
- 
-+- (void)commitDeferredTransaction
-+{
-+  _isCommitDeferred = NO;
-+  [self commitTransaction];
-+}
-+
- #pragma mark - Debug
- 
- - (void)dumpStackModel
-diff --git a/ios/core/containers/stack/screen/RNSStackScreenController.mm b/ios/core/containers/stack/screen/RNSStackScreenController.mm
-index b82c8d400f2a3a2c7ac56b044e3e63011014282b..604006e20b1f5c31369bf16171f079c16623c34a 100644
---- a/ios/core/containers/stack/screen/RNSStackScreenController.mm
-+++ b/ios/core/containers/stack/screen/RNSStackScreenController.mm
-@@ -6,6 +6,7 @@
- 
- @implementation RNSStackScreenController {
-   RNSContainerItemSupport *_Nonnull _containerItemSupport;
-+  BOOL _hasAppeared;
- }
- 
- - (instancetype)init
-@@ -52,6 +53,31 @@
-   [_delegate viewControllerViewWillAppear:self];
- }
- 
-+#if !TARGET_OS_TV
-+- (void)viewIsAppearing:(BOOL)animated
-+{
-+  [super viewIsAppearing:animated];
-+  if (!_hasAppeared) {
-+    _hasAppeared = YES;
-+    [self expandLargeTitleOnFirstAppearance];
-+  }
-+}
-+
-+- (void)expandLargeTitleOnFirstAppearance
-+{
-+  if (self.navigationItem.largeTitleDisplayMode != UINavigationItemLargeTitleDisplayModeAlways) {
-+    return;
-+  }
-+  UIScrollView *scrollView = [self findContentScrollView];
-+  if (scrollView.contentOffset.y > 0) {
-+    return;
-+  }
-+  [self.navigationController.navigationBar sizeToFit];
-+  [self.navigationController.view layoutIfNeeded];
-+  scrollView.contentOffset = CGPointMake(scrollView.contentOffset.x, -scrollView.adjustedContentInset.top);
-+}
-+#endif
-+
- - (void)viewDidAppear:(BOOL)animated
- {
-   [super viewDidAppear:animated];
 diff --git a/ios/react/containers/stack/host/RNSStackHostComponentView.mm b/ios/react/containers/stack/host/RNSStackHostComponentView.mm
 index 336980e8da33d6a35bb07a047b67a1e64703c537..176f9c2f29767bdc075a72e8419ff9c87883afdc 100644
 --- a/ios/react/containers/stack/host/RNSStackHostComponentView.mm
@@ -403,56 +167,6 @@ index 336980e8da33d6a35bb07a047b67a1e64703c537..176f9c2f29767bdc075a72e8419ff9c8
  // By default, the header buttons that are not inside the native hit area
  // cannot be clicked, so we check it by ourselves
  - (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event
-diff --git a/ios/react/containers/stack/screen/RNSStackScreenComponentView.mm b/ios/react/containers/stack/screen/RNSStackScreenComponentView.mm
-index e346ddd58680bbfc05b035b0e987f88a5d59a655..7e7fce5bd360e2956cfa88b2cc4ddbd642d746ac 100644
---- a/ios/react/containers/stack/screen/RNSStackScreenComponentView.mm
-+++ b/ios/react/containers/stack/screen/RNSStackScreenComponentView.mm
-@@ -161,6 +161,29 @@ namespace react = facebook::react;
- - (void)viewControllerViewWillDisappear:(RNSStackScreenController *)controller
- {
-   [self.reactEventEmitter emitOnWillDisappear];
-+
-+  if (!controller.isMovingFromParentViewController) {
-+    return;
-+  }
-+  id<UIViewControllerTransitionCoordinator> coordinator = controller.transitionCoordinator;
-+  if (!coordinator.isInteractive) {
-+    [self nativePopWasCommitted];
-+    return;
-+  }
-+  __weak auto weakSelf = self;
-+  [coordinator notifyWhenInteractionChangesUsingBlock:^(id<UIViewControllerTransitionCoordinatorContext> context) {
-+    if (!context.isCancelled) {
-+      [weakSelf nativePopWasCommitted];
-+    }
-+  }];
-+}
-+
-+- (void)nativePopWasCommitted
-+{
-+  if (_activityMode == RNSStackScreenActivityModeAttached && !_isNativelyDismissed) {
-+    _isNativelyDismissed = YES;
-+    [self.reactEventEmitter emitOnNativeDismiss];
-+  }
- }
- 
- - (void)viewControllerViewDidDisappear:(RNSStackScreenController *)controller
-@@ -170,13 +193,8 @@ namespace react = facebook::react;
- 
- - (void)stackScreenControllerDidLeaveStack:(RNSStackScreenController *)controller
- {
--  // A detached screen was popped on request; otherwise UIKit removed it (e.g. the back gesture).
--  if (_activityMode == RNSStackScreenActivityModeDetached) {
--    [self.reactEventEmitter emitOnDismiss];
--  } else {
--    _isNativelyDismissed = YES;
--    [self.reactEventEmitter emitOnNativeDismiss];
--  }
-+  [self nativePopWasCommitted];
-+  [self.reactEventEmitter emitOnDismiss];
- }
- 
- #pragma mark - RNSSafeAreaProviding
 diff --git a/ios/react/utils/UIView+RNSUtility.mm b/ios/react/utils/UIView+RNSUtility.mm
 index 4c4cc7ed8a24f7c906b045e02ad9628da3f91425..45559878a844f67a9b49a74e6b38486030426e34 100644
 --- a/ios/react/utils/UIView+RNSUtility.mm

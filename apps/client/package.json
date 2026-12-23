@@ -5,7 +5,7 @@
   "type": "module",
   "main": "src/main.ts",
   "imports": {
-    "#*": "./src/*.ts"
+    "#src/*": "./src/*"
   },
   "scripts": {
     "android": "expo run:android",
