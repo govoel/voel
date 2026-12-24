@@ -90,11 +90,12 @@ const aliasScope = ({
       return Option.none();
     }
 
+    const earlierSubstitutions = new Map(substitutions);
+
     substitutions.set(parameter.name.name, {
       type,
-      // A default can only refer to the parameters before it.
       definitionScope:
-        argument === null ? { ...scope, resolving, substitutions: new Map(substitutions) } : scope,
+        argument === null ? { ...scope, resolving, substitutions: earlierSubstitutions } : scope,
     });
   }
 

@@ -47,7 +47,6 @@ tester.run('no-unsafe-dictionary-type', noUnsafeDictionaryTypeRule, {
       code: 'type Dict<T = unknown> = Record<string, T>; const data: Dict = {};',
       errors: [{ messageId: 'unsafeDictionary' }],
     },
-    // Effect's Record module does not hide the built-in type.
     {
       code: "import { Record } from 'effect'; const data: Record<string, unknown> = {};",
       errors: [{ messageId: 'unsafeDictionary' }],

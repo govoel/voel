@@ -149,7 +149,6 @@ tester.run('anti-slop-effect/no-unbounded-retry', noUnboundedRetryRule, {
 			const value = Effect.retryOrElse(load, Schedule.fibonacci("1 second"), () => fallback);`,
       errors: unbounded,
     },
-    // Schedule.min keeps recurring while either schedule does.
     {
       code: `${imports}
 			const answer = ask(prompt).pipe(Effect.retry(Schedule.min([Schedule.spaced("1 second"), Schedule.recurs(3)])));`,
@@ -160,7 +159,6 @@ tester.run('anti-slop-effect/no-unbounded-retry', noUnboundedRetryRule, {
         'Schedule.max([Schedule.forever, Schedule.spaced("1 second")])',
         'Schedule.jittered(Schedule.forever)',
         'Schedule.concatResult(Schedule.once, Schedule.forever)',
-        // Without a schedule, retry options default to Schedule.forever.
         '{}',
         '{ while: isTransient }',
       ],
