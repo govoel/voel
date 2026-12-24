@@ -45,7 +45,6 @@ const mapConnectionError = (cause: unknown) => {
 };
 
 export class TursoSyncClient extends CoreTursoSyncClient {
-  /** Supplying a remote URL bootstraps an empty local database during construction. */
   public static readonly make = Effect.fnUntraced(function* <R2 = never>({
     authToken,
     onConnect,

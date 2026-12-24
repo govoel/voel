@@ -44,23 +44,16 @@ class TursoSyncRequestError extends Schema.TaggedError<
 }) {}
 
 export class TursoClient extends Context.Service<TursoClient>()('@repo/effect-turso/TursoClient', {
-  /** Unless `readonly`, transactions hold the write lock even when they only read. */
   make: Effect.fnUntraced(function* <R2 = never>(options: {
     readonly filename: string;
     readonly readonly?: boolean;
-    /** Required when serving Turso Sync requests so retained sync revisions are not discarded. */
     readonly disableWalAutoActions?: boolean;
-    /** Defaults to 5 seconds. */
     readonly busyTimeout?: Duration.Input;
 
-    /** Defaults to 1. */
     readonly minConnections?: number | undefined;
-    /** Defaults to 10, or 1 for `:memory:` databases. */
     readonly maxConnections?: number | undefined;
-    /** Defaults to 45 minutes. */
     readonly connectionTTL?: Duration.Input | undefined;
 
-    /** Runs once for every physical connection, before it enters the pool. */
     readonly onConnect?: (connection: {
       readonly exec: (sql: string) => Effect.Effect<void, SqlError.SqlError>;
     }) => Effect.Effect<void, SqlError.SqlError, R2>;

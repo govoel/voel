@@ -20,9 +20,7 @@ export class TursoSyncClient extends Context.Service<
 
 export interface TursoSyncClientOptions<R = never> {
   readonly path: string;
-  /** Omitting the URL creates a local-only database. */
   readonly url?: string | (() => string | null);
-  /** Evaluated before each remote request. */
   readonly authToken?: Effect.Effect<string, never, R>;
   readonly longPollTimeoutMs?: number;
   readonly bootstrapIfEmpty?: boolean;
