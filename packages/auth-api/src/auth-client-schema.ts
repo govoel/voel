@@ -24,7 +24,6 @@ export const request = <Request extends Schema.Constraint, Result extends Schema
   }) => Promise<{ readonly data: unknown; readonly error: unknown }>;
 }) => {
   const encode = Schema.encodeEffect(Request, { onExcessProperty: 'error' });
-  // oxlint-disable-next-line effecttsgo/prefer-typed-schema-decoder -- Transport data is untrusted, regardless of the result schema's Encoded type.
   const decode = Schema.decodeUnknownEffect(Result);
 
   return Effect.fnUntraced(

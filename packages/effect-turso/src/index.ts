@@ -44,38 +44,16 @@ class TursoSyncRequestError extends Schema.TaggedError<
 }) {}
 
 export class TursoClient extends Context.Service<TursoClient>()('@repo/effect-turso/TursoClient', {
-  /**
-   * Creates a scoped Turso client from the supplied configuration, using a
-   * connection pool with WAL (the binding default) and a 5-second busy timeout.
-   * Explicit transactions take the write lock for their duration, even when
-   * they only read.
-   */
   make: Effect.fnUntraced(function* <R2 = never>(options: {
     readonly filename: string;
     readonly readonly?: boolean;
-    /**
-     * Disables automatic WAL checkpoints and header restarts on every pooled
-     * connection. Required when serving Turso Sync requests so retained sync
-     * revisions are not discarded.
-     */
     readonly disableWalAutoActions?: boolean;
-    /**
-     * How long SQLite waits when the database is busy. Defaults to 5 seconds.
-     * `Duration.infinity` is clamped to SQLite's maximum timeout.
-     */
     readonly busyTimeout?: Duration.Input;
 
-    /** Defaults to 1. Must not exceed 1 for `:memory:` databases. */
     readonly minConnections?: number | undefined;
-    /** Defaults to 10, or 1 for `:memory:` databases. */
     readonly maxConnections?: number | undefined;
-    /** Defaults to 45 minutes. */
     readonly connectionTTL?: Duration.Input | undefined;
 
-    /**
-     * Runs once for every physical connection, before it enters the pool.
-     * Use this for connection-local settings such as SQLite PRAGMAs.
-     */
     readonly onConnect?: (connection: {
       readonly exec: (sql: string) => Effect.Effect<void, SqlError.SqlError>;
     }) => Effect.Effect<void, SqlError.SqlError, R2>;
@@ -497,8 +475,7 @@ export class TursoClient extends Context.Service<TursoClient>()('@repo/effect-tu
         Effect.scoped
       );
 
-      // The native response already exists as one complete Buffer. Exposing it
-      // as a one-chunk stream avoids Web Response copying the entire buffer.
+      // Bun copies a whole buffer passed as a response body, but not a one-chunk stream.
       return HttpServerResponse.stream(Stream.succeed(response.body), {
         status: response.status,
         contentType: response.contentType,
@@ -519,11 +496,7 @@ export class TursoClient extends Context.Service<TursoClient>()('@repo/effect-tu
     );
 }
 
-/**
- * The 0.8.3 binding reports UNIQUE and syntax errors with code "GenericFailure".
- * Their SQLite messages need classification here; unmatched messages fall back
- * to Effect's structured-code classifier.
- */
+/** The Turso binding reports SQLite errors as code "GenericFailure"; only messages differ. */
 const classifyTursoError = (cause: unknown, options: { message?: string; operation?: string }) => {
   const props = {
     cause,

@@ -182,7 +182,6 @@ class StoragePluginSettingsEditor extends Context.Service<StoragePluginSettingsE
 
       return {
         getForm,
-        /** Rejects a media type the plugin has no form for before the plugin sees the input. */
         decodeFormSubmission: Effect.fnUntraced(function* ({
           library,
           current,

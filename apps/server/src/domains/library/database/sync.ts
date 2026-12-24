@@ -7,7 +7,6 @@ import { AuthServerClient } from '@repo/auth-api/server.ts';
 import { AuthLayer } from '#src/domains/auth/http.ts';
 import { LibraryDatabase } from '#src/domains/library/database/index.ts';
 
-/** Authenticated, read-only Turso Sync routes for the client-safe library database. */
 export const LibrarySyncRouterLayerNoDeps = HttpRouter.use(
   Effect.fnUntraced(function* (router) {
     const auth = yield* AuthServerClient;

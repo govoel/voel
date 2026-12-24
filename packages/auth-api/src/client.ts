@@ -197,8 +197,8 @@ export class AuthClient extends Context.Service<AuthClient>()('@repo/auth-api/cl
               return current;
             }
 
-            // Better Auth's username hook checks the acting admin rather than the target.
-            // Only send a username when it changes, including on retries of the same update.
+            // Better Auth checks username ownership against the acting admin, not the target,
+            // so resending the target's current username fails as already taken.
             return client.admin.updateUser(
               {
                 userId,

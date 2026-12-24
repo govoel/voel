@@ -4,7 +4,6 @@ export class BetterAuthApiError extends Schema.Error<
   BetterAuthApiError,
   { readonly brand: unique symbol }
 >('@repo/auth-api/shared/BetterAuthApiError')({
-  // Better Auth does not include our discriminator in its error responses.
   _tag: Schema.tagDefaultOmit('BetterAuthApiError'),
   code: Schema.String,
   message: Schema.optional(Schema.String),
@@ -166,7 +165,6 @@ export class AuthAdminUserDetails extends AuthUser.pipe(
   })
 ) {}
 
-/** Profile fields only; role changes have a dedicated command. */
 export class AuthAdminUpdateUserInput extends Schema.Struct({
   userId: AuthUserId,
   name: NameInput,

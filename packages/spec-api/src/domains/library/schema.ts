@@ -422,7 +422,6 @@ export class LibraryNameConflictError extends Schema.TaggedError<
   libraryName: Library.fields.name,
 }) {}
 
-/** Cached construction state of storage and its settings editor, not a live health probe. */
 export const StoragePluginStatus = Schema.Literals(['unknown', 'healthy', 'unhealthy']);
 
 const StoragePluginHealthError = Schema.Union([
@@ -432,7 +431,6 @@ const StoragePluginHealthError = Schema.Union([
   StoragePluginSettingsConstructionError,
 ]);
 
-/** Any cached failure wins; healthy means at least one current component was built successfully. */
 export const StoragePluginHealth = Schema.Union([
   Schema.Struct({ status: Schema.Literal('unknown') }),
   Schema.Struct({ status: Schema.Literal('healthy') }),

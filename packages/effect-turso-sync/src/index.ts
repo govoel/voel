@@ -19,16 +19,12 @@ export class TursoSyncClient extends Context.Service<
 >()('@repo/effect-turso-sync/TursoSyncClient') {}
 
 export interface TursoSyncClientOptions<R = never> {
-  /** Local path used for the database and its synchronization metadata. */
   readonly path: string;
-  /** Omitting the URL creates a local-only database. */
   readonly url?: string | (() => string | null);
-  /** Evaluated before each remote request; interrupted when its sync operation is cancelled. */
   readonly authToken?: Effect.Effect<string, never, R>;
   readonly longPollTimeoutMs?: number;
   readonly bootstrapIfEmpty?: boolean;
   readonly fetch?: typeof globalThis.fetch;
-  /** Runs once with the SQL client after connecting, before the client is exposed. */
   readonly onConnect?:
     | ((client: SqlClient.SqlClient) => Effect.Effect<void, SqlError.SqlError, R>)
     | undefined;

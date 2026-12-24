@@ -98,7 +98,6 @@ export const LibraryApi = HttpApiGroup.make('library')
       '/api/libraries/plugins/storage/settings-forms',
       {
         payload: Schema.Struct({
-          /** Seeds the forms with this library's saved settings. */
           id: Schema.OptionFromOptionalKey(Library.json.fields.id),
           storagePluginId: Library.jsonCreate.fields.storagePluginId,
         }),

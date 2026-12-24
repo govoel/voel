@@ -1,8 +1,8 @@
 /// <reference types="bun-types" />
 
-// oxlint-disable-next-line import/no-nodejs-modules, effecttsgo/node-builtin-import
+// oxlint-disable-next-line import/no-nodejs-modules, effecttsgo/node-builtin-import -- Oxlint calls rules synchronously, outside any Effect.
 import { existsSync, readFileSync } from 'node:fs';
-// oxlint-disable-next-line import/no-nodejs-modules, effecttsgo/node-builtin-import
+// oxlint-disable-next-line import/no-nodejs-modules, effecttsgo/node-builtin-import -- Oxlint calls rules synchronously, outside any Effect.
 import path from 'node:path';
 
 import { Array, Option, Schema, String, pipe } from 'effect';

@@ -45,10 +45,6 @@ const mapConnectionError = (cause: unknown) => {
 };
 
 export class TursoSyncClient extends CoreTursoSyncClient {
-  /**
-   * Creates a scoped, single-connection Turso embedded replica. Supplying a
-   * remote URL bootstraps an empty local database during construction.
-   */
   public static readonly make = Effect.fnUntraced(function* <R2 = never>({
     authToken,
     onConnect,
@@ -135,8 +131,6 @@ export class TursoSyncClient extends CoreTursoSyncClient {
         ? prepare(sql).pipe(Effect.flatMap(execute), Effect.scoped)
         : prepareCache.pipe(ScopedCache.get(sql), Effect.flatMap(execute));
 
-    // Statements are cached and mutate their result mode before execution.
-    // Serialize access so concurrent uses cannot leak those modes.
     const operationSemaphore = yield* Semaphore.make(1);
 
     const run = ({
