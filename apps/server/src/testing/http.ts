@@ -29,6 +29,7 @@ export const makeAuthedClient = Effect.fnUntraced(function* (user: {
   }
 
   const { test } = context;
+
   const savedUser = yield* Effect.promise(async () =>
     test.saveUser(
       test.createUser({

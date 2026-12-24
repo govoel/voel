@@ -34,14 +34,18 @@ export const schemaClassBrandRule = defineRule({
   createOnce: (context) => {
     const definitionOf = (identifier: Extract<ESTree.Expression, { type: 'Identifier' }>) => {
       let scope = context.sourceCode.getScope(identifier);
+
       for (;;) {
         const variable = scope.set.get(identifier.name);
+
         if (variable !== void 0) {
           return Array.head(variable.defs);
         }
+
         if (scope.upper === null) {
           return Option.none();
         }
+
         scope = scope.upper;
       }
     };
@@ -53,25 +57,35 @@ export const schemaClassBrandRule = defineRule({
       if (seen.has(superClass)) {
         return false;
       }
+
       seen.add(superClass);
       const analysis = analyzeSuperclass(superClass);
+
       if (Option.isNone(analysis)) {
         return false;
       }
+
       const { innermostCall, isExtend } = analysis.value;
       const callee = unwrapExpression(innermostCall.callee);
+
       if (callee.type !== 'MemberExpression' || callee.property.type !== 'Identifier') {
         return false;
       }
+
       const base = unwrapExpression(callee.object);
+
       if (base.type !== 'Identifier') {
         return false;
       }
+
       const definition = definitionOf(base);
+
       if (Option.isNone(definition)) {
         return false;
       }
+
       const { node: declaration, parent } = definition.value;
+
       if (isExtend) {
         return (
           declaration.type === 'ClassDeclaration' &&
@@ -79,11 +93,14 @@ export const schemaClassBrandRule = defineRule({
           isVariantClass(declaration.superClass, seen)
         );
       }
+
       if (callee.property.name !== 'Class') {
         return false;
       }
+
       if (declaration.type === 'ImportSpecifier') {
         const { imported } = declaration;
+
         return (
           parent?.type === 'ImportDeclaration' &&
           parent.source.value === 'effect/schema' &&
@@ -92,10 +109,13 @@ export const schemaClassBrandRule = defineRule({
           (imported.type === 'Identifier' ? imported.name : imported.value) === 'Model'
         );
       }
+
       if (declaration.type !== 'VariableDeclarator' || declaration.init === null) {
         return false;
       }
+
       const initializer = unwrapExpression(declaration.init);
+
       return (
         initializer.type === 'CallExpression' &&
         Option.contains(staticMemberName(initializer.callee), 'VariantSchema.make')
@@ -109,21 +129,25 @@ export const schemaClassBrandRule = defineRule({
         }
 
         const analysis = analyzeSuperclass(node.superClass);
+
         if (Option.isNone(analysis)) {
           return;
         }
 
         const { constructorName, innermostCall, isExtend } = analysis.value;
         const isSchemaClass = schemaClassConstructors.has(constructorName);
+
         if ((!isExtend && !isSchemaClass) || (isExtend && isVariantClass(node.superClass))) {
           return;
         }
 
         const typeArguments = innermostCall.typeArguments?.params ?? [];
+
         const brandProperties = Array.get(typeArguments, isExtend ? 2 : 1).pipe(
           Option.map(uniqueSymbolProperties),
           Option.getOrElse(() => [])
         );
+
         const hasBrand = isExtend
           ? brandProperties.length > 0
           : Array.some(

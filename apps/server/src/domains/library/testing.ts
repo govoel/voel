@@ -40,6 +40,7 @@ export class TestScheduler extends Context.Service<TestScheduler>()(
     make: Effect.sync(() => {
       const scheduler = new Scheduler.MixedScheduler();
       const dispatcher = scheduler.makeDispatcher();
+
       return {
         scheduler: {
           executionMode: scheduler.executionMode,
@@ -63,6 +64,7 @@ export class PluginFixture extends Context.Service<PluginFixture>()(
   {
     make: Effect.sync(() => {
       const activeStorage = new Set<Parameters<StoragePluginModule['storage']['layer']>[0]>();
+
       const controls = {
         onFinalize: (
           _request: Parameters<StoragePluginModule['storage']['layer']>[0]
@@ -77,6 +79,7 @@ export class PluginFixture extends Context.Service<PluginFixture>()(
         ),
         settingsError: false,
       };
+
       const module = {
         storage: {
           layer: (request) =>
@@ -88,6 +91,7 @@ export class PluginFixture extends Context.Service<PluginFixture>()(
                     activeStorage.delete(request);
                   }).pipe(Effect.andThen(controls.onFinalize(request)))
                 );
+
                 const settings = yield* Persisted.decodeUnknownEffect(request.settings).pipe(
                   Effect.catchTags({
                     SchemaError: () =>
@@ -96,12 +100,15 @@ export class PluginFixture extends Context.Service<PluginFixture>()(
                       }),
                   })
                 );
+
                 if (settings.prefix === 'unavailable' || request.library.name === 'Rejected') {
                   return yield* StoragePluginConstructionError.make({
                     message: 'Storage unavailable',
                   });
                 }
+
                 activeStorage.add(request);
+
                 return StoragePlugin.of({
                   decodeMediaFileLocation: ({ location }) =>
                     Effect.succeed(StorageMediaFileLocation.make(location)),
@@ -120,6 +127,7 @@ export class PluginFixture extends Context.Service<PluginFixture>()(
                         })
                       )
                     : { prefix: '' };
+
                   const field = {
                     kind: 'TextField',
                     purpose: 'text',
@@ -128,7 +136,9 @@ export class PluginFixture extends Context.Service<PluginFixture>()(
                     placeholder: '',
                     initialValue: settings.prefix,
                   } satisfies (typeof StoragePluginSettingsForm.Encoded)[number];
+
                   const form = controls.invalidForm ? [field, field] : [field];
+
                   return Record.fromEntries(
                     Array.map(controls.supportedTypes, (type) => [type, form] as const)
                   ) satisfies typeof StoragePluginSettingsForms.Encoded;
@@ -154,6 +164,7 @@ export class PluginFixture extends Context.Service<PluginFixture>()(
                       if (controls.invalidPersisted) {
                         return { prefix: String.trim(root), version: Number.NaN };
                       }
+
                       return { prefix: String.trim(root) };
                     })
                   ),
@@ -162,6 +173,7 @@ export class PluginFixture extends Context.Service<PluginFixture>()(
           ),
         },
       } satisfies StoragePluginModule;
+
       return { module, activeStorage, controls };
     }),
   }
@@ -180,6 +192,7 @@ export const pluginLayer = Layer.mergeAll(
       PluginModuleMap,
       Effect.gen(function* () {
         const fixture = yield* PluginFixture;
+
         return {
           get: (pluginId) =>
             pluginId === Library.fields.storagePluginId.make('npm:missing')

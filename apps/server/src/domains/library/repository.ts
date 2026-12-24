@@ -54,6 +54,7 @@ export class LibraryRepository extends Context.Service<LibraryRepository>()(
   {
     make: Effect.gen(function* () {
       const sql = yield* LibraryDatabase;
+
       const selection = sql`
         id,
         type,

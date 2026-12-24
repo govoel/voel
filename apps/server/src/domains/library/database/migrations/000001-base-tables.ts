@@ -11,6 +11,7 @@ const createIndex = Effect.fnUntraced(function* ({
   readonly columns: ReadonlyArray<string>;
 }) {
   const indexName = `${table}_${Array.join(columns, '_')}_idx`;
+
   const indexColumns = sql.csv(
     Array.map(
       columns,
@@ -35,6 +36,7 @@ const createUniqueIndex = Effect.fnUntraced(function* ({
   readonly columns: ReadonlyArray<string>;
 }) {
   const indexName = `${table}_${Array.join(columns, '_')}_uniqueidx`;
+
   const indexColumns = sql.csv(
     Array.map(
       columns,
@@ -60,6 +62,7 @@ const createUpdatedAtTrigger = Effect.fnUntraced(function* ({
   readonly columns: ReadonlyArray<string>;
 }) {
   const triggerName = `${table}_updatedAt_trigger`;
+
   const updateColumns = pipe(
     Array.map(
       columns,

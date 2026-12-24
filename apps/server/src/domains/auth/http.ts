@@ -31,18 +31,22 @@ export const AuthLayerNoDeps = Layer.effect(
             Match.literalsExhaustive({
               debug: () => {
                 runtime(Effect.logDebug(message, args));
+
                 return void 0;
               },
               info: () => {
                 runtime(Effect.logInfo(message, args));
+
                 return void 0;
               },
               warn: () => {
                 runtime(Effect.logWarning(message, args));
+
                 return void 0;
               },
               error: () => {
                 runtime(Effect.logError(message, args));
+
                 return void 0;
               },
             })
@@ -77,6 +81,7 @@ export const AuthMiddlewareLayerNoDeps = Layer.effect(
     return AuthMiddleware.of(
       Effect.fnUntraced(function* (httpEffect) {
         const { headers } = yield* HttpServerRequest.HttpServerRequest;
+
         const session = yield* auth.api.getSession({ headers }).pipe(
           Effect.catchReasons(
             'AuthError',

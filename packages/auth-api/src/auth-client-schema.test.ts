@@ -8,15 +8,18 @@ describe('AuthClientSchema.request', () => {
   it('encodes domain input and decodes results on each execution', async () => {
     const inputs: Array<string> = [];
     const signals: Array<AbortSignal> = [];
+
     const request = AuthClientSchema.request({
       Request: Schema.FiniteFromString,
       Result: Schema.FiniteFromString,
       execute: async ({ request: input, signal }) => {
         inputs.push(input);
         signals.push(signal);
+
         return { data: '42', error: null };
       },
     });
+
     const effect = request(12);
     expect(inputs).toEqual([]);
     expect(await Effect.runPromise(effect)).toBe(42);
@@ -32,15 +35,18 @@ describe('AuthClientSchema.request', () => {
       const services = yield* Effect.context();
       const runPromise = Effect.runPromiseWith(services);
       const started = yield* Deferred.make<AbortSignal>();
+
       const request = AuthClientSchema.request({
         Request: Schema.Void,
         Result: Schema.String,
         execute: async ({ signal }) => {
           const pending = runPromise(Effect.never, { signal });
           Deferred.doneUnsafe(started, Effect.succeed(signal));
+
           return pending;
         },
       });
+
       const fiber = yield* request().pipe(Effect.forkChild);
       const signal = yield* Deferred.await(started);
       expect(signal.aborted).toBe(false);
@@ -54,14 +60,17 @@ describe('AuthClientSchema.request', () => {
 
   it('rejects invalid domain input without executing the request', async () => {
     let executed = false;
+
     const request = AuthClientSchema.request({
       Request: Schema.FiniteFromString.check(Schema.isGreaterThan(0)),
       Result: Schema.String,
       execute: async () => {
         executed = true;
+
         return { data: 'ok', error: null };
       },
     });
+
     expect(await Effect.runPromise(Effect.flip(request(-1)))).toMatchObject({
       _tag: 'AuthError',
       reason: { _tag: 'InvalidAuthInputError' },
@@ -102,6 +111,7 @@ describe('AuthClientSchema.request', () => {
         Result: Schema.String,
         execute,
       });
+
       expect(await Effect.runPromise(Effect.flip(request()))).toMatchObject({
         _tag: 'AuthError',
         reason,

@@ -32,6 +32,7 @@ export const request = <Request extends Schema.Constraint, Result extends Schema
       const encoded = yield* encode(input).pipe(
         Effect.catchTag('SchemaError', () => InvalidAuthInputError.make())
       );
+
       const result = yield* Effect.tryPromise({
         try: async (signal) =>
           execute({

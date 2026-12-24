@@ -74,9 +74,11 @@ const createServerAuthClient = (config: {
                 create: {
                   before: async (user) => {
                     const userCount = await ctx.internalAdapter.countTotalUsers();
+
                     if (userCount === 0) {
                       return { data: { ...user, role: 'admin' } };
                     }
+
                     return { data: user };
                   },
                 },

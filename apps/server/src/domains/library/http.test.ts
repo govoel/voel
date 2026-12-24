@@ -68,8 +68,10 @@ const createInput = (
     pluginId === 'builtin:local' ? { roots: [] } : { root: '/initial' }
   ),
 });
+
 const createRecord = (...args: Parameters<typeof createInput>) => {
   const request = createInput(...args);
+
   return {
     ...request,
     storagePluginSettings: StoragePluginSettingsPersisted.make(
@@ -77,8 +79,10 @@ const createRecord = (...args: Parameters<typeof createInput>) => {
     ),
   };
 };
+
 const makeClient = Effect.gen(function* () {
   const auth = yield* makeAuthedClient({ username: 'libraryadmin', role: 'admin' });
+
   return yield* HttpApiTest.groups(Api, ['library']).pipe(Effect.provide(auth.layer));
 });
 
@@ -87,15 +91,18 @@ it.layer(testLayer)('library lifecycle', (iit) => {
     'round-trips local directory lists through the settings editor and persisted settings',
     Effect.fnUntraced(function* () {
       const client = yield* makeClient;
+
       const input = {
         ...createInput('Local directories'),
         storagePluginSettings: StoragePluginSettingsInput.make({
           roots: ['/books/../audio', '/audio/./', '/movies'],
         }),
       };
+
       const draft = yield* client.library.getStoragePluginSettingsForms({
         payload: { id: Option.none(), storagePluginId: input.storagePluginId },
       });
+
       expect(draft).toMatchObject({
         audiobook: [{ kind: 'TextListField', name: 'roots', initialValue: [] }],
         movie: [{ kind: 'TextListField', name: 'roots', initialValue: [] }],
@@ -136,6 +143,7 @@ it.layer(testLayer)('library lifecycle', (iit) => {
       const library = { id: record.id };
       const initial = yield* client.library.get({ params: library });
       expect(initial.storagePluginHealth).toEqual({ status: 'unknown' });
+
       const formError = yield* client.library
         .getStoragePluginSettingsForms({
           payload: {
@@ -144,6 +152,7 @@ it.layer(testLayer)('library lifecycle', (iit) => {
           },
         })
         .pipe(Effect.flip);
+
       expect(formError).toMatchObject({ _tag: 'PluginLoadError' });
       const failed = yield* client.library.get({ params: library });
       expect(failed.storagePluginHealth).toMatchObject({
@@ -163,6 +172,7 @@ it.layer(testLayer)('library lifecycle', (iit) => {
       yield* client.library.update({ params: library, payload });
       const healthy = yield* client.library.get({ params: library });
       expect(healthy.storagePluginHealth).toEqual({ status: 'healthy' });
+
       const rejected = yield* client.library
         .update({
           params: library,
@@ -172,6 +182,7 @@ it.layer(testLayer)('library lifecycle', (iit) => {
           },
         })
         .pipe(Effect.flip);
+
       expect(rejected).toMatchObject({ _tag: 'StoragePluginInvalidSettingsError' });
       const after = yield* client.library.get({ params: library });
       expect(after).toEqual(healthy);
@@ -184,10 +195,12 @@ it.layer(testLayer)('library lifecycle', (iit) => {
       const client = yield* makeClient;
       const fixture = yield* PluginFixture;
       const config = yield* ApiConfig;
+
       const contender = yield* TursoClient.make({
         filename: config.db.libraryFilename,
         busyTimeout: 0,
       });
+
       const input = createInput('Locked aggregate', 'npm:test');
       const library = yield* client.library.create({ payload: input });
       const before = yield* client.library.get({ params: library });
@@ -207,16 +220,20 @@ it.layer(testLayer)('library lifecycle', (iit) => {
         metadata.name === 'Replacement aggregate'
           ? settingsStarted.open.pipe(Effect.andThen(settingsRelease.await))
           : Effect.void;
+
       const payload = {
         ...input,
         name: Library.fields.name.make('Replacement aggregate'),
         type: Library.fields.type.make('show'),
         storagePluginSettings: StoragePluginSettingsInput.make({ root: '/replacement' }),
       };
+
       const pending = yield* client.library
         .update({ params: library, payload })
         .pipe(Effect.forkChild);
+
       yield* settingsStarted.await;
+
       const error = yield* contender`
          update library
          set
@@ -224,6 +241,7 @@ it.layer(testLayer)('library lifecycle', (iit) => {
          where
            id = ${library.id}
        `.pipe(Effect.flip);
+
       expect(error).toMatchObject({ _tag: 'SqlError', reason: { _tag: 'LockTimeoutError' } });
       const current = yield* client.library.get({ params: library });
       expect(current).toEqual(before);
@@ -245,10 +263,12 @@ it.layer(testLayer)('library lifecycle', (iit) => {
       const client = yield* makeClient;
       const { drainScheduler } = yield* TestScheduler;
       const fixture = yield* PluginFixture;
+
       const payload = {
         ...createInput('Background retirement', 'npm:test'),
         storagePluginSettings: StoragePluginSettingsInput.make({ root: '/background' }),
       };
+
       const library = yield* client.library.create({ payload });
       const repository = yield* LibraryRepository;
       const stores = yield* StoragePluginMap;
@@ -282,14 +302,17 @@ it.layer(testLayer)('library lifecycle', (iit) => {
           payload: { ...payload, name: Library.fields.name.make('Background renamed') },
         })
       );
+
       expect(response).toEqual(library);
       yield* drainScheduler;
       expect(started.isOpen()).toBe(true);
       expect(finished.isOpen()).toBe(false);
       expect((yield* client.library.get({ params: library })).name).toBe('Background renamed');
+
       const forms = yield* client.library.getStoragePluginSettingsForms({
         payload: { id: Option.some(library.id), storagePluginId: payload.storagePluginId },
       });
+
       expect(forms.movie).toMatchObject([{ initialValue: '/background' }]);
       yield* release.open;
       yield* finished.await;
@@ -300,12 +323,15 @@ it.layer(testLayer)('library lifecycle', (iit) => {
     'rejects invalid local directories without persisting any proposed field',
     Effect.fnUntraced(function* () {
       const client = yield* makeClient;
+
       const input = {
         ...createInput('Directory validation'),
         storagePluginSettings: StoragePluginSettingsInput.make({ roots: ['/original'] }),
       };
+
       const library = yield* client.library.create({ payload: input });
       const before = yield* client.library.get({ params: library });
+
       const error = yield* client.library
         .update({
           params: library,
@@ -319,6 +345,7 @@ it.layer(testLayer)('library lifecycle', (iit) => {
           },
         })
         .pipe(Effect.flip);
+
       expect(error).toMatchObject({
         _tag: 'StoragePluginInvalidSettingsError',
       });
@@ -332,9 +359,11 @@ it.layer(testLayer)('library lifecycle', (iit) => {
     Effect.fnUntraced(function* () {
       const client = yield* makeClient;
       const sql = yield* LibraryDatabase;
+
       const library = yield* client.library.create({
         payload: { ...createInput('Delete cascade') },
       });
+
       yield* sql`
         insert into
           "mediaFile" (location, "durationMs")
@@ -369,6 +398,7 @@ it.layer(testLayer)('library lifecycle', (iit) => {
           where
             "libraryId" = ${library.id}
         `;
+
       expect(rows2).toEqual([{ matchFailureReason: 'unmatched', customOrder: 0 }]);
       yield* client.library.delete({ params: library });
 
@@ -380,7 +410,9 @@ it.layer(testLayer)('library lifecycle', (iit) => {
           where
             "libraryId" = ${library.id}
         `;
+
       expect(rows4).toEqual([]);
+
       const rows5 = yield* sql`
           select
             location
@@ -389,6 +421,7 @@ it.layer(testLayer)('library lifecycle', (iit) => {
           where
             location = '/shared'
         `;
+
       expect(rows5).toEqual([{ location: '/shared' }]);
       const resultValueError = yield* client.library.get({ params: library }).pipe(Effect.flip);
       expect(resultValueError).toMatchObject({
@@ -406,9 +439,11 @@ it.layer(testLayer)('library lifecycle', (iit) => {
       const firstRecord = yield* repository.create(createRecord('Page first'));
       const first = { id: firstRecord.id };
       yield* repository.create(createRecord('Page second'));
+
       const page = yield* client.library.list({
         query: { cursor: Option.some(marker.id), limit: 1 },
       });
+
       expect(
         Array.map(page.items, ({ name, storagePluginStatus }) => ({ name, storagePluginStatus }))
       ).toEqual([{ name: 'Page first', storagePluginStatus: 'healthy' }]);
@@ -428,8 +463,10 @@ const makeWireTransport = Effect.fnUntraced(function* (
   const headers = Option.isSome(user)
     ? (yield* makeAuthedClient(user.value)).headers
     : Headers.empty;
+
   const app = yield* HttpRouter.toHttpEffect(ApiRoutesLayerNoDeps);
   const handler = HttpEffect.toWebHandler(app);
+
   const http = HttpClient.make((request, _url, signal) =>
     HttpClientRequest.toWeb(request, { signal }).pipe(
       Effect.flatMap((webRequest) => Effect.promise(async () => handler(webRequest))),
@@ -437,6 +474,7 @@ const makeWireTransport = Effect.fnUntraced(function* (
       Effect.orDie
     )
   ).pipe(HttpClient.mapRequest(HttpClientRequest.setHeaders(headers)));
+
   const client = yield* HttpApiClient.makeWith(Api, {
     httpClient: http,
     baseUrl: 'http://localhost',
@@ -445,6 +483,7 @@ const makeWireTransport = Effect.fnUntraced(function* (
       HttpApiMiddleware.layerClient(AuthMiddleware, ({ next, request }) => next(request))
     )
   );
+
   return { client, http, handler, headers };
 });
 
@@ -455,9 +494,11 @@ it.layer(wireTestLayer)('library HTTP transport', (iit) => {
       const { client, http } = yield* makeWireTransport(
         Option.some({ username: 'wire_version_draft', role: 'admin' })
       );
+
       const input = createInput('Plugin version draft', 'npm:test@1');
       const library = yield* client.library.create({ payload: input });
       const before = yield* client.library.get({ params: library });
+
       for (const pluginId of ['npm:test@1', 'npm:test@2'] as const) {
         const forms = yield* client.library.getStoragePluginSettingsForms({
           payload: {
@@ -465,8 +506,10 @@ it.layer(wireTestLayer)('library HTTP transport', (iit) => {
             storagePluginId: Library.fields.storagePluginId.make(pluginId),
           },
         });
+
         expect(forms.audiobook).toMatchObject([{ label: 'Root', initialValue: '/initial' }]);
       }
+
       const afterPreview = yield* client.library.get({ params: library });
       expect(afterPreview).toEqual(before);
       yield* client.library.update({
@@ -477,14 +520,17 @@ it.layer(wireTestLayer)('library HTTP transport', (iit) => {
           storagePluginSettings: StoragePluginSettingsInput.make({ root: '/updated' }),
         },
       });
+
       const updatedForms = yield* client.library.getStoragePluginSettingsForms({
         payload: {
           id: Option.some(library.id),
           storagePluginId: Library.fields.storagePluginId.make('npm:test@2'),
         },
       });
+
       expect(updatedForms.audiobook).toMatchObject([{ label: 'Root', initialValue: '/updated' }]);
       yield* client.library.delete({ params: library });
+
       const missing = yield* http.execute(
         HttpClientRequest.post(
           'http://localhost/api/libraries/plugins/storage/settings-forms'
@@ -495,6 +541,7 @@ it.layer(wireTestLayer)('library HTTP transport', (iit) => {
           })
         )
       );
+
       expect(missing.status).toBe(404);
       const missingBody = yield* missing.json;
       expect(missingBody).toMatchObject({ _tag: 'LibraryNotFoundError', id: library.id });
@@ -507,11 +554,15 @@ it.layer(wireTestLayer)('library HTTP transport', (iit) => {
       const { client } = yield* makeWireTransport(
         Option.some({ username: 'wire_draft', role: 'admin' })
       );
+
       const input = createInput('Draft HTTP', 'npm:test');
+
       const draftForms = yield* client.library.getStoragePluginSettingsForms({
         payload: { id: Option.none(), storagePluginId: input.storagePluginId },
       });
+
       expect(draftForms.movie).toMatchObject([{ label: 'Root', initialValue: '' }]);
+
       for (const payload of [
         { ...input, storagePluginSettings: StoragePluginSettingsInput.make({ root: 123 }) },
         { ...input, storagePluginSettings: StoragePluginSettingsInput.make({}) },
@@ -527,9 +578,11 @@ it.layer(wireTestLayer)('library HTTP transport', (iit) => {
           )
         ).toBe(false);
       }
+
       const created = yield* client.library.create({
         payload: { ...input },
       });
+
       const library = yield* client.library.get({ params: created });
       expect(library).toMatchObject({
         storagePluginSettings: { prefix: '/initial' },
@@ -544,27 +597,33 @@ it.layer(wireTestLayer)('library HTTP transport', (iit) => {
       const { client, http } = yield* makeWireTransport(
         Option.some({ username: 'wire_replace', role: 'admin' })
       );
+
       const initial = { ...createInput('Original HTTP aggregate') };
       const library = yield* client.library.create({ payload: initial });
       const before = yield* client.library.get({ params: library });
+
       const partial = yield* http.execute(
         HttpClientRequest.put(`http://localhost/api/libraries/${library.id}`).pipe(
           HttpClientRequest.bodyJsonUnsafe({ name: 'Partial' })
         )
       );
+
       expect(partial.status).toBe(400);
       const unchanged = yield* client.library.get({ params: library });
       expect(unchanged).toEqual(before);
+
       const payload = {
         ...createInput('Replaced HTTP aggregate', 'npm:test'),
         type: Library.fields.type.make('audiobook'),
         storagePluginSettings: StoragePluginSettingsInput.make({ root: ' /settings ' }),
       };
+
       const response = yield* http.execute(
         HttpClientRequest.put(`http://localhost/api/libraries/${library.id}`).pipe(
           HttpClientRequest.bodyJsonUnsafe(payload)
         )
       );
+
       expect(response.status).toBe(200);
       const result = yield* response.json;
       expect(result).toEqual(library);
@@ -583,20 +642,24 @@ it.layer(wireTestLayer)('library HTTP transport', (iit) => {
         client.library.create({ payload: createInput('Reserved HTTP name') }),
         (created) => client.library.delete({ params: created }).pipe(Effect.orDie)
       );
+
       const conflict = yield* http.execute(
         HttpClientRequest.put(`http://localhost/api/libraries/${library.id}`).pipe(
           HttpClientRequest.bodyJsonUnsafe({ ...payload, name: 'Reserved HTTP name' })
         )
       );
+
       expect(conflict.status).toBe(409);
       const afterConflict = yield* client.library.get({ params: library });
       expect(afterConflict).toEqual(repeated);
       yield* client.library.delete({ params: library });
+
       const missing = yield* http.execute(
         HttpClientRequest.put(`http://localhost/api/libraries/${library.id}`).pipe(
           HttpClientRequest.bodyJsonUnsafe(payload)
         )
       );
+
       expect(missing.status).toBe(404);
     })
   );
@@ -608,13 +671,16 @@ it.layer(wireTestLayer)('library HTTP transport', (iit) => {
         const { client, handler, headers } = yield* makeWireTransport(
           Option.some({ username: 'wire_cancellation', role: 'admin' })
         );
+
         const fixture = yield* PluginFixture;
+
         const library = yield* Effect.acquireRelease(
           client.library.create({
             payload: createInput(`HTTP ${scenario}`, 'npm:test'),
           }),
           (created) => client.library.delete({ params: created }).pipe(Effect.orDie)
         );
+
         const started = yield* Latch.make();
         const interrupted = yield* Latch.make();
         const finalized = yield* Latch.make();
@@ -641,13 +707,16 @@ it.layer(wireTestLayer)('library HTTP transport', (iit) => {
                 () => finalized.open.pipe(Effect.asVoid)
               )
             : Effect.void;
+
         const payload = {
           ...createInput(`HTTP ${scenario}`, 'npm:test'),
           type: Library.fields.type.make('show'),
           storagePluginSettings: StoragePluginSettingsInput.make({ root: '/cancelled' }),
         };
+
         // oxlint-disable-next-line effecttsgo/abort-controller-in-effect -- model a caller-owned signal independent of Effect interruption
         const controller = new AbortController();
+
         const request = yield* (
           scenario === 'client interruption'
             ? client.library.update({ params: library, payload })
@@ -661,12 +730,15 @@ it.layer(wireTestLayer)('library HTTP transport', (iit) => {
                 Effect.flatMap((webRequest) => Effect.promise(async () => handler(webRequest)))
               )
         ).pipe(Effect.forkChild);
+
         yield* started.await;
+
         if (scenario === 'request abort') {
           controller.abort();
         } else {
           yield* Fiber.interrupt(request);
         }
+
         yield* interrupted.await;
         yield* finalized.await;
         expect((yield* client.library.get({ params: library })).storagePluginSettings).toEqual({
@@ -683,16 +755,21 @@ it.layer(wireTestLayer)('library HTTP transport', (iit) => {
       const { client } = yield* makeWireTransport(
         Option.some({ username: 'wire_incompatible_settings', role: 'admin' })
       );
+
       const repository = yield* LibraryRepository;
+
       const input = {
         ...createInput('Incompatible local settings'),
         storagePluginSettings: StoragePluginSettingsInput.make({ roots: ['/replacement'] }),
       };
+
       const original = StoragePluginSettingsPersisted.make({ prefix: '/another-plugin' });
       const library = yield* repository.create({ ...input, storagePluginSettings: original });
+
       const forms = yield* client.library.getStoragePluginSettingsForms({
         payload: { id: Option.some(library.id), storagePluginId: input.storagePluginId },
       });
+
       expect(forms.movie).toMatchObject([{ name: 'roots', initialValue: [] }]);
       const afterPreview = yield* repository.getById(library);
       expect(afterPreview).toEqual(library);
@@ -709,12 +786,15 @@ it.layer(wireTestLayer)('library HTTP transport', (iit) => {
       const { client, http } = yield* makeWireTransport(
         Option.some({ username: 'wire_unsupported_type', role: 'admin' })
       );
+
       const fixture = yield* PluginFixture;
       const input = createInput('Unsupported type', 'npm:test');
+
       const library = yield* Effect.acquireRelease(
         client.library.create({ payload: input }),
         (created) => client.library.delete({ params: created }).pipe(Effect.orDie)
       );
+
       const before = yield* client.library.get({ params: library });
       const { supportedTypes, beforeDecode } = fixture.controls;
       yield* Effect.addFinalizer(() =>
@@ -728,25 +808,31 @@ it.layer(wireTestLayer)('library HTTP transport', (iit) => {
         Effect.sync(() => {
           decoded += 1;
         });
+
       const forms = yield* client.library.getStoragePluginSettingsForms({
         payload: { id: Option.none(), storagePluginId: input.storagePluginId },
       });
+
       expect(forms).toMatchObject({ movie: [{ name: 'root' }] });
       expect(forms.show).toBeUndefined();
       const payload = { ...input, type: Library.fields.type.make('show') };
+
       const createError = yield* client.library
         .create({ payload: { ...payload, name: Library.fields.name.make('Unsupported create') } })
         .pipe(Effect.flip);
+
       expect(createError).toMatchObject({
         _tag: 'StoragePluginUnsupportedMediaTypeError',
         storagePluginId: input.storagePluginId,
         type: 'show',
       });
+
       const response = yield* http.execute(
         HttpClientRequest.put(`http://localhost/api/libraries/${library.id}`).pipe(
           HttpClientRequest.bodyJsonUnsafe(payload)
         )
       );
+
       expect(response.status).toBe(422);
       const body = yield* response.json;
       expect(body).toEqual({
@@ -774,11 +860,14 @@ it.layer(wireTestLayer)('library HTTP transport', (iit) => {
       const { client, http } = yield* makeWireTransport(
         Option.some({ username: 'wire_settings', role: 'admin' })
       );
+
       const fixture = yield* PluginFixture;
       const payload = createInput(`HTTP settings ${scenario}`, 'npm:test');
+
       const library = yield* Effect.acquireRelease(client.library.create({ payload }), (created) =>
         client.library.delete({ params: created }).pipe(Effect.orDie)
       );
+
       const before = yield* client.library.get({ params: library });
       const { settingsError } = fixture.controls;
       yield* Effect.addFinalizer(() =>
@@ -787,11 +876,14 @@ it.layer(wireTestLayer)('library HTTP transport', (iit) => {
         })
       );
       fixture.controls.settingsError = scenario === 'operational PUT';
+
       const input = StoragePluginSettingsInput.make({
         root:
           scenario === 'invalid submission' ? { secret: 'submitted-settings-secret' } : '/updated',
       });
+
       const path = `http://localhost/api/libraries/${library.id}`;
+
       const response = yield* http.execute(
         HttpClientRequest.put(path).pipe(
           HttpClientRequest.bodyJsonUnsafe({
@@ -802,6 +894,7 @@ it.layer(wireTestLayer)('library HTTP transport', (iit) => {
           })
         )
       );
+
       expect(response.status).toBe(status);
       const body = yield* response.json;
       expect(body).toEqual({ _tag: tag, message });
@@ -816,13 +909,16 @@ it.layer(wireTestLayer)('library HTTP transport', (iit) => {
       const { client, http } = yield* makeWireTransport(
         Option.some({ username: 'wire_malformed_settings', role: 'admin' })
       );
+
       const fixture = yield* PluginFixture;
+
       const library = yield* Effect.acquireRelease(
         client.library.create({
           payload: createInput(`HTTP settings ${scenario}`, 'npm:test'),
         }),
         (created) => client.library.delete({ params: created }).pipe(Effect.orDie)
       );
+
       const before = yield* client.library.get({ params: library });
       const { invalidForm, invalidPersisted } = fixture.controls;
       yield* Effect.addFinalizer(() =>
@@ -833,6 +929,7 @@ it.layer(wireTestLayer)('library HTTP transport', (iit) => {
       fixture.controls.invalidForm = scenario === 'malformed form output';
       fixture.controls.invalidPersisted = scenario === 'malformed persisted output';
       const path = `http://localhost/api/libraries/${library.id}`;
+
       const response = yield* http.execute(
         scenario === 'malformed form output'
           ? HttpClientRequest.post(
@@ -849,6 +946,7 @@ it.layer(wireTestLayer)('library HTTP transport', (iit) => {
               })
             )
       );
+
       expect(response.status).toBe(500);
       const text = yield* response.text;
       expect(text).toBe('');
@@ -863,6 +961,7 @@ it.layer(wireTestLayer)('library HTTP transport', (iit) => {
       const { client } = yield* makeWireTransport(
         Option.some({ username: 'wire_admin', role: 'admin' })
       );
+
       const library = yield* client.library.create({ payload: createInput('HTTP library') });
       const get = yield* client.library.get({ params: library, responseMode: 'response-only' });
       expect(get.headers['content-type']).toContain('application/json');
@@ -872,24 +971,29 @@ it.layer(wireTestLayer)('library HTTP transport', (iit) => {
         storagePluginSettings: { roots: [] },
         storagePluginHealth: { status: 'healthy' },
       });
+
       const list = yield* client.library.list({
         query: { cursor: Option.none(), limit: 1 },
         responseMode: 'response-only',
       });
+
       const json2 = yield* list.json;
       expect(json2).toEqual({
         items: [expect.objectContaining({ ...library, storagePluginSettings: { roots: [] } })],
         nextCursor: { _tag: 'None' },
       });
+
       for (let attempt = 0; attempt < 2; attempt += 1) {
         const deleted = yield* client.library.delete({
           params: library,
           responseMode: 'response-only',
         });
+
         expect(deleted.status).toBe(204);
         const text = yield* deleted.text;
         expect(text).toBe('');
       }
+
       const missing = yield* client.library.get({ params: library }).pipe(Effect.flip);
       expect(missing).toMatchObject({ _tag: 'LibraryNotFoundError', ...library });
     })
@@ -901,6 +1005,7 @@ it.layer(wireTestLayer)('library HTTP transport', (iit) => {
       const { http } = yield* makeWireTransport(
         Option.some({ username: 'wire_validation', role: 'admin' })
       );
+
       for (const path of [
         '/api/libraries/not-an-id',
         '/api/libraries/-1',
@@ -924,6 +1029,7 @@ it.layer(wireTestLayer)('library HTTP transport', (iit) => {
     'enforces HTTP authentication and admin access (%s)',
     Effect.fnUntraced(function* ([user, status, tag]) {
       const { http } = yield* makeWireTransport(user);
+
       for (const request of [
         HttpClientRequest.get('http://localhost/api/libraries?limit=1'),
         HttpClientRequest.post('http://localhost/api/libraries').pipe(

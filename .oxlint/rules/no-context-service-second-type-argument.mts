@@ -17,6 +17,7 @@ export const noContextServiceSecondTypeArgumentRule = defineRule({
       }
 
       const secondTypeArgument = node.typeArguments?.params[1];
+
       if (secondTypeArgument !== void 0) {
         context.report({
           message:

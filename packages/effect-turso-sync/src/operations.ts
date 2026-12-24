@@ -21,6 +21,7 @@ export const makeSyncOperations = Effect.fnUntraced(function* <R>({
           // Native promises cannot simply be abandoned. Keep the worker alive while
           // interruption aborts credential acquisition, then drain it before unlocking.
           const worker = yield* Effect.forkChild(operation, { uninterruptible: true });
+
           return yield* restore(Fiber.join(worker)).pipe(
             Effect.onInterrupt(() =>
               Scope.close(scope, Exit.void).pipe(Effect.andThen(Fiber.await(worker)), Effect.asVoid)

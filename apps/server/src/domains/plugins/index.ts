@@ -41,11 +41,13 @@ export class PluginModuleMap extends Context.Service<PluginModuleMap>()(
                 }
               )
             );
+
             if (exitCode !== 0) {
               return yield* PluginLoadError.make({ message: 'Failed to install or load plugin' });
             }
 
             const resolved = yield* resolver.resolve({ specifier: 'plugin/index', directory });
+
             return yield* Effect.tryPromise({
               try: async (): Promise<unknown> => import(resolved),
               catch: () => PluginLoadError.make({ message: 'Failed to install or load plugin' }),

@@ -124,6 +124,7 @@ export class AuthClient extends Context.Service<AuthClient>()('@repo/auth-api/cl
             }
 
             const session = Option.fromNullishOr(state.data);
+
             if (Option.isNone(session)) {
               return AsyncResult.success(Option.none());
             }
@@ -191,9 +192,11 @@ export class AuthClient extends Context.Service<AuthClient>()('@repo/auth-api/cl
           execute: async ({ request: { userId, username, ...data }, signal }) => {
             const current = await client.admin.getUser({ query: { id: userId } }, { signal });
             signal.throwIfAborted();
+
             if (current.error !== null) {
               return current;
             }
+
             // Better Auth's username hook checks the acting admin rather than the target.
             // Only send a username when it changes, including on retries of the same update.
             return client.admin.updateUser(

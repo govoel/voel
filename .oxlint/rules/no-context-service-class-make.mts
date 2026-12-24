@@ -17,6 +17,7 @@ export const noContextServiceClassMakeRule = defineRule({
       }
 
       const analysis = analyzeSuperclass(node.superClass);
+
       if (Option.isNone(analysis) || analysis.value.constructorName !== 'Context.Service') {
         return;
       }

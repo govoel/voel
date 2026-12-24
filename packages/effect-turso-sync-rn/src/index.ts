@@ -24,6 +24,7 @@ import type { TursoSyncClientOptions } from '@repo/effect-turso-sync';
 import { makeSyncOperations } from '@repo/effect-turso-sync/operations';
 
 const ATTR_DB_SYSTEM_NAME = 'db.system.name';
+
 const MAX_BUSY_TIMEOUT = 2_147_483_647;
 
 const mapConnectionError = (cause: unknown) => {
@@ -31,6 +32,7 @@ const mapConnectionError = (cause: unknown) => {
     message: 'Failed to connect to database',
     operation: 'connect',
   });
+
   return SqlError.SqlError.make({
     reason: Match.value(reason).pipe(
       Match.tag('UnknownError', ({ cause: unknownCause, message, operation }) =>
@@ -51,6 +53,7 @@ export class TursoSyncClient extends CoreTursoSyncClient {
     const { Database } = yield* Effect.promise(
       async () => import('@tursodatabase/sync-react-native')
     );
+
     const compiler = Statement.makeCompilerSqlite();
     const sync = yield* makeSyncOperations({ authToken });
 
@@ -69,6 +72,7 @@ export class TursoSyncClient extends CoreTursoSyncClient {
             database.close();
           })
       );
+
       yield* sync.withSyncOperation(
         Effect.tryPromise({
           try: async () => db.connect(),
@@ -80,6 +84,7 @@ export class TursoSyncClient extends CoreTursoSyncClient {
         minimum: 0,
         maximum: MAX_BUSY_TIMEOUT,
       });
+
       yield* Effect.tryPromise({
         try: async () => db.exec(`PRAGMA busy_timeout = ${busyTimeoutMillis}`),
         catch: (cause) =>
@@ -126,6 +131,7 @@ export class TursoSyncClient extends CoreTursoSyncClient {
           : prepareCache.pipe(ScopedCache.get(sql), Effect.flatMap(execute));
 
       const operationSemaphore = yield* Semaphore.make(1);
+
       const run = ({
         sql,
         params,
@@ -167,6 +173,7 @@ export class TursoSyncClient extends CoreTursoSyncClient {
                 // SAFETY: Turso checks each bound value at runtime and throws on unsupported types.
                 // oxlint-disable-next-line typescript/no-unsafe-type-assertion
                 const bindParams = [...params] as BindParams;
+
                 return statement.columnCount() > 0
                   ? statement.all(bindParams)
                   : statement.run(bindParams);
@@ -220,6 +227,7 @@ export class TursoSyncClient extends CoreTursoSyncClient {
               Effect.uninterruptible,
               Semaphore.withPermit(operationSemaphore)
             );
+
             return transformRows !== void 0 ? Effect.map(rows, transformRows) : rows;
           },
           executeRaw(sql, params) {
@@ -236,6 +244,7 @@ export class TursoSyncClient extends CoreTursoSyncClient {
               Effect.uninterruptible,
               Semaphore.withPermit(operationSemaphore)
             );
+
             return transformRows !== void 0 ? Effect.map(rows, transformRows) : rows;
           },
           executeStream(_sql, _params) {
@@ -245,10 +254,12 @@ export class TursoSyncClient extends CoreTursoSyncClient {
             return Effect.suspend(() => {
               const nested = db.inTransaction;
               const savepoint = 'effect_turso_batch';
+
               const rollback = Effect.suspend(() => {
                 if (!db.inTransaction) {
                   return Effect.void;
                 }
+
                 return nested
                   ? run({
                       sql: `ROLLBACK TO SAVEPOINT ${savepoint}`,
@@ -261,6 +272,7 @@ export class TursoSyncClient extends CoreTursoSyncClient {
                     )
                   : run({ sql: 'ROLLBACK', params: [], unprepared: true });
               });
+
               return run({
                 sql: nested ? `SAVEPOINT ${savepoint}` : 'BEGIN IMMEDIATE',
                 params: [],
@@ -288,6 +300,7 @@ export class TursoSyncClient extends CoreTursoSyncClient {
     });
 
     const { connection, db } = yield* makeConnection;
+
     const { acquirer, borrower, transactionAcquirer, onCommitFailure, isTransaction } =
       SqlClient.makeSqliteAcquirers({
         connection: Effect.succeed(connection),
@@ -345,7 +358,9 @@ const classifyTursoError = (cause: unknown, options: { message?: string; operati
     message: options.message,
     operation: options.operation,
   };
+
   let text = '';
+
   if (Predicate.hasProperty(cause, 'message') && Predicate.isString(cause.message)) {
     text = cause.message;
   }
@@ -356,15 +371,19 @@ const classifyTursoError = (cause: unknown, options: { message?: string; operati
       constraint: uniqueConstraintFromMessage(text),
     });
   }
+
   if (pipe(text, String.includes('constraint failed'))) {
     return SqlError.ConstraintError.make(props);
   }
+
   if (pipe(text, String.includes('syntax error')) || pipe(text, String.includes('Parse error'))) {
     return SqlError.SqlSyntaxError.make(props);
   }
+
   if (pipe(text, String.includes('is locked')) || pipe(text, String.includes('database is busy'))) {
     return SqlError.LockTimeoutError.make(props);
   }
+
   if (
     pipe(text, String.includes('failed to open database')) ||
     pipe(text, String.includes('unable to open database')) ||
@@ -379,9 +398,12 @@ const classifyTursoError = (cause: unknown, options: { message?: string; operati
 const uniqueConstraintFromMessage = (message: string) => {
   const prefix = 'UNIQUE constraint failed:';
   const index = pipe(message, String.indexOf(prefix));
+
   if (Option.isNone(index)) {
     return 'unknown';
   }
+
   const constraint = pipe(message, String.slice(index.value + prefix.length), String.trim);
+
   return constraint.length > 0 ? constraint : 'unknown';
 };

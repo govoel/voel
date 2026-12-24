@@ -42,12 +42,14 @@ export class LibraryService extends Context.Service<LibraryService>()(
             errors: Result.isFailure(store) ? [editor.failure, store.failure] : [editor.failure],
           } as const satisfies typeof StoragePluginHealth.Type;
         }
+
         if (Result.isFailure(store)) {
           return {
             status: 'unhealthy',
             errors: [store.failure],
           } as const satisfies typeof StoragePluginHealth.Type;
         }
+
         return {
           status:
             Option.isSome(editor.success) || Option.isSome(store.success) ? 'healthy' : 'unknown',
@@ -68,10 +70,12 @@ export class LibraryService extends Context.Service<LibraryService>()(
       return {
         get: Effect.fnUntraced(function* (request: Pick<Library, 'id'>) {
           const row = yield* repository.getById(request);
+
           return { ...details(row), storagePluginHealth: yield* health(row) };
         }),
         list: Effect.fnUntraced(function* (request: Parameters<typeof repository.list>[0]) {
           const rows = yield* repository.list({ cursor: request.cursor, limit: request.limit + 1 });
+
           const items = yield* Effect.forEach(
             rows.slice(0, request.limit),
             (row) =>
@@ -80,6 +84,7 @@ export class LibraryService extends Context.Service<LibraryService>()(
               ),
             { concurrency: 'unbounded' }
           );
+
           return {
             items,
             nextCursor:
@@ -100,23 +105,28 @@ export class LibraryService extends Context.Service<LibraryService>()(
                 .getById({ id })
                 .pipe(Effect.map((row) => Option.some(row.storageKey.settings))),
           });
+
           const editor = yield* editors.acquire(request.storagePluginId);
+
           return yield* editor.getForm({ current });
         }, Effect.scoped),
         create: Effect.fnUntraced(
           function* (request: typeof Library.jsonCreate.Type) {
             const editor = yield* editors.acquire(request.storagePluginId);
+
             const settings = yield* editor.decodeFormSubmission({
               library: { name: request.name, type: request.type },
               current: Option.none(),
               input: request.storagePluginSettings,
             });
+
             const created = yield* repository.create({
               name: request.name,
               type: request.type,
               storagePluginId: request.storagePluginId,
               storagePluginSettings: settings,
             });
+
             return { id: created.id };
           },
           sql.withTransaction,
@@ -127,16 +137,20 @@ export class LibraryService extends Context.Service<LibraryService>()(
           function* (request: typeof Library.jsonUpdate.Type & Pick<Library, 'id'>) {
             const row = yield* repository.getById({ id: request.id });
             const editor = yield* editors.acquire(request.storagePluginId);
+
             const settings = yield* editor.decodeFormSubmission({
               library: { name: request.name, type: request.type },
               current: Option.some(row.storageKey.settings),
               input: request.storagePluginSettings,
             });
+
             const updated = yield* repository.update({
               ...request,
               storagePluginSettings: settings,
             });
+
             yield* sql.afterCommit(launchStorageRetirement({ id: request.id }));
+
             return { id: updated.id };
           },
           sql.withTransaction,

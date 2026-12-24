@@ -20,10 +20,12 @@ const TestServerLayer = Layer.effectDiscard(
         Layer.provide([ApiConfig.layerTest(), BunPath.layer, Reactivity.layer])
       )
     );
+
     yield* Effect.addFinalizer(() => Effect.promise(dispose));
 
     vi.stubGlobal('fetch', async (input: string | URL | Request, init?: RequestInit) => {
       const request = input instanceof Request ? input : new Request(String(input), init);
+
       return handler(request);
     });
     yield* Effect.addFinalizer(() => Effect.sync(() => vi.unstubAllGlobals()));
@@ -92,6 +94,7 @@ it.describe('auth customizations', () => {
           email: 'test@example.com',
           password: 'password',
         });
+
         expect(response.user.name).toBe('Test User');
         expect(response.user.email).toBe('test@example.com');
         expect(response.user.id).toBeDefined();
@@ -124,6 +127,7 @@ it.describe('auth customizations', () => {
           email: 'test@example.com',
           password: 'password',
         });
+
         expect(response.user.name).toBe('Test User');
         expect(response.user.email).toBe('test@example.com');
         expect(response.user.id).toBeDefined();
@@ -136,6 +140,7 @@ it.describe('auth customizations', () => {
             password: 'password',
           })
           .pipe(Effect.flip);
+
         expect(response2.reason).toMatchObject({
           _tag: 'BetterAuthApiError',
           code: 'EMAIL_PASSWORD_SIGN_UP_DISABLED',
@@ -162,6 +167,7 @@ const authenticatedClient = (token: string) =>
                   onRequest: (context) => {
                     const headers = new Headers(context.headers);
                     headers.set('authorization', `Bearer ${token}`);
+
                     return { ...context, headers };
                   },
                 },
@@ -176,12 +182,14 @@ const setupAdmin = Effect.fnUntraced(function* () {
   const guest = yield* AuthClient.make({
     createClient: () => createAuthClient({ baseURL: 'http://test/', plugins: [] }),
   });
+
   const { token, user } = yield* guest.signUp.email({
     name: 'Admin',
     username: 'admin',
     email: 'admin@example.com',
     password: 'password',
   });
+
   return { guest, admin: yield* authenticatedClient(token), user, token };
 });
 
@@ -200,6 +208,7 @@ it.effect(
     function* () {
       const { admin } = yield* setupAdmin();
       const { user } = yield* createReader(admin);
+
       for (const data of [
         { banned: true },
         { banReason: 'Reason' },
@@ -208,7 +217,9 @@ it.effect(
         const updated = yield* Effect.promise(async () =>
           admin.rawClient.admin.updateUser({ userId: user.id, data })
         );
+
         expect(updated.error).toMatchObject({ status: 403 });
+
         const created = yield* Effect.promise(async () =>
           admin.rawClient.admin.createUser({
             name: 'Blocked',
@@ -217,8 +228,10 @@ it.effect(
             data,
           })
         );
+
         expect(created.error).toMatchObject({ status: 403 });
       }
+
       expect((yield* admin.admin.listUsers({ limit: 10, offset: 0 })).total).toBe(2);
     },
     (effect) => effect.pipe(Effect.provide(TestServerLayer))
@@ -231,12 +244,14 @@ it.effect(
     function* () {
       const { admin, guest } = yield* setupAdmin();
       const { user } = yield* createReader(admin);
+
       const input = {
         userId: user.id,
         name: 'Updated Reader',
         username: 'updatedreader',
         email: 'updated@example.com',
       };
+
       const updated = yield* admin.admin.updateUser(input);
       expect(updated).toMatchObject({
         name: input.name,
@@ -252,10 +267,12 @@ it.effect(
       const extraFields = { ...input, role: 'admin' };
       const invalid = yield* admin.admin.updateUser(extraFields).pipe(Effect.flip);
       expect(invalid.reason._tag).toBe('InvalidAuthInputError');
+
       const signedIn = yield* guest.signIn.username({
         username: input.username,
         password: 'reader-password',
       });
+
       const reader = yield* authenticatedClient(signedIn.token);
       yield* reader.admin.updateUser(input).pipe(Effect.flip);
     },
