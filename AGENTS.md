@@ -6,8 +6,6 @@ This app has not been deployed anywhere and has no users at present. As a result
 
 # Validations
 
-Before the final checks, reread every comment you added and delete any that break the comment rule below.
-
 Run this command after you are done with your changes: `bun turbo run check-types && bun turbo run lint && bun turbo run test && bun run format`.
 
 # Browse library code
