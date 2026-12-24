@@ -8,7 +8,6 @@ import type { EffectModuleNames } from './shared/effect-modules.mts';
 
 type FunctionNode = ESTree.ArrowFunctionExpression | ESTree.Function;
 
-/** The node that holds `node` in place of its wrappers, such as parentheses and type assertions. */
 const outermostWrapper = (node: ESTree.Node) => {
   let current = node;
 
@@ -19,7 +18,6 @@ const outermostWrapper = (node: ESTree.Node) => {
   return current;
 };
 
-/** Whether a synchronous function is called where it is written, so its throws reach the enclosing function. */
 const isImmediatelyInvoked = (fn: FunctionNode) => {
   if (fn.async || fn.generator || fn.type === 'FunctionDeclaration') {
     return false;
@@ -30,7 +28,6 @@ const isImmediatelyInvoked = (fn: FunctionNode) => {
   return call?.type === 'CallExpression' && unwrapNode(call.callee) === fn;
 };
 
-/** Whether `fn` is the generator passed to `Effect.gen`, `Effect.fn`, or `Effect.fnUntraced`. */
 const isEffectGenerator = (fn: FunctionNode, names: EffectModuleNames) => {
   if (fn.type !== 'FunctionExpression' || !fn.generator) {
     return false;
@@ -46,20 +43,21 @@ const isEffectGenerator = (fn: FunctionNode, names: EffectModuleNames) => {
     return false;
   }
 
-  const direct = moduleCallName({ node: call, names, module: 'Effect' });
+  const constructor = moduleCallName({ node: call, names, module: 'Effect' });
 
-  // `Effect.fn('name')(function* () {...})` takes the generator in a second call.
-  const member =
-    direct ?? moduleCallName({ node: unwrapNode(call.callee), names, module: 'Effect' });
+  if (constructor !== null) {
+    return constructor === 'gen' || constructor === 'fn' || constructor === 'fnUntraced';
+  }
 
-  return member === 'fn' || member === 'fnUntraced' || (member === 'gen' && direct !== null);
+  const curriedConstructor = moduleCallName({
+    node: unwrapNode(call.callee),
+    names,
+    module: 'Effect',
+  });
+
+  return curriedConstructor === 'fn' || curriedConstructor === 'fnUntraced';
 };
 
-/**
- * Whether a throw escapes into an Effect generator. A throw belongs to the nearest enclosing function, looking
- * through synchronous functions invoked in place, and does not escape a `try` block that has a `catch` clause.
- * Callbacks that Effect runs, such as those of `Effect.try` and `Effect.sync`, are their own functions.
- */
 const throwsIntoEffectGenerator = (node: ESTree.ThrowStatement, names: EffectModuleNames) => {
   let child: ESTree.Node = node;
   let current: ESTree.Node | null = node.parent;

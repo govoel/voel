@@ -1,7 +1,6 @@
 import type { ESTree, SourceCode } from '@oxlint/plugins';
 import { Array, Option, Predicate, String, pipe } from 'effect';
 
-/** Whether a node only wraps an expression, such as parentheses or a type assertion. */
 export const isWrappedExpression = (
   expression: ESTree.Node
 ): expression is
@@ -30,7 +29,6 @@ export const unwrapExpression = (expression: ESTree.Expression) => {
   return current;
 };
 
-/** Like `unwrapExpression`, for any node. */
 export const unwrapNode = (node: ESTree.Node): ESTree.Node =>
   isWrappedExpression(node) ? unwrapExpression(node) : node;
 

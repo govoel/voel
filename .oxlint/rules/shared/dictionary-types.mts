@@ -19,11 +19,9 @@ export interface TypeEnvironment {
 
 interface Substitution {
   readonly type: ESTree.TSType;
-  /** Where the argument was written, since its own type parameters resolve there. */
-  readonly scope: ResolutionScope;
+  readonly definitionScope: ResolutionScope;
 }
 
-/** A type environment plus the type arguments and aliases on the path to the current type. */
 interface ResolutionScope {
   readonly environment: TypeEnvironment;
   readonly resolving: ReadonlySet<ESTree.TSTypeAliasDeclaration>;
@@ -72,7 +70,6 @@ const typeArgument = (type: ESTree.TSTypeReference, index: number) =>
 const isBuiltIn = (type: NamedTypeReference, { typeAliases }: TypeEnvironment) =>
   !hasVisibleTypeBinding(type, typeAliases);
 
-/** The scope of an alias body, unless the reference is missing a required type argument. */
 const aliasScope = ({
   alias,
   reference,
@@ -96,7 +93,7 @@ const aliasScope = ({
     substitutions.set(parameter.name.name, {
       type,
       // A default can only refer to the parameters before it.
-      scope:
+      definitionScope:
         argument === null ? { ...scope, resolving, substitutions: new Map(substitutions) } : scope,
     });
   }
@@ -104,14 +101,13 @@ const aliasScope = ({
   return Option.some({ ...scope, resolving, substitutions });
 };
 
-/** Follow a type parameter, a wrapper such as `Readonly`, or an alias one step. */
 const expandReference = (type: NamedTypeReference, scope: ResolutionScope) =>
   Option.gen(function* () {
     const { name } = type.typeName;
     const substitution = scope.substitutions.get(name);
 
     if (substitution !== void 0) {
-      return substitution;
+      return { type: substitution.type, scope: substitution.definitionScope };
     }
 
     if (transparentWrappers.has(name) && isBuiltIn(type, scope.environment)) {
@@ -130,7 +126,6 @@ const expandReference = (type: NamedTypeReference, scope: ResolutionScope) =>
     };
   });
 
-/** Whether a member adds nothing to a type: `key?: never`. */
 const isEmptyMember = (member: ESTree.TSSignature) =>
   member.type === 'TSPropertySignature' &&
   member.optional &&
@@ -149,7 +144,6 @@ const isEmptyInterface = (name: string, { interfaces }: TypeEnvironment) => {
   );
 };
 
-/** Name the escape hatch a dictionary's value type amounts to, or null when it is a real contract. */
 const unsafeValue = (
   type: ESTree.TSType,
   scope: ResolutionScope
@@ -256,11 +250,9 @@ const unsafeDictionaryIn = (
   });
 };
 
-/** Name the escape hatch behind a dictionary type's values, or null for any other type. */
 export const unsafeDictionary = (type: ESTree.TSType, environment: TypeEnvironment) =>
   unsafeDictionaryIn(type, rootScope(environment));
 
-/** Whether a dictionary key type accepts any string, number, or symbol. */
 const isBroadKey = (type: ESTree.TSType, scope: ResolutionScope): boolean => {
   const unwrapped = unwrapTransparentType(type);
 
@@ -325,7 +317,6 @@ const broadTarget = (
   });
 };
 
-/** Name the kind of broad type that would discard what is known about a value, or null. */
 export const wideningTarget = (
   type: ESTree.TSType,
   environment: TypeEnvironment

@@ -12,10 +12,8 @@ import {
 import type { EffectModuleNames } from './shared/effect-modules.mts';
 import { constInitializer } from './shared/scope.mts';
 
-/** What the rule can tell about whether a schedule stops on its own. */
 type Bound = 'bounded' | 'unbounded' | 'unknown';
 
-/** Bounds of the `Schedule` constants and constructors that do not depend on their arguments. */
 const constantBounds: ReadonlyMap<string, Bound> = new Map([
   ['forever', 'unbounded'],
   ['once', 'bounded'],
@@ -33,12 +31,10 @@ const constructorBounds: ReadonlyMap<string, Bound> = new Map([
   ['windowed', 'unbounded'],
 ]);
 
-/** Effect operators that bound the elapsed time of everything before them in a pipeline. */
 const timeouts = new Set(['timeout', 'timeoutOption', 'timeoutOrElse']);
 
 const maxResolutionDepth = 16;
 
-/** Follow `const` bindings and strip wrappers until the expression is not an identifier. */
 const resolveConst = (sourceCode: SourceCode, expression: ESTree.Expression) => {
   let current = unwrapExpression(expression);
 
@@ -55,7 +51,6 @@ const resolveConst = (sourceCode: SourceCode, expression: ESTree.Expression) => 
   return current;
 };
 
-/** The arguments of a call, unless one is a spread. */
 const expressionArguments = (call: ESTree.CallExpression) => {
   const expressions = Array.filter(
     call.arguments,
@@ -75,8 +70,7 @@ const propertyValue = (object: ESTree.ObjectExpression, name: string) => {
   return Option.none();
 };
 
-/** The bound of schedules combined so that they recur while any of them does. */
-const boundOfAny = (bounds: ReadonlyArray<Bound>): Bound => {
+const boundWhileAnyRecurs = (bounds: ReadonlyArray<Bound>): Bound => {
   if (Array.contains(bounds, 'unbounded')) {
     return 'unbounded';
   }
@@ -84,8 +78,7 @@ const boundOfAny = (bounds: ReadonlyArray<Bound>): Bound => {
   return Array.contains(bounds, 'unknown') ? 'unknown' : 'bounded';
 };
 
-/** The bound of schedules combined so that they recur only while all of them do. */
-const boundOfAll = (bounds: ReadonlyArray<Bound>): Bound => {
+const boundWhileAllRecur = (bounds: ReadonlyArray<Bound>): Bound => {
   if (Array.contains(bounds, 'bounded')) {
     return 'bounded';
   }
@@ -103,8 +96,7 @@ const isPipeCallee = (node: ESTree.Node) =>
   isPipeMember(node) || (node.type === 'Identifier' && node.name === 'pipe');
 
 const makeScheduleReader = (sourceCode: SourceCode, names: EffectModuleNames) => {
-  /** Whether `Schedule.upTo` options name a limit. Options the rule cannot read count as one. */
-  const limitsSchedule = (options: ESTree.Expression) => {
+  const mayLimitSchedule = (options: ESTree.Expression) => {
     const value = resolveConst(sourceCode, options);
 
     return (
@@ -114,7 +106,6 @@ const makeScheduleReader = (sourceCode: SourceCode, names: EffectModuleNames) =>
     );
   };
 
-  /** The bounds of the schedules in `Schedule.max([...])` or `Schedule.min([...])`. */
   const elementBounds = (schedules: ESTree.Expression): ReadonlyArray<Bound> => {
     const value = resolveConst(sourceCode, schedules);
 
@@ -125,7 +116,6 @@ const makeScheduleReader = (sourceCode: SourceCode, names: EffectModuleNames) =>
       : ['unknown'];
   };
 
-  /** Apply `Schedule.<member>(...args)` to a schedule with bound `current`. */
   const applyCombinator = ({
     current,
     member,
@@ -136,23 +126,22 @@ const makeScheduleReader = (sourceCode: SourceCode, names: EffectModuleNames) =>
     readonly args: ReadonlyArray<ESTree.Expression>;
   }) => {
     if (member === 'upTo') {
-      return Array.some(args, limitsSchedule) ? 'bounded' : current;
+      return Array.some(args, mayLimitSchedule) ? 'bounded' : current;
     }
 
     if (member === 'concat' || member === 'concatResult') {
-      return boundOfAny([current, ...Array.map(args, scheduleBound)]);
+      return boundWhileAnyRecurs([current, ...Array.map(args, scheduleBound)]);
     }
 
-    // The predicate may stop the schedule, but there is no telling when.
     return member === 'while' && current === 'unbounded' ? 'unknown' : current;
   };
 
-  /** Apply one `.pipe` step to the bound of the schedule before it. */
   const applyStep = (current: Bound, step: ESTree.Expression): Bound => {
     const node = resolveConst(sourceCode, step);
 
-    // A point-free combinator such as `Schedule.jittered` keeps the bound.
-    if (moduleMemberName({ node, names, module: 'Schedule' }) !== null) {
+    const isPointFreeCombinator = moduleMemberName({ node, names, module: 'Schedule' }) !== null;
+
+    if (isPointFreeCombinator) {
       return current;
     }
 
@@ -194,15 +183,14 @@ const makeScheduleReader = (sourceCode: SourceCode, names: EffectModuleNames) =>
       return 'unknown';
     }
 
-    // Data-first combinators take the schedule first: `Schedule.upTo(schedule, { times: 3 })`.
     const [self, ...rest] = args;
 
     if (member === 'max') {
-      return boundOfAll(elementBounds(self));
+      return boundWhileAllRecur(elementBounds(self));
     }
 
     if (member === 'min') {
-      return boundOfAny(elementBounds(self));
+      return boundWhileAnyRecurs(elementBounds(self));
     }
 
     return (
@@ -212,6 +200,7 @@ const makeScheduleReader = (sourceCode: SourceCode, names: EffectModuleNames) =>
   };
 
   const knownBounds = new Map<ESTree.Expression, Bound>();
+  const resolving = new Set<ESTree.Expression>();
 
   const scheduleBound = (expression: ESTree.Expression): Bound => {
     const node = resolveConst(sourceCode, expression);
@@ -221,15 +210,20 @@ const makeScheduleReader = (sourceCode: SourceCode, names: EffectModuleNames) =>
       return known;
     }
 
-    // A schedule that refers back to itself finds this entry instead of recursing.
-    knownBounds.set(node, 'unknown');
+    const isSelfReference = resolving.has(node);
+
+    if (isSelfReference) {
+      return 'unknown';
+    }
+
+    resolving.add(node);
     const bound = readBound(node);
+    resolving.delete(node);
     knownBounds.set(node, bound);
 
     return bound;
   };
 
-  /** Whether a retry policy, either a schedule or an options object, stops on its own. */
   const policyBound = (policy: ESTree.Expression): Bound => {
     const value = resolveConst(sourceCode, policy);
 
@@ -255,7 +249,6 @@ const makeScheduleReader = (sourceCode: SourceCode, names: EffectModuleNames) =>
   return { policyBound };
 };
 
-/** The policy argument of a retry call, and whether an `Effect` timeout can bound it. */
 const retryCall = (node: ESTree.CallExpression, names: EffectModuleNames) =>
   Option.gen(function* () {
     const effectMember = moduleCallName({ node, names, module: 'Effect' });
@@ -273,13 +266,13 @@ const retryCall = (node: ESTree.CallExpression, names: EffectModuleNames) =>
     }
 
     const args = yield* expressionArguments(node);
-    // The data-first form takes the effect, stream, or client first.
-    const policy = yield* Array.get(args, args.length > (isRetry ? 1 : 2) ? 1 : 0);
+    const dataLastArity = isRetry ? 1 : 2;
+    const isDataFirst = args.length > dataLastArity;
+    const policy = yield* Array.get(args, isDataFirst ? 1 : 0);
 
     return { policy, timeoutApplies: effectMember !== null };
   });
 
-/** Whether a call runs its later arguments as a pipeline: `Effect.fn(body, ...steps)` or `Effect.fn('name')(body, ...steps)`. */
 const isEffectFnPipeline = (call: ESTree.CallExpression, names: EffectModuleNames) => {
   const callee = unwrapExpression(call.callee);
 
@@ -292,54 +285,63 @@ const isEffectFnPipeline = (call: ESTree.CallExpression, names: EffectModuleName
   return member === 'fn' || member === 'fnUntraced';
 };
 
-/** Whether a later step of the pipeline that `node` runs in is an Effect timeout. */
-const hasLaterTimeout = (node: ESTree.Node, names: EffectModuleNames): boolean => {
-  const isTimeoutCall = (step: ESTree.Node) => {
-    const member = moduleCallName({ node: unwrapNode(step), names, module: 'Effect' });
+const isTimeoutCall = (node: ESTree.Node, names: EffectModuleNames) => {
+  const member = moduleCallName({ node: unwrapNode(node), names, module: 'Effect' });
 
-    return member !== null && timeouts.has(member);
-  };
+  return member !== null && timeouts.has(member);
+};
 
+const isDataFirstTimeoutSubject = (node: ESTree.Node, names: EffectModuleNames) => {
   const { parent } = node;
 
-  if (parent === null) {
-    return false;
+  return (
+    parent?.type === 'CallExpression' &&
+    parent.arguments.length > 1 &&
+    parent.arguments[0] === node &&
+    isTimeoutCall(parent, names)
+  );
+};
+
+const pipeMethodSteps = ({ parent }: ESTree.Node) => {
+  const call = parent?.parent;
+
+  return parent !== null &&
+    isPipeMember(parent) &&
+    call?.type === 'CallExpression' &&
+    call.callee === parent
+    ? Option.some({ call, steps: call.arguments })
+    : Option.none();
+};
+
+const laterPipelineArguments = (node: ESTree.Node, names: EffectModuleNames) => {
+  const call = node.parent;
+
+  if (
+    call?.type !== 'CallExpression' ||
+    !(isPipeCallee(unwrapExpression(call.callee)) || isEffectFnPipeline(call, names))
+  ) {
+    return Option.none();
   }
 
-  if (isWrappedExpression(parent)) {
-    return hasLaterTimeout(parent, names);
-  }
+  return Array.findFirstIndex(call.arguments, (argument) => argument === node).pipe(
+    Option.map((index) => ({ call, steps: Array.drop(call.arguments, index + 1) }))
+  );
+};
 
-  // `node.pipe(...steps)`
-  if (isPipeMember(parent) && parent.object === node) {
-    const call = parent.parent;
-
-    return (
-      call.type === 'CallExpression' &&
-      call.callee === parent &&
-      (Array.some(call.arguments, isTimeoutCall) || hasLaterTimeout(call, names))
-    );
-  }
-
-  if (parent.type !== 'CallExpression') {
-    return false;
-  }
-
-  const index = Array.findFirstIndex(parent.arguments, (argument) => argument === node);
-
-  if (Option.isNone(index)) {
-    return false;
-  }
-
-  // `Effect.timeout(node, '5 seconds')`
-  if (index.value === 0 && parent.arguments.length > 1 && isTimeoutCall(parent)) {
-    return true;
+const hasLaterTimeout = (node: ESTree.Node, names: EffectModuleNames): boolean => {
+  if (node.parent !== null && isWrappedExpression(node.parent)) {
+    return hasLaterTimeout(node.parent, names);
   }
 
   return (
-    (isPipeCallee(unwrapExpression(parent.callee)) || isEffectFnPipeline(parent, names)) &&
-    (Array.some(Array.drop(parent.arguments, index.value + 1), isTimeoutCall) ||
-      hasLaterTimeout(parent, names))
+    isDataFirstTimeoutSubject(node, names) ||
+    pipeMethodSteps(node).pipe(
+      Option.orElse(() => laterPipelineArguments(node, names)),
+      Option.exists(
+        ({ call, steps }) =>
+          Array.some(steps, (step) => isTimeoutCall(step, names)) || hasLaterTimeout(call, names)
+      )
+    )
   );
 };
 

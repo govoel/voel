@@ -3,7 +3,6 @@ import type { ESTree } from '@oxlint/plugins';
 
 const equalityOperators = new Set(['==', '===', '!=', '!==']);
 
-/** Whether `typeof` only checks that a global exists: `typeof window === 'undefined'`. */
 const isExistenceProbe = (node: ESTree.UnaryExpression) => {
   const { parent } = node;
 

@@ -8,7 +8,6 @@ const error = { messageId: 'unsafeDictionary' };
 
 tester.run('no-unsafe-dictionary-type', noUnsafeDictionaryTypeRule, {
   valid: [
-    // An argument that names the caller's own type parameter must not resolve to itself.
     'type Dict<T> = Record<string, T>; type Frozen<T> = Dict<Readonly<T>>;',
     'type Dict<T> = Record<string, T>; type Frozen<T> = Dict<Readonly<T>>; type Names = Frozen<string>;',
     'type Commands = Record<string, Command>;',

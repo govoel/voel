@@ -34,13 +34,7 @@ export const request = <Request extends Schema.Constraint, Result extends Schema
       );
 
       const result = yield* Effect.tryPromise({
-        try: async (signal) =>
-          execute({
-            request: encoded,
-            // SAFETY: React Native and DOM disagree on AbortSignal.onabort, but Effect uses the runtime's controller.
-            // oxlint-disable-next-line typescript/no-unsafe-type-assertion, typescript/no-unnecessary-type-assertion -- Required when checking React Native consumers.
-            signal: signal as RequestSignal,
-          }),
+        try: async (signal) => execute({ request: encoded, signal }),
         catch: (cause) => AuthTransportError.make({ cause }),
       });
 

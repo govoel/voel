@@ -18,7 +18,6 @@ tester.run('anti-slop-effect/no-unbounded-retry', noUnboundedRetryRule, {
 		const write = fs.rename(temp, file).pipe(Effect.retry({ times: 20, schedule: Schedule.spaced("10 millis") }));`,
     `${imports}
 		const cached = Effect.retry(load, { schedule: Schedule.exponential("1 second"), times: 3, while: transient });`,
-    // Effect 4.1 bounds a schedule with Schedule.upTo; cevr's 0.32.4 reports these.
     `${imports}
 		const retryForAFewSeconds = Schedule.exponential("100 millis").pipe(Schedule.upTo({ duration: "5 seconds" }));
 		const call = once.pipe(Effect.retry({ while: (error) => error.retryable, schedule: retryForAFewSeconds }));`,
@@ -42,7 +41,6 @@ tester.run('anti-slop-effect/no-unbounded-retry', noUnboundedRetryRule, {
 		const answer = ask(prompt).pipe(Effect.retry(Schedule.max([Schedule.spaced("1 second"), Schedule.recurs(3)])));`,
     `${imports}
 		const answer = ask(prompt).pipe(Effect.retry(Schedule.recurs(3)), Effect.retry(Schedule.during("1 minute")));`,
-    // A later timeout bounds the elapsed time of the retry.
     `${imports}
 		const vcs = request.pipe(Effect.retry(Schedule.spaced("10 millis")), Effect.timeout("2 seconds"));`,
     `${imports}
@@ -67,10 +65,8 @@ tester.run('anti-slop-effect/no-unbounded-retry', noUnboundedRetryRule, {
 		const poll = Effect.fn("poll")(function* () {
 			return yield* check;
 		}, Effect.retry(Schedule.forever), Effect.timeout("1 minute"));`,
-    // A schedule predicate may stop the retry, but the rule cannot tell when.
     `${imports}
 		const answer = Effect.retry(ask, Schedule.forever.pipe(Schedule.while(({ attempt }) => attempt <= 3)));`,
-    // Schedules that refer to each other must not hang or crash the rule.
     `${imports}
 		const s0 = Schedule.once;
 		${Array.join(
@@ -83,7 +79,6 @@ tester.run('anti-slop-effect/no-unbounded-retry', noUnboundedRetryRule, {
 		const answer = Effect.retry(ask, loop);`,
     `${imports}
 		const answer = Effect.retry(ask, { ...policy });`,
-    // Schedules the rule cannot read are left alone.
     `${imports}
 		const done = stopped(pid).pipe(Effect.retry(poll(timing)), Effect.option);`,
     `${imports}
@@ -182,7 +177,6 @@ tester.run('anti-slop-effect/no-unbounded-retry', noUnboundedRetryRule, {
       code: `${imports} const client = base.pipe(HttpClient.retryTransient({}));`,
       errors: unbounded,
     },
-    // A timeout that runs before the retry does not bound it.
     {
       code: `${imports}
 			const answer = ask(prompt).pipe(Effect.timeout("1 second"), Effect.retry(Schedule.forever));`,

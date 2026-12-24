@@ -13,7 +13,6 @@ const inferTypeParameterNames = (
   ),
 ];
 
-/** Collect type binders that are in scope at a node and can shadow module aliases. */
 export const lexicalTypeParameterNames = (
   node: ESTree.Node,
   visitorKeys: SourceCode['visitorKeys']

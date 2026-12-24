@@ -1,7 +1,6 @@
 import type { ESTree } from '@oxlint/plugins';
 import { Array } from 'effect';
 
-/** The binding a parameter declares, without its default value, rest, or accessibility modifier. */
 const parameterBinding = (
   parameter: ESTree.ParamPattern
 ): Extract<
@@ -33,7 +32,6 @@ export const parameterType = (parameter: ESTree.ParamPattern) => {
   return annotation?.typeAnnotation ?? null;
 };
 
-/** Whether a type is `unknown` or a union containing it. */
 export const containsUnknownType = (type: ESTree.TSType): boolean => {
   if (type.type === 'TSParenthesizedType') {
     return containsUnknownType(type.typeAnnotation);

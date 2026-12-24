@@ -24,7 +24,6 @@ import {
 
 type FunctionNode = ESTree.ArrowFunctionExpression | ESTree.Function;
 
-/** Expressions whose own syntax says what the value is. */
 const knownExpressions = new Set([
   'ArrayExpression',
   'ArrowFunctionExpression',
@@ -57,7 +56,6 @@ const isKnownExpression = (
   );
 };
 
-/** The function a call runs, when it is declared in this file. */
 const localFunction = (sourceCode: SourceCode, callee: ESTree.Expression) => {
   const unwrapped = unwrapExpression(callee);
 
@@ -80,7 +78,6 @@ const localFunction = (sourceCode: SourceCode, callee: ESTree.Expression) => {
   return isFunction(value) ? value : null;
 };
 
-/** The type written on a variable or parameter, or null. */
 const annotatedType = (variable: Variable) => {
   const definition = Option.getOrNull(soleDefinition(variable));
 
@@ -99,7 +96,6 @@ const annotatedType = (variable: Variable) => {
   return id?.type === 'Identifier' ? (id.typeAnnotation?.typeAnnotation ?? null) : null;
 };
 
-/** Whether an argument already has a type that a `value is T` check would throw away. */
 const isKnownArgument = ({
   argument,
   environment,
@@ -219,7 +215,6 @@ export const noKnownValueWideningRule = defineRule({
 
       const target = wideningTarget(type, environment);
 
-      // An empty dictionary is usually filled in later.
       const isAccumulator =
         (target === 'open dictionary' || target === 'generic container') && isEmptyObject(value);
 
@@ -237,7 +232,6 @@ export const noKnownValueWideningRule = defineRule({
     };
 
     const checkAssertion = (node: ESTree.TSAsExpression | ESTree.TSTypeAssertion) => {
-      // The outer assertion of a chain decides the final type.
       if (node.parent.type !== 'TSAsExpression' && node.parent.type !== 'TSTypeAssertion') {
         checkFlow({ value: node.expression, type: node.typeAnnotation, subject: 'assertion' });
       }
@@ -291,7 +285,6 @@ export const noKnownValueWideningRule = defineRule({
           });
         }
       },
-      // Passing a known value to a local `(value: unknown) => value is T` check also widens it.
       CallExpression: (node) => {
         const owner = localFunction(sourceCode, node.callee);
         const predicate = owner?.returnType?.typeAnnotation;

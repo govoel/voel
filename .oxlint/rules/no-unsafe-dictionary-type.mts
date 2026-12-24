@@ -25,28 +25,36 @@ const isInsideTypeAlias = (node: ESTree.Node) => {
   return current !== null;
 };
 
-/** Whether a node only names an alias whose own declaration is reported instead. */
 const isPlainAliasUse = (node: DictionaryNode, { typeAliases }: TypeEnvironment) => {
   const alias = isNamedTypeReference(node) ? visibleTypeAlias(node, typeAliases) : null;
 
-  // A generic alias may only become unsafe through its arguments or their defaults.
   return alias?.typeParameters === null && !isInsideTypeAlias(node);
 };
 
-/** Whether a node is already covered by an enclosing report, or only constrains a type parameter. */
-const isCoveredByAncestor = (node: DictionaryNode, environment: TypeEnvironment) => {
-  let child: ESTree.Node = node;
-  let current: ESTree.Node | null = node.parent;
+const isInsideTypeParameterConstraint = (node: ESTree.Node) => {
+  let child = node;
+  let current = node.parent;
 
   while (current !== null) {
-    if (
-      (current.type === 'TSTypeParameter' && current.constraint === child) ||
-      (isDictionaryNode(current) && unsafeDictionary(current, environment) !== null)
-    ) {
+    if (current.type === 'TSTypeParameter' && current.constraint === child) {
       return true;
     }
 
     child = current;
+    current = current.parent;
+  }
+
+  return false;
+};
+
+const isInsideUnsafeDictionary = (node: ESTree.Node, environment: TypeEnvironment) => {
+  let current = node.parent;
+
+  while (current !== null) {
+    if (isDictionaryNode(current) && unsafeDictionary(current, environment) !== null) {
+      return true;
+    }
+
     current = current.parent;
   }
 
@@ -74,7 +82,8 @@ export const noUnsafeDictionaryTypeRule = defineRule({
       if (
         value !== null &&
         !isPlainAliasUse(node, environment) &&
-        !isCoveredByAncestor(node, environment)
+        !isInsideTypeParameterConstraint(node) &&
+        !isInsideUnsafeDictionary(node, environment)
       ) {
         context.report({ node, messageId: 'unsafeDictionary', data: { value } });
       }

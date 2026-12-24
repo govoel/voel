@@ -30,7 +30,6 @@ const unwrapLabel = (statement: Statement): Statement =>
 
 const isMultiline = ({ loc }: Statement) => loc.start.line !== loc.end.line;
 
-/** Declarations and multi-line bindings are set apart on both sides. */
 const standsAlone = (statement: Statement) =>
   declarations.has(statement.type) ||
   (statement.type === 'VariableDeclaration' && isMultiline(statement));
@@ -46,7 +45,6 @@ const isImmediatelyInvokedFunction = (statement: Statement) => {
   return call.type === 'CallExpression' && isFunction(unwrapNode(call.callee));
 };
 
-/** Whether a statement ends with the closing brace of a block, such as `if (ok) {}` or `const f = () => {}`. */
 const endsWithBlock = (statement: Statement, sourceCode: SourceCode) => {
   if (
     isImmediatelyInvokedFunction(statement) ||
@@ -134,7 +132,6 @@ export const requireReadableSpacingRule = defineRule({
         return;
       }
 
-      // Comments that trail the previous statement stay on its line.
       const { line } = previous.loc.end;
       const trailing = Array.takeWhile(between, ({ loc }) => loc.start.line === line);
       const last = Option.getOrElse(Array.last(trailing), () => previous);

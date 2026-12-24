@@ -5,12 +5,10 @@ import { childNodes } from './ast.mts';
 import { isEffectBarrel } from './effect-modules.mts';
 import { lexicalTypeParameterNames } from './lexical-type-parameters.mts';
 
-interface TypeBinding {
-  /** Null for a class, enum, import, or interface, which hides an alias but cannot be expanded. */
-  readonly alias: ESTree.TSTypeAliasDeclaration | null;
-  readonly name: string;
-  readonly scope: ESTree.Node;
-}
+type TypeBinding = { readonly name: string; readonly scope: ESTree.Node } & (
+  | { readonly kind: 'alias'; readonly declaration: ESTree.TSTypeAliasDeclaration }
+  | { readonly kind: 'opaque' }
+);
 
 export interface TypeAliasEnvironment {
   readonly bindings: ReadonlyArray<TypeBinding>;
@@ -74,19 +72,20 @@ const collectTypeBindings = (
     collectTypeBindings(child, visitorKeys)
   );
 
-  return name === null
-    ? nested
-    : [
-        {
-          alias: node.type === 'TSTypeAliasDeclaration' ? node : null,
-          name,
-          scope: enclosingTypeScope(node),
-        },
-        ...nested,
-      ];
+  if (name === null) {
+    return nested;
+  }
+
+  const scope = enclosingTypeScope(node);
+
+  return [
+    node.type === 'TSTypeAliasDeclaration'
+      ? { kind: 'alias', declaration: node, name, scope }
+      : { kind: 'opaque', name, scope },
+    ...nested,
+  ];
 };
 
-/** Collect every type alias in a program, and the other type names that can hide one. */
 export const createTypeAliasEnvironment = ({
   ast,
   visitorKeys,
@@ -127,7 +126,6 @@ const nearestTypeBindings = ({
   return [];
 };
 
-/** Resolve the nearest visible alias with this name, or null when another type hides it. */
 export const visibleTypeAlias = (
   use: ESTree.TSTypeReference & { readonly typeName: { readonly name: string } },
   environment: TypeAliasEnvironment
@@ -135,12 +133,15 @@ export const visibleTypeAlias = (
   const { name } = use.typeName;
   const bindings = nearestTypeBindings({ name, use, environment });
 
-  return bindings.length === 1 && !lexicalTypeParameterNames(use, environment.visitorKeys).has(name)
-    ? bindings[0].alias
-    : null;
+  if (bindings.length !== 1 || lexicalTypeParameterNames(use, environment.visitorKeys).has(name)) {
+    return null;
+  }
+
+  const [binding] = bindings;
+
+  return binding.kind === 'alias' ? binding.declaration : null;
 };
 
-/** Whether a local declaration hides a built-in type at this use. */
 export const hasVisibleTypeBinding = (
   use: ESTree.TSTypeReference & { readonly typeName: { readonly name: string } },
   environment: TypeAliasEnvironment

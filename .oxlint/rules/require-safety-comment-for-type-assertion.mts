@@ -6,8 +6,7 @@ type TypeAssertion = ESTree.TSAsExpression | ESTree.TSTypeAssertion;
 
 const safetyComment = /(?:^|[^\p{L}\p{N}_])SAFETY\s*:\s*\S/u;
 
-/** Statements and members that a justification can sit above. The search stops at the first one. */
-const commentOwners = new Set([
+const justificationBoundaries = new Set([
   'ExpressionStatement',
   'PropertyDefinition',
   'ReturnStatement',
@@ -29,7 +28,7 @@ const hasSafetyComment = (sourceCode: SourceCode, assertion: TypeAssertion) => {
 
   let current: ESTree.Node = assertion;
 
-  while (!commentOwners.has(current.type)) {
+  while (!justificationBoundaries.has(current.type)) {
     if (isJustifiedAt(current)) {
       return true;
     }

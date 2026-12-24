@@ -124,7 +124,6 @@
       "files": ["**/*.test.ts"],
       "rules": {
         "effecttsgo/strict-effect-provide": "off",
-        // Assertions match partial tagged objects and raw JSON bodies, which constructors cannot express.
         "effect-conventions/no-manual-tagged-construction": "off"
       }
     }

@@ -10,7 +10,6 @@ const thrown = [{ messageId: 'throwInEffectGen' }];
 
 tester.run('anti-slop-effect/throw-in-effect-gen', throwInEffectGenRule, {
   valid: [
-    // Effect.try and Effect.tryPromise capture throws from their callbacks, whatever else the options hold.
     `${imports}
 		const consume = (stream: Stream.Stream<Uint8Array>) =>
 			Effect.gen(function* () {
@@ -45,7 +44,6 @@ tester.run('anti-slop-effect/throw-in-effect-gen', throwInEffectGenRule, {
 				...retryOptions,
 			});
 		});`,
-    // A synchronous helper declared in the generator throws to its own caller.
     `${imports}
 		const open = Effect.gen(function* () {
 			const contributions = new Map<string, Contribution>();
@@ -69,7 +67,6 @@ tester.run('anti-slop-effect/throw-in-effect-gen', throwInEffectGenRule, {
 			}
 			invariant(enabled, "disabled");
 		});`,
-    // Promise callbacks and methods of a returned object run outside the generator.
     `${imports}
 		const daemon = Effect.gen(function* () {
 			let binary: Promise<string> | undefined;
@@ -98,7 +95,6 @@ tester.run('anti-slop-effect/throw-in-effect-gen', throwInEffectGenRule, {
 			})();
 			return yield* Effect.promise(() => value);
 		});`,
-    // The thunk of Effect.sync is its own function; the rule only looks at generator bodies.
     `${imports}
 		const handler = Effect.gen(function* () {
 			return yield* Effect.sync(() => {
@@ -106,7 +102,6 @@ tester.run('anti-slop-effect/throw-in-effect-gen', throwInEffectGenRule, {
 				window.show();
 			});
 		});`,
-    // A catch clause in the same generator handles the throw.
     `${imports}
 		const program = Effect.gen(function* () {
 			try {
@@ -116,7 +111,6 @@ tester.run('anti-slop-effect/throw-in-effect-gen', throwInEffectGenRule, {
 				return yield* Effect.fail(new Invalid());
 			}
 		});`,
-    // Pipeable arguments of Effect.fn are functions of their own.
     `${imports}
 		const program = Effect.fn("program")(
 			function* () {
@@ -126,7 +120,6 @@ tester.run('anti-slop-effect/throw-in-effect-gen', throwInEffectGenRule, {
 				throw cause;
 			}),
 		);`,
-    // Generators that Effect does not run.
     `${imports}
 		function* numbers() {
 			throw new Error("not a program");
@@ -197,7 +190,6 @@ tester.run('anti-slop-effect/throw-in-effect-gen', throwInEffectGenRule, {
 			}`,
       errors: thrown,
     },
-    // An immediately invoked function runs inside the generator.
     {
       code: `${imports}
 			const find = Effect.gen(function* () {
@@ -210,7 +202,6 @@ tester.run('anti-slop-effect/throw-in-effect-gen', throwInEffectGenRule, {
 			});`,
       errors: thrown,
     },
-    // Rethrowing from a catch clause, or throwing past a try without catch, still escapes.
     {
       code: `${imports}
 			const generate = Effect.gen(function* () {

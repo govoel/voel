@@ -40,7 +40,6 @@ export const tagMemberFromComparison = (node: ESTree.BinaryExpression) => {
   return isTagMember(right) && isStringLiteral(left) ? right : null;
 };
 
-/** Whether `node` is an argument of a call to one of the module's methods, such as `Match.when(node)`. */
 const isArgumentOf = ({
   node,
   module,
@@ -80,7 +79,6 @@ export const isInsideBroadEffectHandler = (node: ESTree.Node) => {
 
 const matchPatternMethods = new Set(['not', 'when', 'whenAnd', 'whenOr']);
 
-/** Whether an object is a `Match` pattern or nested inside one. */
 export const isMatchPatternObject = (node: ESTree.ObjectExpression) => {
   let pattern: Exclude<ESTree.Node, ESTree.Program> = node;
 
