@@ -44,6 +44,7 @@
     "effect-conventions/no-unsafe-dictionary-type": "error",
     "effect-conventions/prefer-fn-untraced": "error",
     "effect-conventions/require-explicit-model-fields": "error",
+    "effect-conventions/require-readable-spacing": "error",
     "effect-conventions/require-safety-comment-for-type-assertion": "error",
     "effect-conventions/schema-class-brand": "error",
     "effect-conventions/throw-in-effect-gen": "error",

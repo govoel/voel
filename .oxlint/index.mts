@@ -14,6 +14,7 @@ import { noUnboundedRetryRule } from './rules/no-unbounded-retry.mts';
 import { noUnsafeDictionaryTypeRule } from './rules/no-unsafe-dictionary-type.mts';
 import { preferFnUntracedRule } from './rules/prefer-fn-untraced.mts';
 import { requireExplicitModelFieldsRule } from './rules/require-explicit-model-fields.mts';
+import { requireReadableSpacingRule } from './rules/require-readable-spacing.mts';
 import { requireSafetyCommentForTypeAssertionRule } from './rules/require-safety-comment-for-type-assertion.mts';
 import { schemaClassBrandRule } from './rules/schema-class-brand.mts';
 import { throwInEffectGenRule } from './rules/throw-in-effect-gen.mts';
@@ -35,6 +36,7 @@ const plugin = eslintCompatPlugin({
     'no-unsafe-dictionary-type': noUnsafeDictionaryTypeRule,
     'prefer-fn-untraced': preferFnUntracedRule,
     'require-explicit-model-fields': requireExplicitModelFieldsRule,
+    'require-readable-spacing': requireReadableSpacingRule,
     'require-safety-comment-for-type-assertion': requireSafetyCommentForTypeAssertionRule,
     'schema-class-brand': schemaClassBrandRule,
     'throw-in-effect-gen': throwInEffectGenRule,
