@@ -5,6 +5,7 @@ import {
   Effect,
   Exit,
   Layer,
+  Match,
   Number,
   Option,
   Predicate,
@@ -31,14 +32,12 @@ const mapConnectionError = (cause: unknown) => {
     operation: 'connect',
   });
   return SqlError.SqlError.make({
-    reason:
-      reason._tag === 'UnknownError'
-        ? SqlError.ConnectionError.make({
-            cause: reason.cause,
-            message: reason.message,
-            operation: reason.operation,
-          })
-        : reason,
+    reason: Match.value(reason).pipe(
+      Match.tag('UnknownError', ({ cause: unknownCause, message, operation }) =>
+        SqlError.ConnectionError.make({ cause: unknownCause, message, operation })
+      ),
+      Match.orElse((classified) => classified)
+    ),
   });
 };
 
@@ -146,6 +145,7 @@ export class TursoSyncClient extends CoreTursoSyncClient {
             // spreading could therefore misclassify one positional ArrayBuffer.
             Effect.tryPromise({
               try: async () =>
+                // SAFETY: Turso checks each bound value at runtime and throws on unsupported types.
                 // oxlint-disable-next-line typescript/no-unsafe-type-assertion
                 statement.all([...params] as BindParams),
               catch: (cause) =>
@@ -164,6 +164,7 @@ export class TursoSyncClient extends CoreTursoSyncClient {
           Effect.flatMap((statement) =>
             Effect.tryPromise({
               try: async () => {
+                // SAFETY: Turso checks each bound value at runtime and throws on unsupported types.
                 // oxlint-disable-next-line typescript/no-unsafe-type-assertion
                 const bindParams = [...params] as BindParams;
                 return statement.columnCount() > 0
@@ -198,6 +199,7 @@ export class TursoSyncClient extends CoreTursoSyncClient {
           execute: (statement) =>
             Effect.tryPromise({
               try: async () =>
+                // SAFETY: Turso checks each bound value at runtime and throws on unsupported types.
                 // oxlint-disable-next-line typescript/no-unsafe-type-assertion
                 statement.allValues([...params] as BindParams),
               catch: (cause) =>
@@ -344,7 +346,7 @@ const classifyTursoError = (cause: unknown, options: { message?: string; operati
     operation: options.operation,
   };
   let text = '';
-  if (Predicate.hasProperty(cause, 'message') && typeof cause.message === 'string') {
+  if (Predicate.hasProperty(cause, 'message') && Predicate.isString(cause.message)) {
     text = cause.message;
   }
 

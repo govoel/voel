@@ -1,6 +1,6 @@
 import { defineRule } from '@oxlint/plugins';
 import type { ESTree } from '@oxlint/plugins';
-import { Array, Option, String } from 'effect';
+import { Array, Option, Predicate, String } from 'effect';
 
 import {
   analyzeSuperclass,
@@ -28,7 +28,7 @@ const evaluateString = (
 ): Option.Option<string> => {
   const unwrapped = unwrapExpression(expression);
   if (unwrapped.type === 'Literal') {
-    return typeof unwrapped.value === 'string' ? Option.some(unwrapped.value) : Option.none();
+    return Predicate.isString(unwrapped.value) ? Option.some(unwrapped.value) : Option.none();
   }
   if (unwrapped.type === 'Identifier') {
     return Option.fromUndefinedOr(constants.get(unwrapped.name));

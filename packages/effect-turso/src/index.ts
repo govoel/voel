@@ -18,6 +18,7 @@ import {
   String,
   pipe,
 } from 'effect';
+import type { Tracer } from 'effect';
 import { HttpServerError, HttpServerResponse } from 'effect/http';
 import type { HttpServerRequest } from 'effect/http';
 import { Reactivity } from 'effect/reactivity';
@@ -78,7 +79,7 @@ export class TursoClient extends Context.Service<TursoClient>()('@repo/effect-tu
       readonly exec: (sql: string) => Effect.Effect<void, SqlError.SqlError>;
     }) => Effect.Effect<void, SqlError.SqlError, R2>;
 
-    readonly spanAttributes?: Record<string, unknown>;
+    readonly spanAttributes?: Tracer.SpanOptionsNoTrace['attributes'];
 
     readonly transformResultNames?: (str: string) => string;
     readonly transformQueryNames?: (str: string) => string;
@@ -294,7 +295,7 @@ export class TursoClient extends Context.Service<TursoClient>()('@repo/effect-tu
             statement.safeIntegers(useSafeIntegers);
             statement.raw(false);
 
-            return Stream.fromAsyncIterable<Record<string, unknown>, SqlError.SqlError>(
+            return Stream.fromAsyncIterable<SqlConnection.Row, SqlError.SqlError>(
               statement.iterate(...params),
               (cause) =>
                 SqlError.SqlError.make({
@@ -424,13 +425,14 @@ export class TursoClient extends Context.Service<TursoClient>()('@repo/effect-tu
       compiler,
       transactionAcquirer: acquirer,
       beginTransaction,
-      // SqlClient erases the extra fields; every acquired connection comes from this pool.
       onCommitFailure: (connection) => {
+        // SAFETY: SqlClient erases the extra fields; every acquired connection comes from this pool.
         // oxlint-disable-next-line typescript/no-unsafe-type-assertion
         const item = connection as Effect.Success<typeof makeConnection>;
         return item.onCommitFailure(item);
       },
       isTransaction: (connection) => {
+        // SAFETY: SqlClient erases the extra fields; every acquired connection comes from this pool.
         // oxlint-disable-next-line typescript/no-unsafe-type-assertion
         const item = connection as Effect.Success<typeof makeConnection>;
         return item.isTransaction();
@@ -504,7 +506,7 @@ const classifyTursoError = (cause: unknown, options: { message?: string; operati
     operation: options.operation,
   };
   let text = '';
-  if (Predicate.hasProperty(cause, 'message') && typeof cause.message === 'string') {
+  if (Predicate.hasProperty(cause, 'message') && Predicate.isString(cause.message)) {
     text = cause.message;
   }
 

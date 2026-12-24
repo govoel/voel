@@ -1,6 +1,6 @@
 import { BunFileSystem } from '@effect/platform-bun';
 import { expect, it } from '@effect/vitest';
-import { Context, Effect, Exit, FileSystem, Layer, Option } from 'effect';
+import { Context, Effect, Exit, FileSystem, Layer, Option, Predicate } from 'effect';
 import { ChildProcessSpawner } from 'effect/process';
 
 import { NpmPluginId, PluginLoadError } from '@repo/spec-api/domains/plugins/schema.ts';
@@ -27,7 +27,7 @@ it.effect(
         exitCode: Effect.fnUntraced(function* (
           command: Parameters<ChildProcessSpawner.ChildProcessSpawner['Service']['exitCode']>[0]
         ) {
-          if (command._tag !== 'StandardCommand' || command.options.cwd === void 0) {
+          if (!Predicate.isTagged(command, 'StandardCommand') || command.options.cwd === void 0) {
             return yield* Effect.die('Expected an installation directory');
           }
           expect(command.command).toBe(process.execPath);
@@ -129,7 +129,10 @@ it.effect(
             exitCode: Effect.fnUntraced(function* (
               command: Parameters<ChildProcessSpawner.ChildProcessSpawner['Service']['exitCode']>[0]
             ) {
-              if (command._tag !== 'StandardCommand' || command.options.cwd === void 0) {
+              if (
+                !Predicate.isTagged(command, 'StandardCommand') ||
+                command.options.cwd === void 0
+              ) {
                 return yield* Effect.die('Expected an installation directory');
               }
               directories.push(command.options.cwd);
@@ -207,7 +210,10 @@ it.effect(
             exitCode: Effect.fnUntraced(function* (
               command: Parameters<ChildProcessSpawner.ChildProcessSpawner['Service']['exitCode']>[0]
             ) {
-              if (command._tag !== 'StandardCommand' || command.options.cwd === void 0) {
+              if (
+                !Predicate.isTagged(command, 'StandardCommand') ||
+                command.options.cwd === void 0
+              ) {
                 return yield* Effect.die('Expected an installation directory');
               }
               const directory = command.options.cwd;
@@ -255,7 +261,10 @@ it.effect.each(['resolution', 'import'] as const)(
             exitCode: Effect.fnUntraced(function* (
               command: Parameters<ChildProcessSpawner.ChildProcessSpawner['Service']['exitCode']>[0]
             ) {
-              if (command._tag !== 'StandardCommand' || command.options.cwd === void 0) {
+              if (
+                !Predicate.isTagged(command, 'StandardCommand') ||
+                command.options.cwd === void 0
+              ) {
                 return yield* Effect.die('Expected an installation directory');
               }
               directories.push(command.options.cwd);

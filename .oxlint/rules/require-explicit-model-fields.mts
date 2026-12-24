@@ -1,6 +1,6 @@
 import { defineRule } from '@oxlint/plugins';
 import type { ESTree } from '@oxlint/plugins';
-import { Option } from 'effect';
+import { Option, Predicate } from 'effect';
 
 import { expressionArgument, unwrapExpression } from './shared/ast.mts';
 
@@ -34,7 +34,7 @@ const propertyName = (
   if (!node.computed && key.type === 'Identifier') {
     return Option.some(key.name);
   }
-  return key.type === 'Literal' && typeof key.value === 'string'
+  return key.type === 'Literal' && Predicate.isString(key.value)
     ? Option.some(key.value)
     : Option.none<string>();
 };

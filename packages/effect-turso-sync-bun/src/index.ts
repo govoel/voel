@@ -6,6 +6,7 @@ import {
   Effect,
   Exit,
   Layer,
+  Match,
   Number,
   Option,
   Predicate,
@@ -32,14 +33,12 @@ const mapConnectionError = (cause: unknown) => {
     operation: 'connect',
   });
   return SqlError.SqlError.make({
-    reason:
-      reason._tag === 'UnknownError'
-        ? SqlError.ConnectionError.make({
-            cause: reason.cause,
-            message: reason.message,
-            operation: reason.operation,
-          })
-        : reason,
+    reason: Match.value(reason).pipe(
+      Match.tag('UnknownError', ({ cause: unknownCause, message, operation }) =>
+        SqlError.ConnectionError.make({ cause: unknownCause, message, operation })
+      ),
+      Match.orElse((classified) => classified)
+    ),
   });
 };
 
@@ -62,6 +61,8 @@ export class TursoSyncClient extends CoreTursoSyncClient {
           new Database({
             ...options,
             ...(sync.authToken !== void 0 ? { authToken: sync.authToken } : {}),
+            // Remote writes would make `prepare` return a different kind of statement.
+            remoteWritesExperimental: false,
           }),
         catch: mapConnectionError,
       }),
@@ -92,7 +93,7 @@ export class TursoSyncClient extends CoreTursoSyncClient {
     const prepare = (sql: string) =>
       Effect.acquireRelease(
         Effect.tryPromise({
-          // Turso declares this as `any`; excluding remote writes makes the
+          // SAFETY: Turso declares this as `any`; turning off remote writes makes the
           // database-common promise statement its only implementation.
           // oxlint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
           try: async () => db.prepare(sql) as Promise<StatementPromise>,
@@ -337,7 +338,7 @@ const classifyTursoError = (cause: unknown, options: { message?: string; operati
     operation: options.operation,
   };
   let text = '';
-  if (Predicate.hasProperty(cause, 'message') && typeof cause.message === 'string') {
+  if (Predicate.hasProperty(cause, 'message') && Predicate.isString(cause.message)) {
     text = cause.message;
   }
 

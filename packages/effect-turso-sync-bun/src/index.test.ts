@@ -11,6 +11,7 @@ import {
   FileSystem,
   Layer,
   Option,
+  Predicate,
   Schema,
 } from 'effect';
 import { HttpEffect, HttpServerRequest } from 'effect/http';
@@ -514,7 +515,7 @@ describe('TursoSyncClient', () => {
       `);
       expect(SqlError.isSqlError(error)).toBe(true);
       expect(error.reason._tag).toBe('UniqueViolation');
-      if (error.reason._tag !== 'UniqueViolation') {
+      if (!Predicate.isTagged(error.reason, 'UniqueViolation')) {
         return;
       }
       expect(error.reason.constraint).toBe('test.name');
@@ -580,7 +581,7 @@ describe('TursoSyncClient', () => {
       const error = Option.getOrThrow(errorOption);
       expect(SqlError.isSqlError(error)).toBe(true);
       expect(error.reason._tag).toBe('LockTimeoutError');
-      if (error.reason._tag !== 'LockTimeoutError') {
+      if (!Predicate.isTagged(error.reason, 'LockTimeoutError')) {
         return;
       }
       expect(error.reason.isRetryable).toBe(true);
