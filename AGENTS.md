@@ -6,6 +6,8 @@ This app has not been deployed anywhere and has no users at present. As a result
 
 # Validations
 
+Before the final checks, reread every comment you added and delete any that break the comment rule below.
+
 Run this command after you are done with your changes: `bun turbo run check-types && bun turbo run lint && bun turbo run test && bun run format`.
 
 # Browse library code
@@ -31,3 +33,4 @@ The patterns:
 - Inline `type`s and `interface`s when they're used only once.
 - Avoid unnecessarily `export`ing things, `export` only when we know there is an external consumer.
 - Use `void 0` instead of `undefined`.
+- Default to no comments. Rename or restructure until the code explains itself. Keep a comment only if, without it, a reader would think the code is wrong or remove it, because of something we can't change, such as a dependency's behaviour. Say it once, in a line or two. Docs on a package's public API are fine. `SAFETY:` and lint suppression reasons must name the fact that makes them true.
