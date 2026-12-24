@@ -79,9 +79,11 @@ export const Header = <Msg>(
 ): Native.ViewElement<Msg, never, HeaderEvents, 'header'> => {
   const bar: Native.ViewElement<Msg, never, HeaderEvents, 'header'> = header.prop('title', title);
   const item: Native.ViewElement<Msg, never, HeaderItemEvents, 'headerItem'> = headerItem;
+
   if (action === void 0) {
     return bar;
   }
+
   return bar
     .prop('toolbarMenu', {
       children: [

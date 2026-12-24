@@ -28,6 +28,7 @@ const openRoute = (
     page,
     isClosing: true,
   }));
+
   return Match.value(route).pipe(
     Match.tag('Home', 'Books', 'Shows', 'Movies', 'Search', ({ _tag }) => ({
       ...navigation,

@@ -7,7 +7,9 @@ import { App } from '#src/app.ts';
 import { AppRoute } from '#src/routes.ts';
 
 const tabs = Locator.tag('tabs');
+
 const sheet = Locator.tag('sheet');
+
 const settingsLink = Locator.text('Settings');
 
 const settingsPage = Locator.make('the Settings page', (root) =>

@@ -25,6 +25,7 @@ export const Library = Native.component({
   update: ($, message) => $.send(Navigator, message),
   view: (h) => {
     const { tab, tabProvenance } = h.reads.navigator;
+
     return Tabs(h)
       .prop('navStateRequest', { selectedScreenKey: tab, baseProvenance: tabProvenance })
       .on('tabSelected', ({ selectedScreenKey, provenance }) =>

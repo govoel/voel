@@ -38,6 +38,7 @@ export const AccountLinks = Native.component({
   update: ($, message) => $.send(Navigator, message),
   view: (h) => {
     const { group, row, label } = styles[h.props.os];
+
     return h.view
       .style({ marginHorizontal: 16, marginBottom: 16, overflow: 'hidden', ...group })
       .children(

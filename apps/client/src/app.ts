@@ -22,6 +22,7 @@ const AppNoDeps = Native.component({
   update: ($, message) => $.send(Navigator, message),
   view: (h) => {
     const { isAccountOpen, accountPages } = h.reads.navigator;
+
     const accountLinks = AccountLinks(h, {
       props: { os: h.props.os },
       fallback: () =>
@@ -30,11 +31,13 @@ const AppNoDeps = Native.component({
           .prop('accessibilityRole', 'alert')
           .children('Something went wrong.'),
     });
+
     const accountPageScreens = Array.map(accountPages, ({ page, isClosing }) =>
       StackScreen(h, { key: AppRoute.print(page), isClosing })
         .on('dismiss', NavigatorMessage.ClosedAccountPage({ page }))
         .children(PageScroll(h), Header(h, { title: page._tag }))
     );
+
     return h.view.style({ flex: 1 }).children(
       Match.value(h.props.os).pipe(
         Match.literalsExhaustive({

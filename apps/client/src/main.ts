@@ -11,6 +11,7 @@ NativeApp.register(
     Effect.gen(function* () {
       const { os } = yield* Native.Device;
       const url = yield* Linking.initialURL.pipe(Effect.orElseSucceed(Option.none));
+
       return {
         os: os === 'android' ? ('android' as const) : ('ios' as const),
         initialRoute: url.pipe(
