@@ -18,8 +18,8 @@ export const makeSyncOperations = Effect.fnUntraced(function* <R>({
         Effect.fnUntraced(function* (parentScope) {
           const scope = yield* Scope.fork(parentScope);
           signal = yield* Effect.abortSignal.pipe(Scope.provide(scope));
-          // Native promises cannot simply be abandoned. Keep the worker alive while
-          // interruption aborts credential acquisition, then drain it before unlocking.
+          // Turso's native sync promises cannot be cancelled, so an interrupted operation
+          // must settle before the permit is released.
           const worker = yield* Effect.forkChild(operation, { uninterruptible: true });
 
           return yield* restore(Fiber.join(worker)).pipe(

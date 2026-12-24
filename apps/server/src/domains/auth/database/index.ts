@@ -16,7 +16,6 @@ class DatabaseInitializationError extends Schema.TaggedError<
   database: Schema.Literal('auth'),
 }) {}
 
-/** Better Auth's private, non-synced Turso database. */
 export class AuthDatabase extends Context.Service<AuthDatabase>()(
   '@repo/server/domains/auth/database/AuthDatabase',
   {
@@ -46,9 +45,8 @@ export class AuthDatabase extends Context.Service<AuthDatabase>()(
         catch: (cause) => DatabaseInitializationError.make({ cause, database: 'auth' }),
       });
 
-      // Better Auth mistakes DatabaseCompat's public `db` property for its
-      // `{ db: Kysely }` configuration form, so expose only Kysely's SQLite
-      // driver surface plus the method Better Auth uses for dialect detection.
+      // Better Auth mistakes any object with a `db` property for its `{ db: Kysely }` form,
+      // and detects SQLite by the presence of `aggregate`.
       return {
         aggregate: database.aggregate.bind(database),
         prepare: database.prepare.bind(database),

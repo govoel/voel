@@ -18,7 +18,6 @@ class DatabaseInitializationError extends Schema.TaggedError<
   }
 ) {}
 
-/** The client-safe catalog database that will be exposed through Turso Sync. */
 export class LibraryDatabase extends Context.Service<LibraryDatabase>()(
   '@repo/server/domains/library/database/LibraryDatabase',
   {

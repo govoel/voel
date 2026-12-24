@@ -1,5 +1,6 @@
 import type { BindParams } from '@tursodatabase/sync-react-native';
 import {
+  Array,
   Context,
   Duration,
   Effect,
@@ -43,8 +44,16 @@ const mapConnectionError = (cause: unknown) => {
   });
 };
 
+const toBindParams = (params: ReadonlyArray<unknown>) =>
+  // SAFETY: Turso throws on unsupported types, and the views it would misread are copied to buffers.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+  Array.map(params, (param) =>
+    ArrayBuffer.isView(param)
+      ? new Uint8Array(param.buffer, param.byteOffset, param.byteLength).slice().buffer
+      : param
+  ) as BindParams;
+
 export class TursoSyncClient extends CoreTursoSyncClient {
-  /** Creates a scoped Effect SQL client backed by one serialized React Native Turso connection. */
   public static readonly make = Effect.fnUntraced(function* <R2 = never>({
     authToken,
     onConnect,
@@ -145,15 +154,10 @@ export class TursoSyncClient extends CoreTursoSyncClient {
           sql,
           unprepared,
           execute: (statement) =>
-            // SqlSchema and SqlModel encode domain values into driver values before execution.
-            // Raw queries are intentionally validated by Turso instead of normalized here.
-            // Pass one array because Turso treats a single object argument as named parameters;
-            // spreading could therefore misclassify one positional ArrayBuffer.
+            // Turso treats a single object argument as named parameters, so spreading would
+            // misread a lone positional ArrayBuffer.
             Effect.tryPromise({
-              try: async () =>
-                // SAFETY: Turso checks each bound value at runtime and throws on unsupported types.
-                // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-                statement.all([...params] as BindParams),
+              try: async () => statement.all(toBindParams(params)),
               catch: (cause) =>
                 SqlError.SqlError.make({
                   reason: classifyTursoError(cause, {
@@ -170,9 +174,7 @@ export class TursoSyncClient extends CoreTursoSyncClient {
           Effect.flatMap((statement) =>
             Effect.tryPromise({
               try: async () => {
-                // SAFETY: Turso checks each bound value at runtime and throws on unsupported types.
-                // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-                const bindParams = [...params] as BindParams;
+                const bindParams = toBindParams(params);
 
                 return statement.columnCount() > 0
                   ? statement.all(bindParams)
@@ -205,10 +207,7 @@ export class TursoSyncClient extends CoreTursoSyncClient {
           unprepared,
           execute: (statement) =>
             Effect.tryPromise({
-              try: async () =>
-                // SAFETY: Turso checks each bound value at runtime and throws on unsupported types.
-                // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-                statement.allValues([...params] as BindParams),
+              try: async () => statement.allValues(toBindParams(params)),
               catch: (cause) =>
                 SqlError.SqlError.make({
                   reason: classifyTursoError(cause, {
@@ -347,11 +346,7 @@ export class TursoSyncClient extends CoreTursoSyncClient {
     this.layerNoDeps(config).pipe(Layer.provide(Reactivity.layer));
 }
 
-/**
- * The React Native binding currently reports SQLite details in error messages
- * rather than exposing structured SQLite result codes. Structured causes are
- * still delegated to Effect's classifier for forward compatibility.
- */
+/** The React Native binding reports SQLite errors only as message text, without result codes. */
 const classifyTursoError = (cause: unknown, options: { message?: string; operation?: string }) => {
   const props = {
     cause,

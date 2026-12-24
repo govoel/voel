@@ -120,9 +120,9 @@
   "jsPlugins": ["eslint-plugin-turbo", "./.oxlint/index.mts"],
   "overrides": [
     {
-      // Tests are Effect application boundaries.
       "files": ["**/*.test.ts"],
       "rules": {
+        // Tests are Effect application boundaries.
         "effecttsgo/strict-effect-provide": "off",
         "effect-conventions/no-manual-tagged-construction": "off"
       }

@@ -10,7 +10,6 @@ export class ModuleResolutionError extends Schema.TaggedError<
   cause: Schema.Defect(),
 }) {}
 
-/** Resolve a module specifier from a directory without importing or evaluating it. */
 export class ModuleResolver extends Context.Service<
   ModuleResolver,
   // oxlint-disable-next-line effect-conventions/no-context-service-second-type-argument -- runtime implementations provide this contract

@@ -395,6 +395,8 @@ it.effect(
         _tag: 'Success',
         success: { _tag: 'SchemaError' },
       });
+
+      expect(submissionExit.toString()).toContain('Expected JSON value');
     },
     Effect.scoped,
     Effect.provide(
@@ -402,7 +404,6 @@ it.effect(
         storage: {
           layer: () => storageLayer,
           layerSettings: Layer.succeed(StoragePluginSettings, {
-            // Only the form for saved settings is malformed, so submissions reach the plugin.
             getForm: ({ current }) => {
               const field = {
                 kind: 'TextField',
@@ -413,20 +414,22 @@ it.effect(
                 initialValue: '',
               } satisfies (typeof StoragePluginSettingsForm.Encoded)[number];
 
+              const validForm = [field];
+
+              const duplicateNameForm = [
+                field,
+                {
+                  kind: 'TextListField',
+                  purpose: 'text',
+                  name: field.name,
+                  label: 'Directories',
+                  placeholder: '',
+                  initialValue: [],
+                },
+              ] satisfies typeof StoragePluginSettingsForm.Encoded;
+
               return Effect.succeed({
-                movie: Option.isSome(current)
-                  ? [
-                      field,
-                      {
-                        kind: 'TextListField',
-                        purpose: 'text',
-                        name: field.name,
-                        label: 'Directories',
-                        placeholder: '',
-                        initialValue: [],
-                      },
-                    ]
-                  : [field],
+                movie: Option.isSome(current) ? duplicateNameForm : validForm,
               });
             },
             decodeFormSubmission: () => Effect.succeed({ value: Number.NaN }),
@@ -1035,7 +1038,6 @@ it.effect(
         layerSettings: Layer.succeed(
           StoragePluginSettings,
           StoragePluginSettings.of({
-            // Submissions read the form for unsaved settings first, so only saved settings throw.
             getForm: ({ current }) => {
               if (Option.isSome(current)) {
                 throw defect;
