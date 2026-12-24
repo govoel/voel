@@ -31,3 +31,4 @@ The patterns:
 - Inline `type`s and `interface`s when they're used only once.
 - Avoid unnecessarily `export`ing things, `export` only when we know there is an external consumer.
 - Use `void 0` instead of `undefined`.
+- Default to no comments. Rename or restructure until the code explains itself. Keep a comment only if, without it, a reader would think the code is wrong or remove it, because of something we can't change, such as a dependency's behaviour. Say it once, in a line or two. Docs on a package's public API are fine. `SAFETY:` and lint suppression reasons must name the fact that makes them true.
