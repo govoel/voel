@@ -74,9 +74,11 @@ const createServerAuthClient = (config: {
                 create: {
                   before: async (user) => {
                     const userCount = await ctx.internalAdapter.countTotalUsers();
+
                     if (userCount === 0) {
                       return { data: { ...user, role: 'admin' } };
                     }
+
                     return { data: user };
                   },
                 },
@@ -99,7 +101,7 @@ const createServerAuthClient = (config: {
             const userCount = await ctx.context.internalAdapter.countTotalUsers();
             const disableSignUp = userCount > 0;
 
-            if (typeof ctx.context.options.emailAndPassword === 'object') {
+            if (ctx.context.options.emailAndPassword !== void 0) {
               ctx.context.options.emailAndPassword.disableSignUp = disableSignUp;
             } else {
               ctx.context.options.emailAndPassword = {

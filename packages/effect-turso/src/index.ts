@@ -18,6 +18,7 @@ import {
   String,
   pipe,
 } from 'effect';
+import type { Tracer } from 'effect';
 import { HttpServerError, HttpServerResponse } from 'effect/http';
 import type { HttpServerRequest } from 'effect/http';
 import { Reactivity } from 'effect/reactivity';
@@ -25,6 +26,7 @@ import { SqlClient, SqlError, Statement } from 'effect/sql';
 import type { SqlConnection } from 'effect/sql';
 
 const ATTR_DB_SYSTEM_NAME = 'db.system.name';
+
 const MAX_BUSY_TIMEOUT = 2_147_483_647;
 
 export class TursoConfigError extends Schema.TaggedError<
@@ -78,7 +80,7 @@ export class TursoClient extends Context.Service<TursoClient>()('@repo/effect-tu
       readonly exec: (sql: string) => Effect.Effect<void, SqlError.SqlError>;
     }) => Effect.Effect<void, SqlError.SqlError, R2>;
 
-    readonly spanAttributes?: Record<string, unknown>;
+    readonly spanAttributes?: Tracer.SpanOptionsNoTrace['attributes'];
 
     readonly transformResultNames?: (str: string) => string;
     readonly transformQueryNames?: (str: string) => string;
@@ -98,6 +100,7 @@ export class TursoClient extends Context.Service<TursoClient>()('@repo/effect-tu
 
     const beginTransaction = options.readonly === true ? 'BEGIN' : 'BEGIN IMMEDIATE';
     const compiler = Statement.makeCompilerSqlite(options.transformQueryNames);
+
     const defaultTransformRows =
       options.transformResultNames !== void 0
         ? Statement.defaultTransforms(options.transformResultNames).array
@@ -108,6 +111,7 @@ export class TursoClient extends Context.Service<TursoClient>()('@repo/effect-tu
         Math.round(Duration.toMillis(options.busyTimeout ?? Duration.seconds(5))),
         { minimum: 0, maximum: MAX_BUSY_TIMEOUT }
       );
+
       const db = yield* Effect.acquireRelease(
         Effect.tryPromise({
           try: async () =>
@@ -192,6 +196,7 @@ export class TursoClient extends Context.Service<TursoClient>()('@repo/effect-tu
           : prepareCache.pipe(ScopedCache.get(sql), Effect.flatMap(execute));
 
       const operationSemaphore = yield* Semaphore.make(1);
+
       const run = ({
         sql,
         params,
@@ -207,10 +212,12 @@ export class TursoClient extends Context.Service<TursoClient>()('@repo/effect-tu
           execute: (statement) =>
             Effect.withFiber((fiber) => {
               const useSafeIntegers = Context.get(fiber.context, SqlClient.SafeIntegers);
+
               return Effect.tryPromise({
                 try: async () => {
                   statement.safeIntegers(useSafeIntegers);
                   statement.raw(false);
+
                   return statement.all(...params);
                 },
                 catch: (cause) =>
@@ -230,13 +237,17 @@ export class TursoClient extends Context.Service<TursoClient>()('@repo/effect-tu
           Effect.flatMap((statement) =>
             Effect.withFiber((fiber) => {
               const useSafeIntegers = Context.get(fiber.context, SqlClient.SafeIntegers);
+
               return Effect.tryPromise({
                 try: async () => {
                   statement.safeIntegers(useSafeIntegers);
+
                   if (statement.columns().length > 0) {
                     statement.raw(false);
+
                     return statement.all(...params);
                   }
+
                   return statement.run(...params);
                 },
                 catch: (cause) =>
@@ -268,10 +279,12 @@ export class TursoClient extends Context.Service<TursoClient>()('@repo/effect-tu
           execute: (statement) =>
             Effect.withFiber((fiber) => {
               const useSafeIntegers = Context.get(fiber.context, SqlClient.SafeIntegers);
+
               return Effect.tryPromise({
                 try: async () => {
                   statement.safeIntegers(useSafeIntegers);
                   statement.raw(true);
+
                   return statement.all(...params);
                 },
                 catch: (cause) =>
@@ -294,7 +307,7 @@ export class TursoClient extends Context.Service<TursoClient>()('@repo/effect-tu
             statement.safeIntegers(useSafeIntegers);
             statement.raw(false);
 
-            return Stream.fromAsyncIterable<Record<string, unknown>, SqlError.SqlError>(
+            return Stream.fromAsyncIterable<SqlConnection.Row, SqlError.SqlError>(
               statement.iterate(...params),
               (cause) =>
                 SqlError.SqlError.make({
@@ -313,6 +326,7 @@ export class TursoClient extends Context.Service<TursoClient>()('@repo/effect-tu
             Effect.uninterruptible,
             Semaphore.withPermit(operationSemaphore)
           );
+
           return transformRows !== void 0 ? Effect.map(rows, transformRows) : rows;
         },
         executeRaw(sql, params) {
@@ -329,6 +343,7 @@ export class TursoClient extends Context.Service<TursoClient>()('@repo/effect-tu
             Effect.uninterruptible,
             Semaphore.withPermit(operationSemaphore)
           );
+
           return transformRows !== void 0 ? Effect.map(rows, transformRows) : rows;
         },
         executeStream(sql, params, transformRows) {
@@ -343,10 +358,12 @@ export class TursoClient extends Context.Service<TursoClient>()('@repo/effect-tu
           return Effect.suspend(() => {
             const nested = db.inTransaction;
             const savepoint = 'effect_turso_batch';
+
             const rollback = Effect.suspend(() => {
               if (!db.inTransaction) {
                 return Effect.void;
               }
+
               return nested
                 ? run({
                     sql: `ROLLBACK TO SAVEPOINT ${savepoint}`,
@@ -359,6 +376,7 @@ export class TursoClient extends Context.Service<TursoClient>()('@repo/effect-tu
                   )
                 : run({ sql: 'ROLLBACK', params: [], unprepared: true });
             });
+
             return run({
               sql: nested ? `SAVEPOINT ${savepoint}` : beginTransaction,
               params: [],
@@ -382,12 +400,15 @@ export class TursoClient extends Context.Service<TursoClient>()('@repo/effect-tu
           }).pipe(Effect.uninterruptible, Semaphore.withPermit(operationSemaphore));
         },
       } satisfies SqlConnection.Connection;
+
       const isTransaction = () => db.inTransaction;
+
       const { borrower, transactionAcquirer, onCommitFailure } = SqlClient.makeSqliteAcquirers({
         connection: Effect.succeed(connection),
         semaphore: yield* Semaphore.make(1),
         isTransaction,
       });
+
       return Object.assign(connection, {
         acquire: transactionAcquirer,
         borrow: borrower,
@@ -408,6 +429,7 @@ export class TursoClient extends Context.Service<TursoClient>()('@repo/effect-tu
       timeToLive: options.connectionTTL ?? Duration.minutes(45),
       timeToLiveStrategy: 'creation',
     });
+
     const acquirer = Effect.tap(Pool.get(pool), (item) => item.acquire);
 
     yield* Effect.scoped(acquirer);
@@ -424,15 +446,18 @@ export class TursoClient extends Context.Service<TursoClient>()('@repo/effect-tu
       compiler,
       transactionAcquirer: acquirer,
       beginTransaction,
-      // SqlClient erases the extra fields; every acquired connection comes from this pool.
       onCommitFailure: (connection) => {
+        // SAFETY: SqlClient erases the extra fields; every acquired connection comes from this pool.
         // oxlint-disable-next-line typescript/no-unsafe-type-assertion
         const item = connection as Effect.Success<typeof makeConnection>;
+
         return item.onCommitFailure(item);
       },
       isTransaction: (connection) => {
+        // SAFETY: SqlClient erases the extra fields; every acquired connection comes from this pool.
         // oxlint-disable-next-line typescript/no-unsafe-type-assertion
         const item = connection as Effect.Success<typeof makeConnection>;
+
         return item.isTransaction();
       },
       releaseSavepoint: (name) => `RELEASE SAVEPOINT ${name}`,
@@ -448,11 +473,13 @@ export class TursoClient extends Context.Service<TursoClient>()('@repo/effect-tu
       }
 
       const body = yield* request.arrayBuffer;
+
       const nativeRequest = {
         method: request.method,
         path: request.url,
         body: new Uint8Array(body),
       };
+
       const response = yield* Pool.get(pool).pipe(
         Effect.flatMap((item) =>
           item.acquire.pipe(Effect.andThen(item.handleSyncRequest(nativeRequest)))
@@ -503,8 +530,10 @@ const classifyTursoError = (cause: unknown, options: { message?: string; operati
     message: options.message,
     operation: options.operation,
   };
+
   let text = '';
-  if (Predicate.hasProperty(cause, 'message') && typeof cause.message === 'string') {
+
+  if (Predicate.hasProperty(cause, 'message') && Predicate.isString(cause.message)) {
     text = cause.message;
   }
 
@@ -514,15 +543,19 @@ const classifyTursoError = (cause: unknown, options: { message?: string; operati
       constraint: uniqueConstraintFromMessage(text),
     });
   }
+
   if (pipe(text, String.includes('constraint failed'))) {
     return SqlError.ConstraintError.make(props);
   }
+
   if (pipe(text, String.includes('syntax error')) || pipe(text, String.includes('Parse error'))) {
     return SqlError.SqlSyntaxError.make(props);
   }
+
   if (pipe(text, String.includes('is locked')) || pipe(text, String.includes('database is busy'))) {
     return SqlError.LockTimeoutError.make(props);
   }
+
   if (
     pipe(text, String.includes('failed to open database')) ||
     pipe(text, String.includes('unable to open database'))
@@ -536,9 +569,12 @@ const classifyTursoError = (cause: unknown, options: { message?: string; operati
 const uniqueConstraintFromMessage = (message: string) => {
   const prefix = 'UNIQUE constraint failed:';
   const index = pipe(message, String.indexOf(prefix));
+
   if (Option.isNone(index)) {
     return 'unknown';
   }
+
   const constraint = pipe(message, String.slice(index.value + prefix.length), String.trim);
+
   return constraint.length > 0 ? constraint : 'unknown';
 };

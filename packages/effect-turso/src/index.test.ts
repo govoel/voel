@@ -11,6 +11,7 @@ import {
   FileSystem,
   Layer,
   Option,
+  Predicate,
   Schema,
   Stream,
 } from 'effect';
@@ -28,6 +29,7 @@ const TestLayer = Layer.mergeAll(BunFileSystem.layer, Reactivity.layer);
 
 const makeTempDir = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
+
   return yield* fs.makeTempDirectoryScoped();
 });
 
@@ -45,12 +47,14 @@ describe('TursoClient', () => {
         values
           (1)
       `;
+
       const rows = yield* sql`
           select
             *
           from
             test
         `;
+
       expect(rows).toEqual([{ id: 1 }]);
     }, Effect.provide(TestLayer))
   );
@@ -77,44 +81,56 @@ describe('TursoClient', () => {
     Effect.fnUntraced(function* () {
       const dir = yield* makeTempDir;
       const sql = yield* TursoClient.make({ filename: `${dir}/test.db` });
+
       const created = yield* sql`
         create table test (id integer primary key, name text)
       `;
+
       expect(created).toEqual([]);
+
       const inserted = yield* sql`
         insert into
           test (name)
         values
           ('hello')
       `;
+
       expect(inserted).toEqual([]);
+
       const selected = yield* sql`
         select
           *
         from
           test
       `;
+
       expect(selected).toEqual([{ id: 1, name: 'hello' }]);
+
       const values = yield* sql`
         select
           *
         from
           test
       `.valuesUnprepared;
+
       expect(values).toEqual([[1, 'hello']]);
+
       const insertedInTxn = yield* sql`
         insert into
           test (name)
         values
           ('world')
       `.pipe(sql.withTransaction);
+
       expect(insertedInTxn).toEqual([]);
+
       const allRows = yield* sql`
         select
           *
         from
           test
       `;
+
       expect(allRows).toEqual([
         { id: 1, name: 'hello' },
         { id: 2, name: 'world' },
@@ -130,29 +146,35 @@ describe('TursoClient', () => {
       yield* sql`
         create table test (id integer primary key autoincrement, name text)
       `;
+
       const raw = yield* sql`
           insert into
             test (name)
           values
             ('hello')
         `.raw;
+
       const first = yield* RunInfo.decodeUnknownEffect(raw);
       expect(first.changes).toBe(1);
+
       const raw2 = yield* sql`
           insert into
             test (name)
           values
             ('world')
         `.raw.pipe(sql.withTransaction);
+
       const second = yield* RunInfo.decodeUnknownEffect(raw2);
       expect(second.changes).toBe(1);
       expect(second.lastInsertRowid).toBe(first.lastInsertRowid + 1);
+
       const rows = yield* sql`
         select
           *
         from
           test
       `;
+
       expect(rows).toEqual([
         { id: 1, name: 'hello' },
         { id: 2, name: 'world' },
@@ -181,6 +203,7 @@ describe('TursoClient', () => {
         from
           test
       `.raw;
+
       expect(rows).toEqual([{ id: 1, name: 'hello' }]);
     }, Effect.provide(TestLayer))
   );
@@ -199,12 +222,14 @@ describe('TursoClient', () => {
         values
           ('hello')
       `;
+
       const rows = yield* sql`
         select
           *
         from
           test
       `.values;
+
       expect(rows).toEqual([[1, 'hello']]);
     }, Effect.provide(TestLayer))
   );
@@ -213,10 +238,12 @@ describe('TursoClient', () => {
     'streams query results',
     Effect.fnUntraced(function* () {
       const dir = yield* makeTempDir;
+
       const sql = yield* TursoClient.make({
         filename: `${dir}/test.db`,
         transformResultNames: (name) => (name === 'row_name' ? 'rowName' : name),
       });
+
       yield* sql`
         create table test (id integer primary key, row_name text)
       `;
@@ -239,6 +266,7 @@ describe('TursoClient', () => {
           order by
             id
         `.stream.pipe(Stream.runCollect);
+
       expect(rows).toEqual([
         { id: 1, rowName: 'first' },
         { id: 2, rowName: 'second' },
@@ -253,13 +281,16 @@ describe('TursoClient', () => {
         order by
           id
       `.stream.pipe(Stream.take(1), Stream.runCollect);
+
       expect(first).toEqual([{ id: 1, rowName: 'first' }]);
+
       const rows2 = yield* sql`
           select
             count(*) as count
           from
             test
         `;
+
       expect(rows2).toEqual([{ count: 2 }]);
     }, Effect.provide(TestLayer))
   );
@@ -272,19 +303,23 @@ describe('TursoClient', () => {
       yield* sql`
         create table test (id integer primary key, name text)
       `;
+
       const error = yield* sql`
         insert into
           test (name)
         values
           ('hello')
       `.pipe(Effect.andThen(Effect.fail('boom')), sql.withTransaction, Effect.flip);
+
       expect(error).toBe('boom');
+
       const rows = yield* sql`
         select
           *
         from
           test
       `;
+
       expect(rows).toEqual([]);
     }, Effect.provide(TestLayer))
   );
@@ -305,6 +340,7 @@ describe('TursoClient', () => {
             values
               ('kept')
           `;
+
           const error = yield* sql
             .withTransaction(
               Effect.gen(function* () {
@@ -314,19 +350,23 @@ describe('TursoClient', () => {
                   values
                     ('discarded')
                 `;
+
                 return yield* Effect.fail('boom');
               })
             )
             .pipe(Effect.flip);
+
           expect(error).toBe('boom');
         })
       );
+
       const rows = yield* sql`
         select
           *
         from
           test
       `;
+
       expect(rows).toEqual([{ id: 1, name: 'kept' }]);
     }, Effect.provide(TestLayer))
   );
@@ -349,6 +389,7 @@ describe('TursoClient', () => {
         `,
         { concurrency: 'unbounded', discard: true }
       );
+
       const rows = yield* sql`
         select
           *
@@ -357,6 +398,7 @@ describe('TursoClient', () => {
         order by
           name
       `;
+
       expect(Array.map(rows, (row) => row['name'])).toEqual([
         'row-1',
         'row-2',
@@ -403,6 +445,7 @@ describe('TursoClient', () => {
         order by
           id
       `;
+
       expect(rows).toEqual(
         Array.map([1, 2, 3, 4, 5, 6, 7, 8], (id) => ({ id, name: `row-${id}` }))
       );
@@ -435,6 +478,7 @@ describe('TursoClient', () => {
             order by
               id
           `;
+
           const [objects, values] = yield* Effect.all([query, query.values], {
             concurrency: 'unbounded',
           });
@@ -450,17 +494,20 @@ describe('TursoClient', () => {
     'uses another pooled connection while a transaction reserves one',
     Effect.fnUntraced(function* () {
       const dir = yield* makeTempDir;
+
       const sql = yield* TursoClient.make({
         filename: `${dir}/test.db`,
         minConnections: 1,
         maxConnections: 2,
       });
+
       yield* sql`
         create table test (id integer primary key)
       `;
 
       const transactionStarted = yield* Deferred.make<boolean>();
       const releaseTransaction = yield* Deferred.make<boolean>();
+
       const transaction = yield* sql
         .withTransaction(
           Effect.gen(function* () {
@@ -471,12 +518,14 @@ describe('TursoClient', () => {
         .pipe(Effect.forkChild);
 
       yield* Deferred.await(transactionStarted);
+
       const rows = yield* sql`
           select
             count(*) as count
           from
             test
         `.pipe(Effect.timeout(Duration.seconds(1)));
+
       expect(rows).toEqual([{ count: 0 }]);
 
       yield* Deferred.succeed(releaseTransaction, true);
@@ -489,6 +538,7 @@ describe('TursoClient', () => {
     Effect.fnUntraced(function* () {
       const dir = yield* makeTempDir;
       let connections = 0;
+
       const sql = yield* TursoClient.make({
         filename: `${dir}/test.db`,
         minConnections: 1,
@@ -501,6 +551,7 @@ describe('TursoClient', () => {
 
       const transactionStarted = yield* Deferred.make<boolean>();
       const releaseTransaction = yield* Deferred.make<boolean>();
+
       const transaction = yield* sql
         .withTransaction(
           Effect.gen(function* () {
@@ -511,9 +562,11 @@ describe('TursoClient', () => {
         .pipe(Effect.forkChild);
 
       yield* Deferred.await(transactionStarted);
+
       const rows = yield* sql`
           pragma foreign_keys
         `;
+
       expect(rows).toEqual([{ foreign_keys: 1 }]);
       expect(connections).toBe(2);
 
@@ -526,11 +579,13 @@ describe('TursoClient', () => {
     'applies query and result name transforms',
     Effect.fnUntraced(function* () {
       const dir = yield* makeTempDir;
+
       const sql = yield* TursoClient.make({
         filename: `${dir}/test.db`,
         transformQueryNames: (name) => (name === 'firstName' ? 'first_name' : name),
         transformResultNames: (name) => (name === 'first_name' ? 'firstName' : name),
       });
+
       yield* sql`
         create table test (first_name text)
       `;
@@ -540,21 +595,25 @@ describe('TursoClient', () => {
         values
           ('John')
       `;
+
       const rows = yield* sql`
         select
           ${sql('firstName')}
         from
           test
       `;
+
       expect(rows).toEqual([{ firstName: 'John' }]);
 
       const withoutTransforms = sql.withoutTransforms();
+
       const rawRows = yield* withoutTransforms`
         select
           ${withoutTransforms('first_name')}
         from
           test
       `;
+
       expect(rawRows).toEqual([{ first_name: 'John' }]);
     }, Effect.provide(TestLayer))
   );
@@ -573,17 +632,21 @@ describe('TursoClient', () => {
         values
           ('a')
       `;
+
       const error = yield* Effect.flip(sql`
         insert into
           test (name)
         values
           ('a')
       `);
+
       expect(SqlError.isSqlError(error)).toBe(true);
       expect(error.reason._tag).toBe('UniqueViolation');
-      if (error.reason._tag !== 'UniqueViolation') {
+
+      if (!Predicate.isTagged(error.reason, 'UniqueViolation')) {
         return;
       }
+
       expect(error.reason.constraint).toBe('test.name');
       expect(error.reason.isRetryable).toBe(false);
     }, Effect.provide(TestLayer))
@@ -597,12 +660,14 @@ describe('TursoClient', () => {
       yield* sql`
         create table test (id integer primary key, name text not null)
       `;
+
       const error = yield* Effect.flip(sql`
         insert into
           test (id, name)
         values
           (1, null)
       `);
+
       expect(SqlError.isSqlError(error)).toBe(true);
       expect(error.reason._tag).toBe('ConstraintError');
     }, Effect.provide(TestLayer))
@@ -635,9 +700,11 @@ describe('TursoClient', () => {
       );
 
       expect(Exit.isFailure(exit)).toBe(true);
+
       if (!Exit.isFailure(exit)) {
         return;
       }
+
       expect(
         Cause.hasDies(exit.cause),
         `expected a typed failure but the cause contains a defect:\n${Cause.pretty(exit.cause)}`
@@ -647,9 +714,11 @@ describe('TursoClient', () => {
       const error = Option.getOrThrow(errorOption);
       expect(SqlError.isSqlError(error)).toBe(true);
       expect(error.reason._tag).toBe('LockTimeoutError');
-      if (error.reason._tag !== 'LockTimeoutError') {
+
+      if (!Predicate.isTagged(error.reason, 'LockTimeoutError')) {
         return;
       }
+
       expect(error.reason.isRetryable).toBe(true);
     }, Effect.provide(TestLayer))
   );
@@ -659,9 +728,11 @@ describe('TursoClient', () => {
     Effect.fnUntraced(function* () {
       const dir = yield* makeTempDir;
       const sql = yield* TursoClient.make({ filename: `${dir}/test.db` });
+
       const rows = yield* sql`
           pragma busy_timeout
         `;
+
       expect(rows).toEqual([{ busy_timeout: 5000 }]);
     }, Effect.provide(TestLayer))
   );
@@ -671,9 +742,11 @@ describe('TursoClient', () => {
     Effect.fnUntraced(function* () {
       const dir = yield* makeTempDir;
       const sql = yield* TursoClient.make({ filename: `${dir}/test.db` });
+
       const rows = yield* sql`
           pragma journal_mode
         `;
+
       expect(rows).toEqual([{ journal_mode: 'wal' }]);
     }, Effect.provide(TestLayer))
   );
@@ -682,10 +755,12 @@ describe('TursoClient', () => {
     'handles Turso Sync protocol requests through the Effect client',
     Effect.fnUntraced(function* () {
       const dir = yield* makeTempDir;
+
       const sql = yield* TursoClient.make({
         disableWalAutoActions: true,
         filename: `${dir}/test.db`,
       });
+
       yield* sql`
         create table synced (value text not null)
       `;
@@ -695,6 +770,7 @@ describe('TursoClient', () => {
           new Request('http://localhost/pull-updates', { method: 'OPTIONS' })
         )
       );
+
       const optionsResponse = HttpServerResponse.toWeb(options);
       expect(optionsResponse.status).toBe(204);
       expect(optionsResponse.headers.get('content-type')).toBe('text/plain');
@@ -704,6 +780,7 @@ describe('TursoClient', () => {
       const missing = yield* sql.syncHandler(
         HttpServerRequest.fromWeb(new Request('http://localhost/missing', { method: 'POST' }))
       );
+
       const missingResponse = HttpServerResponse.toWeb(missing);
       expect(missingResponse.status).toBe(404);
       expect(missingResponse.headers.get('content-type')).toBe('text/plain');
@@ -718,13 +795,16 @@ describe('TursoClient', () => {
           })
         )
       );
+
       expect(pipeline.status).toBe(200);
+
       const rows = yield* sql`
           select
             value
           from
             synced
         `;
+
       expect(rows).toEqual([{ value: 'yes' }]);
     }, Effect.provide(TestLayer))
   );
@@ -734,6 +814,7 @@ describe('TursoClient', () => {
     Effect.fnUntraced(function* () {
       const dir = yield* makeTempDir;
       const sql = yield* TursoClient.make({ filename: `${dir}/test.db` });
+
       const error = yield* Effect.flip(
         sql.syncHandler(
           HttpServerRequest.fromWeb(
@@ -771,6 +852,7 @@ describe('TursoClient', () => {
         SqlClient.SafeIntegers,
         false
       );
+
       expect(normal).toEqual([{ id: 9_007_199_254_740_992 }]);
 
       const safe = yield* Effect.provideService(
@@ -783,6 +865,7 @@ describe('TursoClient', () => {
         SqlClient.SafeIntegers,
         true
       );
+
       expect(safe).toEqual([{ id: 9_007_199_254_740_993n }]);
     }, Effect.provide(TestLayer))
   );
@@ -811,26 +894,32 @@ describe('TursoClient', () => {
       yield* Effect.scoped(
         Effect.gen(function* () {
           const readonlyClient = yield* TursoClient.make({ filename, readonly: true });
+
           const rows = yield* readonlyClient`
             select
               *
             from
               test
           `;
+
           expect(rows).toEqual([{ id: 1, name: 'hello' }]);
+
           const withTransactionResult = yield* readonlyClient.withTransaction(readonlyClient`
             select
               *
             from
               test
           `);
+
           expect(withTransactionResult).toEqual([{ id: 1, name: 'hello' }]);
+
           const error = yield* Effect.flip(readonlyClient`
             insert into
               test (name)
             values
               ('nope')
           `);
+
           expect(SqlError.isSqlError(error)).toBe(true);
         })
       );
@@ -853,12 +942,14 @@ describe('TursoClient', () => {
           values
             (1)
         `;
+
         const rows = yield* generic`
           select
             *
           from
             test
         `;
+
         expect(rows).toEqual([{ id: 1 }]);
       }).pipe(
         Effect.provide(
@@ -897,12 +988,14 @@ describe('TursoClient', () => {
       );
 
       expect(error.reason._tag).toBe('UniqueViolation');
+
       const rows = yield* sql`
         select
           id
         from
           test
       `;
+
       expect(rows).toEqual([]);
       yield* sql`
         insert into
@@ -937,6 +1030,7 @@ describe('TursoClient', () => {
               (2)
           `,
         ]);
+
         const error = yield* Effect.flip(
           sql.batch([
             sql`
@@ -953,6 +1047,7 @@ describe('TursoClient', () => {
             `,
           ])
         );
+
         expect(error.reason._tag).toBe('UniqueViolation');
       }).pipe(sql.withTransaction);
 
@@ -964,6 +1059,7 @@ describe('TursoClient', () => {
         order by
           id
       `;
+
       expect(rows).toEqual([{ id: 1 }, { id: 2 }]);
     }, Effect.provide(TestLayer))
   );

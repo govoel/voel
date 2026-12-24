@@ -16,10 +16,12 @@ it.effect(
         const directory = yield* fs.makeTempDirectoryScoped();
         const packageDirectory = `${directory}/node_modules/fixture`;
         yield* fs.makeDirectory(packageDirectory, { recursive: true });
+
         const manifest = yield* Schema.encodeEffect(Schema.fromJsonString(Schema.Json))({
           name: 'fixture',
           exports: { './entry': `./${entry}` },
         });
+
         yield* fs.writeFileString(`${packageDirectory}/package.json`, manifest);
         yield* fs.writeFileString(
           `${packageDirectory}/${entry}`,

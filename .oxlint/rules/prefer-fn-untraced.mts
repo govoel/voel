@@ -17,8 +17,10 @@ export const preferFnUntracedRule = defineRule({
       }
 
       let { body } = node;
+
       if (body.type === 'BlockStatement') {
         const [statement] = body.body;
+
         if (
           body.body.length !== 1 ||
           statement.type !== 'ReturnStatement' ||
@@ -26,20 +28,24 @@ export const preferFnUntracedRule = defineRule({
         ) {
           return;
         }
+
         body = statement.argument;
       }
 
       let expression = unwrapExpression(body);
+
       while (expression.type === 'CallExpression') {
         if (Option.contains(staticMemberName(expression.callee), 'Effect.gen')) {
           context.report({
             message: 'Use Effect.fnUntraced instead of an arrow function returning Effect.gen.',
             node,
           });
+
           return;
         }
 
         const callee = unwrapExpression(expression.callee);
+
         if (
           callee.type !== 'MemberExpression' ||
           callee.computed ||
@@ -48,6 +54,7 @@ export const preferFnUntracedRule = defineRule({
         ) {
           return;
         }
+
         expression = unwrapExpression(callee.object);
       }
     },

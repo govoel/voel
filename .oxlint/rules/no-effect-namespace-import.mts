@@ -15,7 +15,7 @@ export const noEffectNamespaceImportRule = defineRule({
   },
   createOnce: (context) => ({
     ImportDeclaration: (node) => {
-      if (typeof node.source.value !== 'string' || !isEffectModule(node.source.value)) {
+      if (!isEffectModule(node.source.value)) {
         return;
       }
 

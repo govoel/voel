@@ -94,6 +94,7 @@ export class StoragePluginBuilder extends Context.Service<StoragePluginBuilder>(
   {
     make: Effect.gen(function* () {
       const plugins = yield* StoragePluginModuleMap;
+
       const isolatedContext = yield* Effect.context<
         FileSystem.FileSystem | Path.Path | HttpClient.HttpClient
       >().pipe(
@@ -158,11 +159,14 @@ class StoragePluginSettingsEditor extends Context.Service<StoragePluginSettingsE
   {
     make: Effect.fnUntraced(function* ({ storagePluginId }: Pick<Library, 'storagePluginId'>) {
       const buildPlugin = yield* StoragePluginBuilder;
+
       const { context, invoke } = yield* buildPlugin({
         storagePluginId,
         makeLayer: (module) => module.storage.layerSettings,
       });
+
       const settings = Context.get(context, StoragePluginSettings);
+
       const getForm = ({ current }: Parameters<typeof settings.getForm>[0]) =>
         invoke(() =>
           settings
@@ -175,6 +179,7 @@ class StoragePluginSettingsEditor extends Context.Service<StoragePluginSettingsE
               )
             )
         );
+
       return {
         getForm,
         /** Rejects a media type the plugin has no form for before the plugin sees the input. */
@@ -184,12 +189,14 @@ class StoragePluginSettingsEditor extends Context.Service<StoragePluginSettingsE
           input,
         }: Parameters<typeof settings.decodeFormSubmission>[0]) {
           const forms = yield* getForm({ current });
+
           if (!Predicate.hasProperty(forms, library.type)) {
             return yield* StoragePluginUnsupportedMediaTypeError.make({
               storagePluginId,
               type: library.type,
             });
           }
+
           return yield* invoke(() =>
             settings
               .decodeFormSubmission({
@@ -249,6 +256,7 @@ export class StoragePluginMap extends Context.Service<StoragePluginMap>()(
           StoragePlugin,
           Effect.gen(function* () {
             const buildPlugin = yield* StoragePluginBuilder;
+
             const { context, invoke } = yield* buildPlugin({
               storagePluginId: request.storagePluginId,
               makeLayer: (module) =>
@@ -259,6 +267,7 @@ export class StoragePluginMap extends Context.Service<StoragePluginMap>()(
             });
 
             const storage = Context.get(context, StoragePlugin);
+
             return StoragePlugin.of({
               decodeMediaFileLocation: (input) =>
                 invoke(() =>

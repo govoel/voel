@@ -34,10 +34,20 @@
     "effect-conventions/no-context-service-class-make": "error",
     "effect-conventions/no-context-service-second-type-argument": "error",
     "effect-conventions/no-effect-namespace-import": "error",
+    "effect-conventions/no-known-value-widening": "error",
+    "effect-conventions/no-manual-effect-error-tag": "error",
+    "effect-conventions/no-manual-tag-comparison": "error",
+    "effect-conventions/no-manual-tagged-construction": "error",
+    "effect-conventions/no-runtime-typeof": "error",
     "effect-conventions/no-schema-struct-assignment": "error",
+    "effect-conventions/no-unbounded-retry": "error",
+    "effect-conventions/no-unsafe-dictionary-type": "error",
     "effect-conventions/prefer-fn-untraced": "error",
     "effect-conventions/require-explicit-model-fields": "error",
+    "effect-conventions/require-readable-spacing": "error",
+    "effect-conventions/require-safety-comment-for-type-assertion": "error",
     "effect-conventions/schema-class-brand": "error",
+    "effect-conventions/throw-in-effect-gen": "error",
 
     "eslint/no-duplicate-imports": ["error", { "allowSeparateTypeImports": true }],
     // The core rule does not account for TypeScript's type/value declaration merging.
@@ -113,7 +123,8 @@
       // Tests are Effect application boundaries.
       "files": ["**/*.test.ts"],
       "rules": {
-        "effecttsgo/strict-effect-provide": "off"
+        "effecttsgo/strict-effect-provide": "off",
+        "effect-conventions/no-manual-tagged-construction": "off"
       }
     }
   ]

@@ -15,6 +15,7 @@ class ApiConfigSchema extends Schema.Struct({
 export class ApiConfig extends Context.Service<ApiConfig>()('@repo/server/config/ApiConfig', {
   make: Effect.gen(function* () {
     const config = yield* Config.schema(ApiConfigSchema);
+
     return {
       auth: { secret: config.AUTH_SECRET },
       server: { port: config.PORT },

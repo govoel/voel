@@ -83,6 +83,7 @@ class LocalStoragePlugin extends Context.Service<LocalStoragePlugin>()(
   {
     make: Effect.gen(function* () {
       const path = yield* Path.Path;
+
       return StoragePlugin.of({
         decodeMediaFileLocation: ({ location }) =>
           LocalMediaFileLocation.decodeEffect(location).pipe(
@@ -104,6 +105,7 @@ class LocalStoragePluginSettings extends Context.Service<LocalStoragePluginSetti
   {
     make: Effect.gen(function* () {
       const path = yield* Path.Path;
+
       return StoragePluginSettings.of({
         getForm: Effect.fnUntraced(function* ({ current }) {
           const settings = Option.isSome(current)
@@ -114,6 +116,7 @@ class LocalStoragePluginSettings extends Context.Service<LocalStoragePluginSetti
                 })
               )
             : { roots: [] };
+
           const form = [
             {
               kind: 'TextListField',
@@ -124,6 +127,7 @@ class LocalStoragePluginSettings extends Context.Service<LocalStoragePluginSetti
               initialValue: settings.roots,
             },
           ] satisfies typeof StoragePluginSettingsForm.Encoded;
+
           return {
             audiobook: form,
             movie: form,

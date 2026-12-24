@@ -1,6 +1,6 @@
 import { defineRule } from '@oxlint/plugins';
 import type { ESTree } from '@oxlint/plugins';
-import { Array, Option, String } from 'effect';
+import { Array, Option, Predicate, String } from 'effect';
 
 import {
   analyzeSuperclass,
@@ -27,22 +27,27 @@ const evaluateString = (
   constants: ReadonlyMap<string, string>
 ): Option.Option<string> => {
   const unwrapped = unwrapExpression(expression);
+
   if (unwrapped.type === 'Literal') {
-    return typeof unwrapped.value === 'string' ? Option.some(unwrapped.value) : Option.none();
+    return Predicate.isString(unwrapped.value) ? Option.some(unwrapped.value) : Option.none();
   }
+
   if (unwrapped.type === 'Identifier') {
     return Option.fromUndefinedOr(constants.get(unwrapped.name));
   }
+
   if (unwrapped.type !== 'TemplateLiteral') {
     return Option.none();
   }
 
   return Option.gen(function* () {
     let value = unwrapped.quasis[0]?.value.cooked ?? '';
+
     for (const [index, interpolation] of unwrapped.expressions.entries()) {
       const evaluated = yield* evaluateString(interpolation, constants);
       value += evaluated + (unwrapped.quasis[index + 1]?.value.cooked ?? '');
     }
+
     return value;
   });
 };
@@ -65,7 +70,9 @@ export const deterministicIdentifiersRule = defineRule({
         if (node.id.type !== 'Identifier' || node.init === null) {
           return;
         }
+
         const value = evaluateString(node.init, constants);
+
         if (Option.isSome(value)) {
           constants.set(node.id.name, value.value);
         }
@@ -76,11 +83,13 @@ export const deterministicIdentifiersRule = defineRule({
         }
 
         const analysis = analyzeSuperclass(node.superClass);
+
         if (Option.isNone(analysis)) {
           return;
         }
 
         const { calls, constructorName, innermostCall, isExtend } = analysis.value;
+
         if (!isExtend && !deterministicConstructors.has(constructorName)) {
           return;
         }
@@ -89,19 +98,23 @@ export const deterministicIdentifiersRule = defineRule({
           innermostCall.arguments.length > 0
             ? Option.some(innermostCall)
             : Array.get(calls, calls.length - 2);
+
         const identifierNode = identifierCall.pipe(
           Option.flatMap((call) => expressionArgument(call, 0))
         );
+
         if (Option.isNone(identifierNode)) {
           return;
         }
 
         const expected = expectedIdentifier(context.filename, node.id.name);
+
         if (Option.isNone(expected)) {
           return;
         }
 
         const actual = evaluateString(identifierNode.value, constants);
+
         if (!Option.contains(actual, expected.value.identifier)) {
           context.report({
             message: `Use the deterministic identifier '${expected.value.identifier}'.`,
@@ -113,6 +126,7 @@ export const deterministicIdentifiersRule = defineRule({
           const tagNode = Array.get(calls, calls.length - 2).pipe(
             Option.flatMap((call) => expressionArgument(call, 0))
           );
+
           if (
             Option.isSome(tagNode) &&
             !Option.contains(evaluateString(tagNode.value, constants), node.id.name)
@@ -130,16 +144,19 @@ export const deterministicIdentifiersRule = defineRule({
         }
 
         const brandNode = expressionArgument(node, 0);
+
         if (Option.isNone(brandNode)) {
           return;
         }
 
         const location = expectedIdentifier(context.filename, 'Brand');
+
         if (Option.isNone(location)) {
           return;
         }
 
         const brand = evaluateString(brandNode.value, constants);
+
         if (Option.exists(brand, String.startsWith(`${location.value.sourceIdentifier}/`))) {
           return;
         }

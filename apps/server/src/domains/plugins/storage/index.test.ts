@@ -66,6 +66,7 @@ const request = {
 };
 
 const storageRequest = StoragePluginKey.make(request);
+
 const libraryMetadata = { name: request.library.name, type: request.library.type };
 
 const storageLayer = Layer.succeed(StoragePlugin, {
@@ -147,14 +148,17 @@ it.effect(
   () => {
     const builtLibraries: Array<typeof request.library> = [];
     let released = 0;
+
     const onRelease = () =>
       Effect.sync(() => {
         released += 1;
       });
+
     const module = {
       storage: {
         layer: ({ library }) => {
           builtLibraries.push(library);
+
           return storageLayer.pipe(Layer.tap(() => Effect.addFinalizer(onRelease)));
         },
         layerSettings: settingsLayer.pipe(Layer.tap(() => Effect.addFinalizer(onRelease))),
@@ -188,6 +192,7 @@ it.effect(
 
 it.effect('shares a settings editor per plugin while keeping inputs per invocation', () => {
   let built = 0;
+
   const module = {
     storage: {
       layer: () => storageLayer,
@@ -195,6 +200,7 @@ it.effect('shares a settings editor per plugin while keeping inputs per invocati
         StoragePluginSettings,
         Effect.sync(() => {
           built += 1;
+
           return StoragePluginSettings.of({
             getForm: Effect.fnUntraced(function* ({ current }) {
               const settings = Option.isSome(current)
@@ -202,6 +208,7 @@ it.effect('shares a settings editor per plugin while keeping inputs per invocati
                     current.value
                   ).pipe(Effect.orDie)
                 : { directory: '' };
+
               return {
                 movie: [
                   {
@@ -222,11 +229,13 @@ it.effect('shares a settings editor per plugin while keeping inputs per invocati
       ),
     },
   } satisfies StoragePluginModule;
+
   return Effect.gen(function* () {
     const editors = yield* StoragePluginSettingsMap;
     const first = yield* editors.acquire(request.storagePluginId);
     const second = yield* editors.acquire(request.storagePluginId);
     const otherLibrary = { ...libraryMetadata, name: Library.fields.name.make('Other library') };
+
     const forms = yield* Effect.all(
       [
         first.getForm({ current: Option.none() }),
@@ -234,15 +243,18 @@ it.effect('shares a settings editor per plugin while keeping inputs per invocati
       ],
       { concurrency: 'unbounded' }
     );
+
     expect(forms).toMatchObject([
       { movie: [{ initialValue: '' }] },
       { movie: [{ initialValue: '/library' }] },
     ]);
+
     const settings = yield* second.decodeFormSubmission({
       library: otherLibrary,
       current: Option.none(),
       input: StoragePluginSettingsInput.make({ directory: '/other' }),
     });
+
     expect(settings).toEqual({ name: 'Other library', input: { directory: '/other' } });
     expect(built).toBe(1);
     const otherPluginId = StoragePluginId.make('npm:other');
@@ -256,21 +268,27 @@ it.effect(
   Effect.fnUntraced(
     function* () {
       const stores = yield* StoragePluginMap;
+
       const storage = yield* stores.acquire(
         StoragePluginKey.make({
           ...request,
           settings: StoragePluginSettingsPersisted.make({ roots: [] }),
         })
       );
+
       const decodeMediaFileLocationResult = yield* storage.decodeMediaFileLocation({
         location: '/books/../audio',
       });
+
       expect(decodeMediaFileLocationResult).toBe('/audio');
+
       const form = yield* Effect.gen(function* () {
         const editors = yield* StoragePluginSettingsMap;
         const settings = yield* editors.acquire(request.storagePluginId);
+
         return yield* settings.getForm({ current: Option.none() });
       }).pipe(Effect.provide(StoragePluginSettingsMap.layer));
+
       const roots = [
         {
           kind: 'TextListField',
@@ -281,6 +299,7 @@ it.effect(
           initialValue: [],
         },
       ];
+
       expect(form).toEqual({ audiobook: roots, movie: roots, show: roots });
     },
     Effect.scoped,
@@ -297,15 +316,19 @@ it.effect(
     function* () {
       const modules = yield* StoragePluginModuleMap;
       const module = yield* modules.get(StoragePluginId.make('npm:fixture'));
+
       const context = yield* Layer.build(
         module.storage
           .layer({ ...request, settings: StoragePluginSettingsPersisted.make({ roots: [] }) })
           .pipe(Layer.provide(platformLayer))
       );
+
       const storage = Context.get(context, StoragePlugin);
+
       const decodeMediaFileLocationResult = yield* storage.decodeMediaFileLocation({
         location: '/audio/./book.mp3',
       });
+
       expect(decodeMediaFileLocationResult).toBe('/audio/book.mp3');
     },
     Effect.scoped,
@@ -313,6 +336,7 @@ it.effect(
     Effect.provideService(PluginModuleMap, {
       get: (pluginId) => {
         expect(pluginId).toBe('npm:fixture');
+
         return Effect.succeed({ default: local, unrelated: 'preserved in shared cache' });
       },
     })
@@ -349,13 +373,16 @@ it.effect(
     function* () {
       const editors = yield* StoragePluginSettingsMap;
       const settings = yield* editors.acquire(request.storagePluginId);
+
       const formExit = yield* settings
         .getForm({ current: Option.some(request.settings) })
         .pipe(Effect.exit);
+
       expect(Exit.findDefect(formExit)).toMatchObject({
         _tag: 'Success',
         success: { _tag: 'SchemaError' },
       });
+
       const submissionExit = yield* settings
         .decodeFormSubmission({
           library: libraryMetadata,
@@ -363,6 +390,7 @@ it.effect(
           input: StoragePluginSettingsInput.make({}),
         })
         .pipe(Effect.exit);
+
       expect(Exit.findDefect(submissionExit)).toMatchObject({
         _tag: 'Success',
         success: { _tag: 'SchemaError' },
@@ -384,6 +412,7 @@ it.effect(
                 placeholder: '',
                 initialValue: '',
               } satisfies (typeof StoragePluginSettingsForm.Encoded)[number];
+
               return Effect.succeed({
                 movie: Option.isSome(current)
                   ? [
@@ -484,12 +513,14 @@ it.effect(
   Effect.fnUntraced(
     function* () {
       const stores = yield* StoragePluginMap;
+
       const storage = yield* stores.acquire(
         StoragePluginKey.make({
           ...request,
           settings: StoragePluginSettingsPersisted.make({ roots: [] }),
         })
       );
+
       for (const { location, canonical } of [
         { location: '/books/../audio', canonical: '/audio' },
         { location: '/audio/./', canonical: '/audio' },
@@ -513,12 +544,14 @@ it.effect(
   Effect.fnUntraced(
     function* () {
       const stores = yield* StoragePluginMap;
+
       const storage = yield* stores.acquire(
         StoragePluginKey.make({
           ...request,
           settings: StoragePluginSettingsPersisted.make({ roots: [] }),
         })
       );
+
       const decode = storage.decodeMediaFileLocation;
       const decodeError = yield* decode({ location: 'relative' }).pipe(Effect.flip);
       expect(decodeError).toEqual(
@@ -545,12 +578,15 @@ it.effect(
 
 it.effect('preserves plugin file validation failures', () => {
   const error = StorageLocationValidationError.make({ message: 'Location is outside storage' });
+
   return Effect.gen(function* () {
     const stores = yield* StoragePluginMap;
     const storage = yield* stores.acquire(storageRequest);
+
     const resultError = yield* storage
       .decodeMediaFileLocation({ location: '/outside' })
       .pipe(Effect.flip);
+
     expect(resultError).toMatchObject({
       _tag: 'StorageLocationValidationError',
       message: 'Location is outside storage',
@@ -577,6 +613,7 @@ it.effect(
     const clock = yield* Clock.Clock;
     const provider = ConfigProvider.fromUnknown({ TOKEN: 'server-only' });
     const current = Option.some(StoragePluginSettingsPersisted.make({ directory: '/previous' }));
+
     const inputs = {
       file: { location: '/library/file' },
       form: { current },
@@ -586,6 +623,7 @@ it.effect(
         input: StoragePluginSettingsInput.make({ directory: '/submitted' }),
       },
     };
+
     const inspect = () => {
       const context = Fiber.getCurrent()?.context ?? Context.empty();
       expect(Context.getOption(context, PrivateService)).toEqual(Option.none());
@@ -597,10 +635,12 @@ it.effect(
       expect(Context.get(context, ConfigProvider.ConfigProvider)).toBe(provider);
       expect(Context.get(context, Clock.Clock)).toBe(clock);
     };
+
     const execute = Effect.fnUntraced(function* <A>({ value }: { readonly value: A }) {
       inspect();
       yield* Effect.yieldNow;
       inspect();
+
       return value;
     });
 
@@ -612,16 +652,20 @@ it.effect(
             settings: { directory: '/library' },
           });
           inspect();
+
           return Layer.fromBuild(() => {
             inspect();
+
             return Effect.sync(() => {
               inspect();
+
               return Context.make(
                 StoragePlugin,
                 StoragePlugin.of({
                   decodeMediaFileLocation: (input) => {
                     expect(input).toEqual({ location: '/library/file' });
                     inspect();
+
                     return execute({
                       value: StorageMediaFileLocation.make(input.location),
                     });
@@ -633,14 +677,17 @@ it.effect(
         },
         layerSettings: Layer.fromBuild(() => {
           inspect();
+
           return Effect.sync(() => {
             inspect();
+
             return Context.make(
               StoragePluginSettings,
               StoragePluginSettings.of({
                 getForm: (input) => {
                   expect(input).toEqual({ current: Option.some({ directory: '/previous' }) });
                   inspect();
+
                   return execute({ value: { movie: [] } });
                 },
                 decodeFormSubmission: (input) => {
@@ -650,6 +697,7 @@ it.effect(
                     input: { directory: '/submitted' },
                   });
                   inspect();
+
                   return execute({ value: request.settings });
                 },
               })
@@ -695,11 +743,14 @@ it.effect(
   'uses invocation metadata without retaining map or first-request metadata',
   Effect.fnUntraced(function* () {
     const observed: Array<Effect.Success<typeof snapshotMetadata>> = [];
+
     const observe = snapshotMetadata.pipe(
       Effect.tap((value) => Effect.sync(() => observed.push(value)))
     );
+
     const defaults = yield* snapshotMetadata.pipe(Effect.setContext(Context.empty()));
     const caller = yield* snapshotMetadata;
+
     const module = {
       storage: {
         layer: () =>
@@ -723,12 +774,14 @@ it.effect(
         const stores = yield* StoragePluginMap;
         const value = yield* stores.acquire(storageRequest);
         yield* value.decodeMediaFileLocation({ location: '/first' });
+
         return value;
       }).pipe(
         Effect.annotateLogs({ request: 'first' }),
         Effect.provideService(References.CurrentLogSpans, [['first', 1]]),
         Effect.provideService(References.CurrentLogLevel, 'Warn')
       );
+
       yield* storage
         .decodeMediaFileLocation({ location: '/second' })
         .pipe(
@@ -775,6 +828,7 @@ it.effect(
     const resume = yield* Latch.make();
     const observed: Array<Effect.Success<typeof snapshotContext>> = [];
     let arrivals = 0;
+
     const module = {
       storage: {
         layer: () => storageLayer,
@@ -785,12 +839,15 @@ it.effect(
               const snapshotContext2 = yield* snapshotContext;
               observed.push(snapshotContext2);
               arrivals += 1;
+
               if (arrivals === 2) {
                 yield* bothEntered.open;
               }
+
               yield* resume.await;
               const snapshotContext3 = yield* snapshotContext;
               observed.push(snapshotContext3);
+
               return {
                 movie: [
                   {
@@ -815,12 +872,15 @@ it.effect(
         ),
       },
     } satisfies StoragePluginModule;
+
     const caller = yield* snapshotMetadata;
+
     const first = {
       annotations: { ...caller.annotations, request: 'first' },
       spans: [['first', 1]],
       level: 'Warn',
     } satisfies Effect.Success<typeof snapshotMetadata>;
+
     const second = {
       annotations: { ...caller.annotations, request: 'second' },
       spans: [['second', 2]],
@@ -830,6 +890,7 @@ it.effect(
     yield* Effect.gen(function* () {
       const editors = yield* StoragePluginSettingsMap;
       const settings = yield* editors.acquire(request.storagePluginId);
+
       const invoke = Effect.fnUntraced(
         function* ({
           privateValue,
@@ -838,9 +899,11 @@ it.effect(
           readonly privateValue: string;
         }) {
           const before = yield* snapshotContext;
+
           const forms = yield* settings.getForm({
             current: Option.some(StoragePluginSettingsPersisted.make(privateValue)),
           });
+
           expect(forms.movie?.[0]?.initialValue).toBe(privateValue);
           const snapshotContext4 = yield* snapshotContext;
           expect(snapshotContext4).toEqual(before);
@@ -853,12 +916,15 @@ it.effect(
             Effect.provideService(PrivateService, privateValue)
           )
       );
+
       const firstFiber = yield* Effect.forkChild(
         invoke({ metadata: first, privateValue: 'first-private' })
       );
+
       const secondFiber = yield* Effect.forkChild(
         invoke({ metadata: second, privateValue: 'second-private' })
       );
+
       yield* bothEntered.await;
       yield* resume.open;
       yield* Fiber.join(firstFiber);
@@ -870,6 +936,7 @@ it.effect(
     );
 
     expect(observed).toHaveLength(4);
+
     for (const metadata of [first, second]) {
       const expected = { metadata, services: noPrivateServices };
       expect(
@@ -887,33 +954,41 @@ it.effect.each(['storage', 'settings'] as const)(
   Effect.fnUntraced(function* (component) {
     const started = yield* Latch.make();
     const defaults = yield* snapshotMetadata.pipe(Effect.setContext(Context.empty()));
+
     const released: Array<{
       readonly kind: string;
       readonly context: Effect.Success<typeof snapshotContext>;
     }> = [];
+
     const release = Effect.fnUntraced(function* (kind: string) {
       released.push({ kind, context: yield* snapshotContext });
     });
+
     const construction = Effect.gen(function* () {
       yield* Effect.acquireRelease(Effect.void, () => release('acquireRelease'));
       const scope2 = yield* Effect.scope;
       yield* Scope.addFinalizer(scope2, release('scopeFinalizer'));
       yield* started.open;
+
       return yield* Effect.never;
     });
+
     const module = {
       storage: {
         layer: () => Layer.effect(StoragePlugin, construction),
         layerSettings: Layer.effect(StoragePluginSettings, construction),
       },
     } satisfies StoragePluginModule;
+
     const owner = yield* Effect.acquireRelease(Scope.make(), (scope) =>
       Scope.close(scope, Exit.void)
     );
+
     const maps = yield* Layer.buildWithScope(makeMaps(module), owner).pipe(
       Effect.provideService(PrivateService, 'host-private'),
       Effect.annotateLogs({ request: 'host' })
     );
+
     const pending = yield* Effect.gen(function* () {
       const stores = yield* StoragePluginMap;
       const editors = yield* StoragePluginSettingsMap;
@@ -928,6 +1003,7 @@ it.effect.each(['storage', 'settings'] as const)(
       Effect.annotateLogs({ request: 'acquisition' }),
       Effect.forkChild
     );
+
     yield* started.await;
     expect(released).toEqual([]);
 
@@ -952,6 +1028,7 @@ it.effect(
   Effect.fnUntraced(function* () {
     const error = StoragePluginSettingsError.make({ message: 'settings unavailable' });
     const defect = new Error('synchronous plugin defect');
+
     const module = {
       storage: {
         layer: () => storageLayer,
@@ -963,6 +1040,7 @@ it.effect(
               if (Option.isSome(current)) {
                 throw defect;
               }
+
               return Effect.succeed({ movie: [] });
             },
             decodeFormSubmission: () => error,
@@ -976,6 +1054,7 @@ it.effect(
       const settings = yield* editors.acquire(request.storagePluginId);
       yield* Effect.gen(function* () {
         const before = yield* snapshotContext;
+
         const submission = yield* settings
           .decodeFormSubmission({
             library: libraryMetadata,
@@ -983,6 +1062,7 @@ it.effect(
             input: StoragePluginSettingsInput.make({}),
           })
           .pipe(Effect.exit);
+
         expect(submission).toEqual(Exit.fail(error));
         const afterSubmission = yield* snapshotContext;
         expect(afterSubmission).toEqual(before);
@@ -990,6 +1070,7 @@ it.effect(
         const form = yield* settings
           .getForm({ current: Option.some(request.settings) })
           .pipe(Effect.exit);
+
         expect(form).toEqual(Exit.die(defect));
         const afterForm = yield* snapshotContext;
         expect(afterForm).toEqual(before);
@@ -1012,6 +1093,7 @@ it.effect.each(['successful', 'failed'] as const)(
     let acquisitions = 0;
     const defaults = yield* snapshotMetadata.pipe(Effect.setContext(Context.empty()));
     const released: Array<string> = [];
+
     const release = Effect.fnUntraced(function* (kind: string) {
       const snapshotContext2 = yield* snapshotContext;
       expect(snapshotContext2).toEqual({
@@ -1020,6 +1102,7 @@ it.effect.each(['successful', 'failed'] as const)(
       });
       released.push(kind);
     });
+
     const resources = Layer.effectDiscard(
       Effect.gen(function* () {
         yield* Effect.acquireRelease(
@@ -1033,10 +1116,13 @@ it.effect.each(['successful', 'failed'] as const)(
         yield* Scope.addFinalizer(scope, release('scopeFinalizer'));
       })
     );
+
     const storageError = StoragePluginConstructionError.make({ message: 'storage failed' });
+
     const settingsError = StoragePluginSettingsConstructionError.make({
       message: 'settings failed',
     });
+
     const module = {
       storage: {
         layer: () =>
@@ -1057,6 +1143,7 @@ it.effect.each(['successful', 'failed'] as const)(
         const storage = yield* stores.contextEffect(storageRequest).pipe(Effect.exit);
         const editors = yield* StoragePluginSettingsMap;
         const settings = yield* editors.acquire(request.storagePluginId).pipe(Effect.exit);
+
         if (outcome === 'failed') {
           expect(storage).toEqual(Exit.fail(storageError));
           expect(settings).toEqual(Exit.fail(settingsError));
@@ -1065,17 +1152,22 @@ it.effect.each(['successful', 'failed'] as const)(
           const storage2 = yield* storage;
           const plugin = Context.get(storage2, StoragePlugin);
           const editor = yield* settings;
+
           const decodeMediaFileLocationResult = yield* plugin.decodeMediaFileLocation({
             location: '/constructed',
           });
+
           expect(decodeMediaFileLocationResult).toBe('/constructed');
+
           const decodeFormSubmissionResult = yield* editor.decodeFormSubmission({
             library: libraryMetadata,
             current: Option.none(),
             input: StoragePluginSettingsInput.make({}),
           });
+
           expect(decodeFormSubmissionResult).toEqual({ directory: '/library' });
         }
+
         expect(acquisitions).toBe(2);
       }).pipe(Effect.scoped, Effect.annotateLogs({ request: 'acquisition' }));
       expect(released).toHaveLength(outcome === 'successful' ? 0 : 6);

@@ -11,6 +11,7 @@ export const LibraryHandlersLayerNoDeps = HttpApiBuilder.group(
   'library',
   Effect.fnUntraced(function* (handlers) {
     const service = yield* LibraryService;
+
     return handlers
       .handle('get', ({ params }) => service.get(params))
       .handle('list', ({ query }) => service.list(query))

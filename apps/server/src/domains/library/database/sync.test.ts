@@ -40,12 +40,14 @@ it.effect(
       const auth = yield* AuthClient.make({
         createClient: () => createAuthClient({ baseURL, plugins: [] }),
       });
+
       const { token } = yield* auth.signUp.email({
         name: 'Sync User',
         username: 'syncuser',
         email: 'sync@example.com',
         password: 'password',
       });
+
       const headers = { authorization: `Bearer ${token}` };
       yield* source`
         insert into
@@ -63,18 +65,21 @@ it.effect(
             '{"roots":[]}'
           )
       `;
+
       const replica = yield* TursoSyncClient.make({
         path: `${directory}/replica.db`,
         url: `${baseURL}/api/sync/library`,
         authToken: Effect.succeed(token),
         longPollTimeoutMs: 10,
       });
+
       const rows = yield* replica`
         select
           name
         from
           library
       `;
+
       expect(rows).toEqual([{ name: 'Audiobooks' }]);
 
       yield* source`
@@ -95,6 +100,7 @@ it.effect(
       `;
       const pull = yield* replica.pull;
       expect(pull).toBe(true);
+
       const rows2 = yield* replica`
         select
           name
@@ -103,6 +109,7 @@ it.effect(
         order by
           name
       `;
+
       expect(rows2).toEqual([{ name: 'Audiobooks' }, { name: 'Movies' }]);
 
       const options = yield* HttpClient.options('/api/sync/library/pull-updates', { headers });
@@ -114,7 +121,9 @@ it.effect(
           requests: [{ type: 'execute', stmt: { sql: 'DELETE FROM library' } }],
         }),
       });
+
       expect(pipeline.status).toBe(404);
+
       const rows3 = yield* source`
         select
           name
@@ -123,11 +132,13 @@ it.effect(
         order by
           name
       `;
+
       expect(rows3).toEqual([{ name: 'Audiobooks' }, { name: 'Movies' }]);
 
       const unknownOptions = yield* HttpClient.options('/api/sync/library/future-sync-route', {
         headers,
       });
+
       expect(unknownOptions.status).toBe(404);
 
       yield* source`
@@ -149,6 +160,7 @@ it.effect(
       `;
       const pull2 = yield* replica.pull;
       expect(pull2).toBe(true);
+
       const rows4 = yield* replica`
         select
           "storagePluginSettings"
@@ -156,7 +168,9 @@ it.effect(
           library
         where name = 'Audiobooks'
       `;
+
       expect(rows4).toEqual([{ storagePluginSettings: '{"roots":["/audiobooks"]}' }]);
+
       const rows5 = yield* replica`
         select
           l.name, f.location, m."matchFailureReason", m."customOrder"
@@ -166,6 +180,7 @@ it.effect(
           left join "mediaFile" f on f.id = m."mediaFileId"
         order by l.name
       `;
+
       expect(rows5).toEqual([
         {
           name: 'Audiobooks',
@@ -188,13 +203,16 @@ it.effect(
       `;
       const pull3 = yield* replica.pull;
       expect(pull3).toBe(true);
+
       const rows6 = yield* replica`
         select
           name
         from
           library
       `;
+
       expect(rows6).toEqual([{ name: 'Movies' }]);
+
       const rows8 = yield* replica`
         select
           l.name, f.location, m."matchFailureReason", m."customOrder"
@@ -204,6 +222,7 @@ it.effect(
           left join "mediaFile" f on f.id = m."mediaFileId"
         order by l.name
       `;
+
       expect(rows8).toEqual([
         {
           name: 'Movies',
@@ -212,12 +231,14 @@ it.effect(
           customOrder: 0,
         },
       ]);
+
       const rows9 = yield* replica`
         select
           location
         from
           "mediaFile"
       `;
+
       expect(rows9).toEqual([{ location: '/shared-book' }]);
     },
     (effect) => effect.pipe(Effect.provide(TestServerLayer))

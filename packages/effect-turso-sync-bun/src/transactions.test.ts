@@ -37,6 +37,7 @@ describe('Bun Turso Sync transactions', () => {
         parent_id integer references parent (id) deferrable initially deferred
       )
     `;
+
     return sql;
   });
 
@@ -44,6 +45,7 @@ describe('Bun Turso Sync transactions', () => {
     'rolls back failed COMMIT before ordinary reads and subsequent transactions',
     Effect.fnUntraced(function* () {
       const sql = yield* make;
+
       const failed = yield* sql
         .withTransaction(
           sql`
@@ -61,23 +63,28 @@ describe('Bun Turso Sync transactions', () => {
           )
         )
         .pipe(Effect.result);
+
       expect(failed).toMatchObject({
         _tag: 'Failure',
         failure: { _tag: 'SqlError', reason: { _tag: 'ConstraintError' } },
       });
+
       const rows = yield* sql`
           select
             *
           from
             parent
         `;
+
       expect(rows).toEqual([]);
+
       const rows2 = yield* sql`
           select
             *
           from
             child
         `;
+
       expect(rows2).toEqual([]);
 
       yield* sql.withTransaction(
@@ -95,12 +102,14 @@ describe('Bun Turso Sync transactions', () => {
           `)
         )
       );
+
       const rows3 = yield* sql`
           select
             *
           from
             child
         `;
+
       expect(rows3).toEqual([{ id: 2, parent_id: 2 }]);
     }, Effect.provide(TestLayer))
   );
@@ -112,21 +121,26 @@ describe('Bun Turso Sync transactions', () => {
       const connection = yield* Effect.scoped(sql.reserve);
       const execute = connection.executeUnprepared;
       let failures = 2;
+
       const cleanupError = SqlError.SqlError.make({
         reason: SqlError.ConnectionError.make({
           cause: new Error('Injected rollback failure'),
           message: 'Injected rollback failure',
         }),
       });
+
       const spy = vi
         .spyOn(connection, 'executeUnprepared')
         .mockImplementation((statement, params, transformRows) => {
           if (statement === 'ROLLBACK' && failures > 0) {
             failures -= 1;
+
             return cleanupError;
           }
+
           return execute(statement, params, transformRows);
         });
+
       yield* Effect.addFinalizer(() =>
         Effect.sync(() => {
           spy.mockRestore();
@@ -150,7 +164,9 @@ describe('Bun Turso Sync transactions', () => {
           )
         )
         .pipe(Effect.exit);
+
       expect(Exit.isFailure(failed)).toBe(true);
+
       if (Exit.isFailure(failed)) {
         expect(Cause.hasFails(failed.cause)).toBe(false);
         expect(Cause.hasDies(failed.cause)).toBe(true);
@@ -164,16 +180,19 @@ describe('Bun Turso Sync transactions', () => {
         from
           parent
       `.pipe(Effect.result);
+
       expect(unavailable).toMatchObject({
         _tag: 'Failure',
         failure: { _tag: 'SqlError', reason: { _tag: 'ConnectionError' } },
       });
+
       const rows = yield* sql`
           select
             *
           from
             parent
         `;
+
       expect(rows).toEqual([]);
       yield* sql`
         insert into
@@ -181,12 +200,14 @@ describe('Bun Turso Sync transactions', () => {
         values
           (2)
       `.pipe(sql.withTransaction);
+
       const rows2 = yield* sql`
           select
             *
           from
             parent
         `;
+
       expect(rows2).toEqual([{ id: 2 }]);
     }, Effect.provide(TestLayer))
   );
@@ -201,12 +222,14 @@ describe('Bun Turso Sync transactions', () => {
         values
           (1)
       `;
+
       const failed = yield* sql`
         insert or rollback into
           parent
         values
           (1)
       `.pipe(sql.withTransaction, Effect.result);
+
       expect(failed).toMatchObject({
         _tag: 'Failure',
         failure: { _tag: 'SqlError', reason: { _tag: 'UniqueViolation' } },
@@ -221,12 +244,15 @@ describe('Bun Turso Sync transactions', () => {
       const connection = yield* Effect.scoped(sql.reserve);
       const execute = connection.executeUnprepared;
       const controls: Array<string> = [];
+
       const spy = vi
         .spyOn(connection, 'executeUnprepared')
         .mockImplementation((statement, params, transformRows) => {
           controls.push(statement);
+
           return execute(statement, params, transformRows);
         });
+
       yield* Effect.addFinalizer(() =>
         Effect.sync(() => {
           spy.mockRestore();
@@ -236,6 +262,7 @@ describe('Bun Turso Sync transactions', () => {
       const failed = yield* sql
         .withTransaction(connection.executeUnprepared('ROLLBACK', [], void 0))
         .pipe(Effect.exit);
+
       expect(Exit.isFailure(failed)).toBe(true);
       expect(Array.filter(controls, (statement) => statement === 'ROLLBACK')).toHaveLength(1);
       yield* sql`
@@ -244,12 +271,14 @@ describe('Bun Turso Sync transactions', () => {
         values
           (1)
       `.pipe(sql.withTransaction);
+
       const rows = yield* sql`
           select
             *
           from
             parent
         `;
+
       expect(rows).toEqual([{ id: 1 }]);
     }, Effect.provide(TestLayer))
   );
@@ -261,14 +290,17 @@ describe('Bun Turso Sync transactions', () => {
       const connection = yield* Effect.scoped(sql.reserve);
       const execute = connection.executeUnprepared;
       const releases: Array<string> = [];
+
       const spy = vi
         .spyOn(connection, 'executeUnprepared')
         .mockImplementation((statement, params, transformRows) => {
           if (pipe(statement, String.startsWith('RELEASE SAVEPOINT'))) {
             releases.push(statement);
           }
+
           return execute(statement, params, transformRows);
         });
+
       yield* Effect.addFinalizer(() =>
         Effect.sync(() => {
           spy.mockRestore();
@@ -298,6 +330,7 @@ describe('Bun Turso Sync transactions', () => {
         })
       );
       expect(releases).toHaveLength(2);
+
       const rows = yield* sql`
           select
             *
@@ -306,6 +339,7 @@ describe('Bun Turso Sync transactions', () => {
           order by
             id
         `;
+
       expect(rows).toEqual([{ id: 1 }, { id: 3 }]);
     }, Effect.provide(TestLayer))
   );
@@ -318,6 +352,7 @@ describe('Bun Turso Sync transactions', () => {
       const execute = connection.executeUnprepared;
       const entered = yield* Deferred.make<true>();
       const release = yield* Deferred.make<true>();
+
       const spy = vi
         .spyOn(connection, 'executeUnprepared')
         .mockImplementation((statement, params, transformRows) =>
@@ -328,6 +363,7 @@ describe('Bun Turso Sync transactions', () => {
               )
             : execute(statement, params, transformRows)
         );
+
       yield* Effect.addFinalizer(() =>
         Effect.sync(() => {
           spy.mockRestore();
@@ -342,10 +378,12 @@ describe('Bun Turso Sync transactions', () => {
             (1, 999)
         `)
         .pipe(Effect.exit, Effect.forkChild);
+
       yield* Deferred.await(entered);
       yield* Effect.gen(function* () {
         yield* Fiber.interrupt(transaction).pipe(Effect.forkChild);
         const reading = yield* Deferred.make<true>();
+
         const reader = yield* Deferred.succeed(reading, true).pipe(
           Effect.andThen(sql`
             select
@@ -355,6 +393,7 @@ describe('Bun Turso Sync transactions', () => {
           `),
           Effect.forkChild
         );
+
         yield* Deferred.await(reading);
         yield* Effect.yieldNow;
         expect(reader.pollUnsafe()).toBe(void 0);

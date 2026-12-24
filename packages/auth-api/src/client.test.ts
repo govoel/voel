@@ -28,12 +28,15 @@ const user = {
 
 const withResponse = Effect.fnUntraced(function* (response: unknown) {
   const requests: Array<Request> = [];
+
   const fetch = spyOn(globalThis, 'fetch').mockImplementation(
     Object.assign(
       async (input: string | URL | Request, init?: RequestInit) => {
         const request =
           input instanceof Request ? new Request(input, init) : new Request(String(input), init);
+
         requests.push(request);
+
         return Response.json(
           pipe(new URL(request.url).pathname, Str.endsWith('/get-session')) ? null : response
         );
@@ -41,14 +44,17 @@ const withResponse = Effect.fnUntraced(function* (response: unknown) {
       { preconnect: globalThis.fetch.preconnect }
     )
   );
+
   yield* Effect.addFinalizer(() =>
     Effect.sync(() => {
       fetch.mockRestore();
     })
   );
+
   const client = yield* AuthClient.make({
     createClient: () => createAuthClient({ baseURL: 'http://auth.test', plugins: [] }),
   });
+
   return { client, requests };
 });
 
@@ -61,6 +67,7 @@ const createUserInput = {
 };
 
 const userId = AuthUser.fields.id.make('user-1');
+
 const decodedUser = {
   ...user,
   createdAt: DateTime.makeUnsafe(user.createdAt),
@@ -93,6 +100,7 @@ describe('auth client integration', () => {
             ],
           }),
       });
+
       expect(client.rawClient.getCookie()).toBe('session=test');
       const createUserResult = yield* client.admin.createUser(createUserInput);
       expect(createUserResult).toMatchObject({ user: decodedUser });
@@ -107,6 +115,7 @@ describe('auth client integration', () => {
           throw error;
         },
       }).pipe(Effect.flip);
+
       expect(failure).toMatchObject({
         _tag: 'BetterAuthClientInitializationError',
         error: { message: 'Client initialization failed' },
@@ -160,6 +169,7 @@ describe('auth client integration', () => {
         const runPromise = Effect.runPromiseWith(services);
         const started = yield* Deferred.make<Request>();
         const requests: Array<Request> = [];
+
         const fetch = spyOn(globalThis, 'fetch').mockImplementation(
           Object.assign(
             async (input: string | URL | Request, init?: RequestInit) => {
@@ -167,27 +177,34 @@ describe('auth client integration', () => {
                 input instanceof Request
                   ? new Request(input, init)
                   : new Request(String(input), init);
+
               requests.push(request);
+
               if (new URL(request.url).pathname !== `/api/auth${path}`) {
                 return Response.json(
                   new URL(request.url).pathname === '/api/auth/admin/get-user' ? user : null
                 );
               }
+
               const pending = runPromise(Effect.never, { signal: request.signal });
               Deferred.doneUnsafe(started, Effect.succeed(request));
+
               return pending;
             },
             { preconnect: globalThis.fetch.preconnect }
           )
         );
+
         yield* Effect.addFinalizer(() =>
           Effect.sync(() => {
             fetch.mockRestore();
           })
         );
+
         const client = yield* AuthClient.make({
           createClient: () => createAuthClient({ baseURL: 'http://auth.test', plugins: [] }),
         });
+
         const fiber = yield* run(client).pipe(Effect.forkChild);
         const request = yield* Deferred.await(started);
         expect(request.signal.aborted).toBe(false);
@@ -196,6 +213,7 @@ describe('auth client integration', () => {
         expect(request.signal.aborted).toBe(true);
         expect(Exit.hasInterrupts(exit)).toBe(true);
         expect(Exit.findErrorOption(exit)).toEqual(Option.none());
+
         if (path === '/admin/get-user') {
           expect(
             Array.some(
@@ -213,9 +231,11 @@ describe('auth client integration', () => {
       const { client, requests } = yield* withResponse({ users: [user], total: 1, limit: 10 });
       const page = yield* client.admin.listUsers({ limit: 10, offset: 0 });
       expect(page).toMatchObject({ users: [decodedUser], total: 1, limit: 10 });
+
       const request = Option.getOrThrow(
         Array.findFirst(requests, (item) => pipe(item.url, Str.includes('/admin/list-users')))
       );
+
       expect(new URL(request.url).searchParams.get('offset')).toBe('0');
     }).pipe(Effect.scoped, Effect.runPromise);
   });
@@ -226,6 +246,7 @@ describe('auth client integration', () => {
         users: [{ ...user, role: 'unknown' }],
         total: 1,
       });
+
       const error = yield* client.admin.listUsers({ limit: 10, offset: 0 }).pipe(Effect.flip);
       expect(error).toMatchObject({
         _tag: 'AuthError',
@@ -239,14 +260,17 @@ describe('auth client integration', () => {
       const { client, requests } = yield* withResponse({ user });
       yield* client.admin.createUser(createUserInput);
       yield* client.admin.setRole({ userId, role: AuthUser.fields.role.make('under18') });
+
       const createRequest = Option.getOrThrow(
         Array.findFirst(requests, (request) =>
           pipe(request.url, Str.endsWith('/admin/create-user'))
         )
       );
+
       const roleRequest = Option.getOrThrow(
         Array.findFirst(requests, (request) => pipe(request.url, Str.endsWith('/admin/set-role')))
       );
+
       const createRequestBody = yield* Effect.promise(async () => createRequest.json());
       expect(createRequestBody).toEqual({
         name: 'Reader',

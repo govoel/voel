@@ -29,6 +29,7 @@ const mutate = Effect.fnUntraced(function* ({
   operation,
 }: Pick<Library, 'id'> & { readonly operation: 'update' | 'delete' }) {
   const service = yield* LibraryService;
+
   return yield* Match.value(operation).pipe(
     Match.literalsExhaustive({
       update: () =>
@@ -48,6 +49,7 @@ const mutate = Effect.fnUntraced(function* ({
 
 const activeStorageFor = Effect.fnUntraced(function* ({ id }: Pick<Library, 'id'>) {
   const fixture = yield* PluginFixture;
+
   return Array.filter(
     Array.fromIterable(fixture.activeStorage),
     (storage) => storage.library.id === id
@@ -58,14 +60,17 @@ const warmLibrary = Effect.fnUntraced(function* (name: string) {
   const repository = yield* LibraryRepository;
   const stores = yield* StoragePluginMap;
   const settings = StoragePluginSettingsPersisted.make({ prefix: '/initial' });
+
   const row = yield* repository.create({
     name: Library.fields.name.make(name),
     type: Library.fields.type.make('movie'),
     storagePluginId: Library.fields.storagePluginId.make('npm:test'),
     storagePluginSettings: settings,
   });
+
   const library = { id: row.id };
   const metadata = { id: row.id, type: row.type, name: row.name };
+
   for (const snapshot of [
     metadata,
     { ...metadata, name: Library.fields.name.make(`${name} stale`) },
@@ -80,6 +85,7 @@ const warmLibrary = Effect.fnUntraced(function* (name: string) {
       )
       .pipe(Effect.scoped);
   }
+
   return { library, row, storage: yield* activeStorageFor(library) };
 });
 
@@ -90,12 +96,14 @@ it.layer(testLayer)('library service without transport', (iit) => {
       const service = yield* LibraryService;
       const repository = yield* LibraryRepository;
       const stores = yield* StoragePluginMap;
+
       const input = {
         name: Library.fields.name.make('Unavailable storage'),
         type: Library.fields.type.make('movie'),
         storagePluginId: Library.fields.storagePluginId.make('npm:test'),
         storagePluginSettings: StoragePluginSettingsInput.make({ root: 'unavailable' }),
       };
+
       const library = yield* service.create(input);
       const created = yield* repository.getById(library);
       expect(created.storageKey.settings).toEqual({ prefix: 'unavailable' });
@@ -106,6 +114,7 @@ it.layer(testLayer)('library service without transport', (iit) => {
         name: Library.fields.name.make('Updated unavailable storage'),
         storagePluginId: Library.fields.storagePluginId.make('npm:other'),
       };
+
       yield* service.update(replacement);
       const updated = yield* repository.getById(library);
       expect(updated).toMatchObject({
@@ -116,9 +125,11 @@ it.layer(testLayer)('library service without transport', (iit) => {
         },
       });
       expect((yield* service.get(library)).storagePluginHealth).toEqual({ status: 'healthy' });
+
       const construction = yield* stores
         .acquire(updated.storageKey)
         .pipe(Effect.scoped, Effect.flip);
+
       expect(construction).toMatchObject({ _tag: 'StoragePluginConstructionError' });
       expect((yield* service.get(library)).storagePluginHealth).toMatchObject({
         status: 'unhealthy',
@@ -237,18 +248,23 @@ it.layer(testLayer)('library service without transport', (iit) => {
       yield* Effect.gen(function* () {
         const sql = yield* LibraryDatabase;
         const repository = yield* LibraryRepository;
+
         const request = yield* sql
           .withTransaction(
             Effect.gen(function* () {
               yield* mutate({ ...target.library, operation: 'update' });
+
               if (boundary === 'body') {
                 yield* entered.open;
+
                 return yield* Effect.never;
               }
+
               return void 0;
             })
           )
           .pipe(Effect.forkChild);
+
         yield* entered.await;
         const interrupting = yield* Fiber.interrupt(request).pipe(Effect.forkChild);
         yield* drainScheduler;
@@ -280,12 +296,14 @@ it.layer(testLayer)('library service without transport', (iit) => {
     Effect.fnUntraced(function* () {
       const service = yield* LibraryService;
       const fixture = yield* PluginFixture;
+
       const library = yield* service.create({
         name: Library.fields.name.make('Local'),
         type: Library.fields.type.make('movie'),
         storagePluginId: Library.fields.storagePluginId.make('builtin:local'),
         storagePluginSettings: StoragePluginSettingsInput.make({ roots: [] }),
       });
+
       const submissions: Array<Parameters<typeof fixture.controls.beforeDecode>[0]> = [];
       const { beforeDecode } = fixture.controls;
       yield* Effect.addFinalizer(() =>
@@ -297,6 +315,7 @@ it.layer(testLayer)('library service without transport', (iit) => {
         Effect.sync(() => {
           submissions.push(request);
         });
+
       const input = {
         ...library,
         name: Library.fields.name.make('Remote'),
@@ -304,6 +323,7 @@ it.layer(testLayer)('library service without transport', (iit) => {
         storagePluginId: Library.fields.storagePluginId.make('npm:test@1'),
         storagePluginSettings: StoragePluginSettingsInput.make({ root: '/remote' }),
       };
+
       yield* service.update(input);
       yield* service.update({
         ...input,

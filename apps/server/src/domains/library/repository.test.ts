@@ -33,25 +33,30 @@ it.layer(testLayer)('library repository', (iit) => {
     Effect.fnUntraced(function* () {
       const repository = yield* LibraryRepository;
       const sql = yield* LibraryDatabase;
+
       const original = yield* repository.create(
         createInput({
           name: 'JSON null settings',
           settings: StoragePluginSettingsPersisted.make(null),
         })
       );
+
       const library = { id: original.id };
       expect(original.storageKey.settings).toBe(null);
       const listed = yield* repository.list({ cursor: Option.none(), limit: 100 });
       expect(Array.findFirst(listed, (row) => row.id === library.id)).toEqual(
         Option.some(original)
       );
+
       const omitted = yield* sql`
         insert into
           library (type, name, "storagePluginId")
         values
           ('movie', 'Missing settings', 'builtin:local')
       `.pipe(Effect.flip);
+
       expect(omitted).toMatchObject({ _tag: 'SqlError', reason: { _tag: 'ConstraintError' } });
+
       for (const settings of [null, 'not json']) {
         const insertError = yield* sql`
           insert into
@@ -69,10 +74,12 @@ it.layer(testLayer)('library repository', (iit) => {
               ${settings}
             )
         `.pipe(Effect.flip);
+
         expect(insertError).toMatchObject({
           _tag: 'SqlError',
           reason: { _tag: 'ConstraintError' },
         });
+
         const updateError = yield* sql`
           update library
           set
@@ -80,6 +87,7 @@ it.layer(testLayer)('library repository', (iit) => {
           where
             id = ${library.id}
         `.pipe(Effect.flip);
+
         expect(updateError).toMatchObject({
           _tag: 'SqlError',
           reason: { _tag: 'ConstraintError' },
@@ -95,10 +103,12 @@ it.layer(testLayer)('library repository', (iit) => {
     Effect.fnUntraced(function* () {
       const repository = yield* LibraryRepository;
       const settings = StoragePluginSettingsPersisted.make({ prefix: '/original' });
+
       const initial = createInput({
         name: 'Original aggregate',
         settings,
       });
+
       const created = yield* repository.create(initial);
       const library = { id: created.id };
       expect(created).toMatchObject({
@@ -114,6 +124,7 @@ it.layer(testLayer)('library repository', (iit) => {
       const stored = yield* repository.getById(library);
       expect(created).toEqual(stored);
       const other = yield* repository.create(createInput({ name: 'Other aggregate', settings }));
+
       const request = {
         ...initial,
         ...library,
@@ -122,6 +133,7 @@ it.layer(testLayer)('library repository', (iit) => {
         storagePluginId: Library.fields.storagePluginId.make('npm:updated'),
         storagePluginSettings: StoragePluginSettingsPersisted.make({ prefix: '/updated' }),
       };
+
       const updated = yield* repository.update(request);
       expect(updated).toMatchObject({
         ...library,
@@ -146,24 +158,29 @@ it.layer(testLayer)('library repository', (iit) => {
     'rejects conflicting names and never resurrects a deleted aggregate',
     Effect.fnUntraced(function* () {
       const repository = yield* LibraryRepository;
+
       const request = createInput({
         name: 'Unique aggregate',
         settings: StoragePluginSettingsPersisted.make({}),
       });
+
       const created = yield* repository.create(request);
       const duplicate = yield* repository.create(request).pipe(Effect.flip);
       expect(duplicate).toMatchObject({
         _tag: 'LibraryNameConflictError',
         libraryName: request.name,
       });
+
       const other = yield* repository.create({
         ...request,
         name: Library.fields.name.make('Other name'),
       });
+
       const conflicting = {
         ...request,
         id: other.id,
       };
+
       const conflict = yield* repository.update(conflicting).pipe(Effect.flip);
       expect(conflict).toMatchObject({
         _tag: 'LibraryNameConflictError',

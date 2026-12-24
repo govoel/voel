@@ -156,6 +156,7 @@ it.layer(testLayer)('HTTP test helpers', (iit) => {
                 .all(['utils_library_cleanup'])
             )
           );
+
           expect(users).toHaveLength(1);
           userId = users[0]?.id ?? '';
 
@@ -164,6 +165,7 @@ it.layer(testLayer)('HTTP test helpers', (iit) => {
               database.prepare('select "id" from "session" where "userId" = ?').all([userId])
             )
           );
+
           expect(sessions).toHaveLength(1);
         })
       );
@@ -173,11 +175,13 @@ it.layer(testLayer)('HTTP test helpers', (iit) => {
           database.prepare('select "id" from "user" where "id" = ?').all([userId])
         )
       );
+
       const sessions = yield* Effect.suspend(() =>
         AuthSessionIdRow.decodeUnknownArray(
           database.prepare('select "id" from "session" where "userId" = ?').all([userId])
         )
       );
+
       expect(users).toEqual([]);
       expect(sessions).toEqual([]);
     })
@@ -191,6 +195,7 @@ it.layer(testLayer)('HTTP test helpers', (iit) => {
       const existingUsers = yield* Effect.suspend(() =>
         AuthUserIdRow.decodeUnknownArray(database.prepare('select "id" from "user"').all())
       );
+
       expect(existingUsers).toEqual([]);
 
       yield* makeAuthedClient({ username: 'utils_library_first_user', role: 'user' });
@@ -214,6 +219,7 @@ it.layer(testLayer)('groups utils headers', (iit) => {
     Effect.fnUntraced(function* () {
       const auth = yield* makeAuthedClient({ username: 'utils_library_headers', role: 'admin' });
       const client = yield* HttpApiTest.groups(Api, ['library']).pipe(Effect.provide(auth.layer));
+
       const library = yield* client.library.create({
         payload: {
           name: Library.fields.name.make('Authenticated library'),
@@ -222,6 +228,7 @@ it.layer(testLayer)('groups utils headers', (iit) => {
           storagePluginSettings: StoragePluginSettingsInput.make({ roots: [] }),
         },
       });
+
       const resultValue = yield* client.library.get({ params: library });
       expect(resultValue).toMatchObject({
         name: 'Authenticated library',

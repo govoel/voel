@@ -43,6 +43,7 @@ export class AuthError extends Schema.TaggedError<AuthError, { readonly brand: u
 }) {}
 
 const AuthUserId = Schema.String.pipe(Schema.brand('@repo/auth-api/shared/AuthUserId'));
+
 const AuthSessionToken = Schema.String.pipe(Schema.brand('@repo/auth-api/shared/AuthSessionToken'));
 
 export class AuthUser extends Schema.Struct({
@@ -105,12 +106,15 @@ export class AuthUsersPage extends Schema.Struct({
 const UsernameInput = Schema.toEncoded(AuthUser.fields.username).check(
   Schema.isNonEmpty({ message: 'Username is required' })
 );
+
 const NameInput = Schema.toEncoded(AuthUser.fields.name).check(
   Schema.isNonEmpty({ message: 'Name is required' })
 );
+
 const EmailInput = Schema.toEncoded(AuthUser.fields.email).check(
   Schema.isNonEmpty({ message: 'Email is required' })
 );
+
 const PasswordInput = Schema.String.check(Schema.isNonEmpty({ message: 'Password is required' }));
 
 export class AuthSignInInput extends Schema.Struct({

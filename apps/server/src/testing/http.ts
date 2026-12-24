@@ -1,4 +1,4 @@
-import { Effect } from 'effect';
+import { Effect, Predicate } from 'effect';
 import { Headers as EffectHeaders } from 'effect/http';
 import { HttpApiMiddleware } from 'effect/http-api';
 
@@ -9,12 +9,10 @@ import { AuthMiddleware } from '@repo/spec-api/domains/auth/http.ts';
 import { AuthDatabase } from '#src/domains/auth/database/index.ts';
 
 const isTestHelpers = (value: unknown): value is TestHelpers =>
-  typeof value === 'object' &&
-  value !== null &&
-  'createUser' in value &&
-  'saveUser' in value &&
-  'deleteUser' in value &&
-  'getAuthHeaders' in value;
+  Predicate.hasProperty(value, 'createUser') &&
+  Predicate.hasProperty(value, 'saveUser') &&
+  Predicate.hasProperty(value, 'deleteUser') &&
+  Predicate.hasProperty(value, 'getAuthHeaders');
 
 export const makeAuthedClient = Effect.fnUntraced(function* (user: {
   readonly username: string;
@@ -31,6 +29,7 @@ export const makeAuthedClient = Effect.fnUntraced(function* (user: {
   }
 
   const { test } = context;
+
   const savedUser = yield* Effect.promise(async () =>
     test.saveUser(
       test.createUser({

@@ -65,6 +65,7 @@ export class StoragePluginSettingsForms extends Schema.Record(
 export const StoragePluginSettingsInput = Schema.Json.pipe(
   Schema.brand('@govoel/plugins/storage/StoragePluginSettingsInput')
 );
+
 export type StoragePluginSettingsInput = typeof StoragePluginSettingsInput.Type;
 
 /**
