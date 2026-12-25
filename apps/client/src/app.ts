@@ -1,5 +1,5 @@
 import { Native } from '@effect/ui-native';
-import { Array, Match, Schema } from 'effect';
+import { Match, Schema } from 'effect';
 import { Component } from 'effect/ui';
 
 import { AccountLinks } from '#src/account-links.ts';
@@ -9,6 +9,7 @@ import { Header, Stack, StackScreen } from '#src/kit/stack.ts';
 import { Text } from '#src/kit/text.ts';
 import { Library } from '#src/library.ts';
 import { Navigator, NavigatorMessage } from '#src/navigator.ts';
+import { PageScreens } from '#src/page-screens.ts';
 import { AppRoute } from '#src/routes.ts';
 
 const AppNoDeps = Native.component({
@@ -21,7 +22,7 @@ const AppNoDeps = Native.component({
   init: () => null,
   update: ($, message) => $.send(Navigator, message),
   view: (h) => {
-    const { isAccountOpen, accountPages } = h.reads.navigator;
+    const { account } = h.reads.navigator;
 
     const accountLinks = AccountLinks(h, {
       props: { os: h.props.os },
@@ -32,11 +33,7 @@ const AppNoDeps = Native.component({
           .children('Something went wrong.'),
     });
 
-    const accountPageScreens = Array.map(accountPages, ({ page, isClosing }) =>
-      StackScreen(h, { key: AppRoute.print(page), isClosing })
-        .on('dismiss', NavigatorMessage.ClosedAccountPage({ page }))
-        .children(PageScroll(h), Header(h, { title: page._tag }))
-    );
+    const accountPageScreens = PageScreens(h, account.screens);
 
     return h.view.style({ flex: 1 }).children(
       Match.value(h.props.os).pipe(
@@ -47,14 +44,14 @@ const AppNoDeps = Native.component({
               accountPageScreens
             ),
             BottomSheet(h)
-              .prop('isOpen', isAccountOpen)
+              .prop('isOpen', account.isOpen)
               .on('nativeDismiss', NavigatorMessage.ClosedAccount())
               .children(BottomSheetContent(h).children(accountLinks)),
           ],
           ios: () => [
             Library(h, {}),
             Sheet(h)
-              .prop('isOpen', isAccountOpen)
+              .prop('isOpen', account.isOpen)
               .on('nativeDismiss', NavigatorMessage.ClosedAccount())
               .children(
                 Stack(h).children(

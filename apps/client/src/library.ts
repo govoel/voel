@@ -5,6 +5,7 @@ import { PageScroll } from '#src/kit/page-scroll.ts';
 import { Header, Stack, StackScreen } from '#src/kit/stack.ts';
 import { Tab, Tabs } from '#src/kit/tabs.ts';
 import { Navigator, NavigatorMessage } from '#src/navigator.ts';
+import { PageScreens } from '#src/page-screens.ts';
 import { AppRoute } from '#src/routes.ts';
 
 const tabs = [
@@ -24,10 +25,13 @@ export const Library = Native.component({
   init: () => null,
   update: ($, message) => $.send(Navigator, message),
   view: (h) => {
-    const { tab, tabProvenance } = h.reads.navigator;
+    const { navigator } = h.reads;
 
     return Tabs(h)
-      .prop('navStateRequest', { selectedScreenKey: tab, baseProvenance: tabProvenance })
+      .prop('navStateRequest', {
+        selectedScreenKey: navigator.tabs.selected,
+        baseProvenance: navigator.tabs.provenance,
+      })
       .on('tabSelected', ({ selectedScreenKey, provenance }) =>
         NavigatorMessage.SelectedTab({ tab: selectedScreenKey, provenance })
       )
@@ -46,7 +50,8 @@ export const Library = Native.component({
                     onPress: NavigatorMessage.OpenedRoute({ route: AppRoute.Account() }),
                   },
                 })
-              )
+              ),
+              PageScreens(h, navigator.tabs.stacks[name])
             )
           )
         )

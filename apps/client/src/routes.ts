@@ -14,6 +14,8 @@ export const AppRoute = Route.union({
   Settings: Route.make('/account/settings'),
 });
 
+export const TabPageRoute = AppRoute.subset([]);
+
 export const AccountPageRoute = AppRoute.subset(['Profile', 'Servers', 'Settings']);
 
 export const linkedRoute = (url: string) =>

@@ -12,12 +12,13 @@ const sheet = Locator.tag('sheet');
 
 const settingsLink = Locator.text('Settings');
 
-const settingsPage = Locator.make('the Settings page', (root) =>
-  Array.filter(
-    Locator.tag('stackScreen').all(root),
-    ({ props }) => props?.['screenKey'] === '/account/settings'
-  )
-);
+const settingsPage = (id: number) =>
+  Locator.make(`the Settings page opened with id ${id}`, (root) =>
+    Array.filter(
+      Locator.tag('stackScreen').all(root),
+      ({ props }) => props?.['screenKey'] === `/account/settings#${id}`
+    )
+  );
 
 const header = (title: string) =>
   Locator.make(`the ${title} title bar`, (root) =>
@@ -86,12 +87,38 @@ it.layer(Layer.merge(TestHost.layer(), TestDevice.layer('android')), { buildPerT
         yield* play.expect(header('Settings')).toExist();
         device.receiveURL('voel://books');
         yield* TestHost.settle;
-        expect(play.root.get(settingsPage).props?.['activityMode']).toBe('detached');
-        yield* play.fire(settingsPage, 'dismiss', { isNativeDismiss: false });
-        yield* play.expect(settingsPage).toBeAbsent();
+        expect(play.root.get(settingsPage(0)).props?.['activityMode']).toBe('detached');
+        yield* play.fire(settingsPage(0), 'dismiss', { isNativeDismiss: false });
+        yield* play.expect(settingsPage(0)).toBeAbsent();
         expect(play.root.get(tabs).props?.['navStateRequest']).toMatchObject({
           selectedScreenKey: 'Books',
         });
+      })
+    );
+
+    iit.effect(
+      'keeps Settings when it is reopened before its earlier close is reported',
+      Effect.fnUntraced(function* () {
+        const device = yield* TestDevice.TestDevice;
+        const play = yield* Play.make(App, { os: 'android', initialRoute: AppRoute.Settings() });
+        device.receiveURL('voel://books');
+        yield* TestHost.settle;
+        device.receiveURL('voel://account/settings');
+        yield* TestHost.settle;
+        yield* play.fire(settingsPage(0), 'dismiss', { isNativeDismiss: false });
+        yield* play.expect(settingsPage(0)).toBeAbsent();
+        expect(play.root.get(settingsPage(1)).props?.['activityMode']).toBe('attached');
+      })
+    );
+
+    iit.effect(
+      'opens Settings once when its row is tapped twice',
+      Effect.fnUntraced(function* () {
+        const play = yield* Play.make(App, { os: 'android', initialRoute: AppRoute.Home() });
+        yield* play.fire(settingsLink, 'press');
+        yield* play.fire(settingsLink, 'press');
+        expect(play.root.get(settingsPage(0)).props?.['activityMode']).toBe('attached');
+        yield* play.expect(settingsPage(1)).toBeAbsent();
       })
     );
   }
