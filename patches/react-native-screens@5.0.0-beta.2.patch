@@ -25,7 +25,7 @@ index ee415a940477f08bd12631d201d6514018fe8538..40027da23759bc43be9e5d56f19ca8f5
          )
  
 diff --git a/android/src/main/java/com/swmansion/rnscreens/core/containers/tabs/container/TabsContainer.kt b/android/src/main/java/com/swmansion/rnscreens/core/containers/tabs/container/TabsContainer.kt
-index cb05d50cd91d0abca59404c0f009389643dfc134..c576cf2a71fc2e2219e9d46aa02ff840f549ac40 100644
+index cb05d50cd91d0abca59404c0f009389643dfc134..0165fb76d6e45442118358cf4e9b873641eed42e 100644
 --- a/android/src/main/java/com/swmansion/rnscreens/core/containers/tabs/container/TabsContainer.kt
 +++ b/android/src/main/java/com/swmansion/rnscreens/core/containers/tabs/container/TabsContainer.kt
 @@ -131,7 +131,7 @@ class TabsContainer internal constructor(
@@ -37,7 +37,23 @@ index cb05d50cd91d0abca59404c0f009389643dfc134..c576cf2a71fc2e2219e9d46aa02ff840
          )
  
      internal val bottomNavigationView: TabsBottomNavigationView =
-@@ -818,15 +818,15 @@ class TabsContainer internal constructor(
+@@ -679,6 +679,7 @@ class TabsContainer internal constructor(
+                     it.detach(fragment)
+                 }
+                 it.attach(nextSelectedFragment)
++                it.setPrimaryNavigationFragment(nextSelectedFragment)
+             }.commitNowAllowingStateLoss()
+     }
+ 
+@@ -691,6 +692,7 @@ class TabsContainer internal constructor(
+             .let {
+                 it.detach(currSelectedFragment)
+                 it.attach(nextSelectedFragment)
++                it.setPrimaryNavigationFragment(nextSelectedFragment)
+             }.commitNowAllowingStateLoss()
+     }
+ 
+@@ -818,15 +820,15 @@ class TabsContainer internal constructor(
          // update the appearance when user toggles between dark/light mode
          when (uiMode) {
              Configuration.UI_MODE_NIGHT_YES -> {
