@@ -35,10 +35,7 @@ const header = Native.defineView(
   {
     viewName: (_node, { os }) =>
       os === 'android' ? 'RNSStackHeaderConfigAndroid' : 'RNSStackHeaderConfigIOS',
-    defaults: ({ os }) =>
-      os === 'android'
-        ? { ...fill, collapsable: false }
-        : { position: 'absolute', top: 0, left: 0, collapsable: false },
+    defaults: ({ os }) => (os === 'android' ? fill : { position: 'absolute', top: 0, left: 0 }),
     children: ({ os }) => os !== 'android',
   }
 );
@@ -55,9 +52,7 @@ const headerItem = Native.defineView(
       position: 'absolute',
       top: 0,
       left: 0,
-      collapsable: false,
       respondsToOnPress: true,
-      placement: 'trailing',
     },
   }
 );

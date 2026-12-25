@@ -20,11 +20,18 @@ const styles = {
       backgroundColor: PlatformColor.make({ android: '?attr/colorSurfaceContainerHigh' }),
     },
     label: {},
+    press: {
+      android_ripple: {
+        color: PlatformColor.make({ android: '?attr/colorOnSurface' }),
+        alpha: 0.1,
+      },
+    },
   },
   ios: {
     group: { borderRadius: 26 },
     row: { backgroundColor: PlatformColor.make({ ios: 'secondarySystemGroupedBackground' }) },
     label: { borderTopWidth: 0.33, borderTopColor: PlatformColor.make({ ios: 'separator' }) },
+    press: { pressedStyle: { opacity: 0.5 } },
   },
 } as const;
 
@@ -37,7 +44,7 @@ export const AccountLinks = Native.component({
   init: () => null,
   update: ($, message) => $.send(Navigator, message),
   view: (h) => {
-    const { group, row, label } = styles[h.props.os];
+    const { group, row, label, press } = styles[h.props.os];
 
     return h.view
       .style({ marginHorizontal: 16, marginBottom: 16, overflow: 'hidden', ...group })
@@ -45,7 +52,7 @@ export const AccountLinks = Native.component({
         Array.map(links, ({ route, sfSymbol, drawable }, index) =>
           Pressable(h, {
             onPress: NavigatorMessage.OpenedRoute({ route }),
-            props: { android_ripple: {}, pressedStyle: { opacity: 0.5 } },
+            props: press,
           })
             .key(route._tag)
             .style({

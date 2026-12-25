@@ -30,9 +30,7 @@ const tab = Native.defineView(
       left: 0,
       right: 0,
       bottom: 0,
-      collapsable: false,
       isTitleUndefined: false,
-      iconType: 'sfSymbol',
       standardAppearance: { tabBarItemLabelVisibilityMode: 'labeled' },
     },
   }
