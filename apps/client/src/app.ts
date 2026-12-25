@@ -1,8 +1,7 @@
 import { Native } from '@effect/ui-native';
-import { Match, Schema } from 'effect';
+import { Array, Match, Schema } from 'effect';
 import { Component } from 'effect/ui';
 
-import { AccountLinks } from '#src/account-links.ts';
 import { PageScroll } from '#src/kit/page-scroll.ts';
 import { BottomSheet, BottomSheetContent, Sheet } from '#src/kit/sheet.ts';
 import { Header, Stack, StackScreen } from '#src/kit/stack.ts';
@@ -24,14 +23,16 @@ const AppNoDeps = Native.component({
   view: (h) => {
     const { account } = h.reads.navigator;
 
-    const accountLinks = AccountLinks(h, {
-      props: { os: h.props.os },
-      fallback: () =>
+    const accountLinks = Array.map(
+      [AppRoute.Profile(), AppRoute.Servers(), AppRoute.Settings()],
+      (route) =>
         Text(h)
-          .style({ marginHorizontal: 32 })
-          .prop('accessibilityRole', 'alert')
-          .children('Something went wrong.'),
-    });
+          .key(route._tag)
+          .style({ padding: 16 })
+          .prop('accessibilityRole', 'button')
+          .on('press', NavigatorMessage.OpenedRoute({ route }))
+          .children(route._tag)
+    );
 
     const accountPageScreens = PageScreens(h, account.screens);
 
