@@ -1,10 +1,9 @@
-import { copyFileSync, mkdirSync, readdirSync } from 'node:fs';
-import path from 'node:path';
-
+import { NodeFileSystem, NodePath } from '@effect/platform-node-shared';
+import { Array, Effect, FileSystem, Path, String } from 'effect';
 import { AndroidConfig, withAndroidStyles, withDangerousMod } from 'expo/config-plugins';
-import type { ConfigPlugin } from 'expo/config-plugins';
+import type { ConfigPlugin, ExportedConfigWithProps } from 'expo/config-plugins';
 
-const withTheme: ConfigPlugin = (config) =>
+const withTheme = ((config) =>
   withAndroidStyles(config, (mod) => {
     const theme = AndroidConfig.Styles.getStyleParent(mod.modResults, { name: 'AppTheme' });
 
@@ -14,29 +13,46 @@ const withTheme: ConfigPlugin = (config) =>
 
     theme.$.parent = 'Theme.Material3Expressive.DynamicColors.DayNight.NoActionBar';
     theme.item = [
-      ...theme.item.filter(({ $ }) => $.name !== 'colorPrimary'),
+      ...Array.filter(theme.item, ({ $ }) => $.name !== 'colorPrimary'),
       { $: { name: 'android:windowLightStatusBar' }, _: '?attr/isLightTheme' },
     ];
 
     return mod;
-  });
+  })) satisfies ConfigPlugin;
 
-const withSymbols: ConfigPlugin = (config) =>
+const copySymbols = Effect.fnUntraced(function* ({
+  projectRoot,
+  platformProjectRoot,
+}: Pick<ExportedConfigWithProps['modRequest'], 'projectRoot' | 'platformProjectRoot'>) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const symbols = path.join(projectRoot, 'assets/android-symbols');
+  const drawables = path.join(platformProjectRoot, 'app/src/main/res/drawable');
+
+  yield* fs.makeDirectory(drawables, { recursive: true });
+
+  const files = yield* fs.readDirectory(symbols);
+
+  yield* Effect.forEach(
+    Array.filter(files, String.endsWith('.xml')),
+    (file) => fs.copyFile(path.join(symbols, file), path.join(drawables, `symbol_${file}`)),
+    { concurrency: 'unbounded', discard: true }
+  );
+});
+
+const withSymbols = ((config) =>
   withDangerousMod(config, [
     'android',
-    (mod) => {
-      const symbols = path.join(mod.modRequest.projectRoot, 'assets/android-symbols');
-      const drawables = path.join(mod.modRequest.platformProjectRoot, 'app/src/main/res/drawable');
-      mkdirSync(drawables, { recursive: true });
-
-      for (const file of readdirSync(symbols).filter((name) => name.endsWith('.xml'))) {
-        copyFileSync(path.join(symbols, file), path.join(drawables, `symbol_${file}`));
-      }
+    async (mod) => {
+      await copySymbols(mod.modRequest).pipe(
+        Effect.provide([NodeFileSystem.layer, NodePath.layer]),
+        Effect.runPromise
+      );
 
       return mod;
     },
-  ]);
+  ])) satisfies ConfigPlugin;
 
-const withMaterial: ConfigPlugin = (config) => withSymbols(withTheme(config));
+const withMaterial = ((config) => withSymbols(withTheme(config))) satisfies ConfigPlugin;
 
 export default withMaterial;

@@ -126,15 +126,6 @@
         "effecttsgo/strict-effect-provide": "off",
         "effect-conventions/no-manual-tagged-construction": "off"
       }
-    },
-    {
-      "files": ["apps/client/plugins/**/*.ts"],
-      "rules": {
-        "effecttsgo/node-builtin-import": "off",
-        "effecttsgo/prefer-effect-array": "off",
-        "effecttsgo/prefer-effect-string": "off",
-        "import/no-nodejs-modules": "off"
-      }
     }
   ]
 }
