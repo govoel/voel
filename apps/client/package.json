@@ -29,8 +29,8 @@
     "@effect/vitest": "4.2.1",
     "@repo/tsconfig": "workspace:*",
     "bun-types": "1.4.5",
-    "flow-remove-types": "^2.343.0",
-    "sucrase": "^3.35.1",
+    "flow-remove-types": "2.350.0",
+    "sucrase": "3.35.1",
     "typescript": "7.0.2",
     "vite": "8.4.0",
     "vitest": "5.1.2"

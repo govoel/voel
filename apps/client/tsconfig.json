@@ -1,6 +1,5 @@
 {
   "extends": "@repo/tsconfig/effect.json",
-  "compilerOptions": { "types": ["bun-types"] },
   "include": ["**/*.ts"],
   "exclude": ["node_modules", "android", "ios"]
 }
