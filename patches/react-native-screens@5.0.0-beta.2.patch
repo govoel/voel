@@ -1,0 +1,299 @@
+diff --git a/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/header/StackHeaderCoordinatorLayout.kt b/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/header/StackHeaderCoordinatorLayout.kt
+index ee415a940477f08bd12631d201d6514018fe8538..40027da23759bc43be9e5d56f19ca8f5af085e02 100644
+--- a/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/header/StackHeaderCoordinatorLayout.kt
++++ b/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/header/StackHeaderCoordinatorLayout.kt
+@@ -162,7 +162,7 @@ internal class StackHeaderCoordinatorLayout(
+     private val wrappedContext =
+         ContextThemeWrapper(
+             context,
+-            R.style.Theme_Material3Expressive_DayNight_NoActionBar,
++            R.style.Theme_Material3Expressive_DynamicColors_DayNight_NoActionBar,
+         )
+ 
+     private val applicator = StackHeaderApplicator(wrappedContext)
+@@ -322,9 +322,9 @@ internal class StackHeaderCoordinatorLayout(
+     private fun applyUiNightMode(uiNightMode: Int) {
+         wrappedContext.setTheme(
+             when (uiNightMode) {
+-                Configuration.UI_MODE_NIGHT_YES -> R.style.Theme_Material3Expressive_Dark_NoActionBar
+-                Configuration.UI_MODE_NIGHT_NO -> R.style.Theme_Material3Expressive_Light_NoActionBar
+-                else -> R.style.Theme_Material3Expressive_DayNight_NoActionBar
++                Configuration.UI_MODE_NIGHT_YES -> R.style.Theme_Material3Expressive_DynamicColors_Dark_NoActionBar
++                Configuration.UI_MODE_NIGHT_NO -> R.style.Theme_Material3Expressive_DynamicColors_Light_NoActionBar
++                else -> R.style.Theme_Material3Expressive_DynamicColors_DayNight_NoActionBar
+             },
+         )
+ 
+diff --git a/android/src/main/java/com/swmansion/rnscreens/core/containers/tabs/container/TabsContainer.kt b/android/src/main/java/com/swmansion/rnscreens/core/containers/tabs/container/TabsContainer.kt
+index cb05d50cd91d0abca59404c0f009389643dfc134..0165fb76d6e45442118358cf4e9b873641eed42e 100644
+--- a/android/src/main/java/com/swmansion/rnscreens/core/containers/tabs/container/TabsContainer.kt
++++ b/android/src/main/java/com/swmansion/rnscreens/core/containers/tabs/container/TabsContainer.kt
+@@ -131,7 +131,7 @@ class TabsContainer internal constructor(
+     private val themedContext =
+         ContextThemeWrapper(
+             context,
+-            R.style.Theme_Material3_DayNight_NoActionBar,
++            R.style.Theme_Material3Expressive_DynamicColors_DayNight_NoActionBar,
+         )
+ 
+     internal val bottomNavigationView: TabsBottomNavigationView =
+@@ -679,6 +679,7 @@ class TabsContainer internal constructor(
+                     it.detach(fragment)
+                 }
+                 it.attach(nextSelectedFragment)
++                it.setPrimaryNavigationFragment(nextSelectedFragment)
+             }.commitNowAllowingStateLoss()
+     }
+ 
+@@ -691,6 +692,7 @@ class TabsContainer internal constructor(
+             .let {
+                 it.detach(currSelectedFragment)
+                 it.attach(nextSelectedFragment)
++                it.setPrimaryNavigationFragment(nextSelectedFragment)
+             }.commitNowAllowingStateLoss()
+     }
+ 
+@@ -818,15 +820,15 @@ class TabsContainer internal constructor(
+         // update the appearance when user toggles between dark/light mode
+         when (uiMode) {
+             Configuration.UI_MODE_NIGHT_YES -> {
+-                themedContext.setTheme(R.style.Theme_Material3_Dark_NoActionBar)
++                themedContext.setTheme(R.style.Theme_Material3Expressive_DynamicColors_Dark_NoActionBar)
+             }
+ 
+             Configuration.UI_MODE_NIGHT_NO -> {
+-                themedContext.setTheme(R.style.Theme_Material3_Light_NoActionBar)
++                themedContext.setTheme(R.style.Theme_Material3Expressive_DynamicColors_Light_NoActionBar)
+             }
+ 
+             else -> {
+-                themedContext.setTheme(R.style.Theme_Material3_DayNight_NoActionBar)
++                themedContext.setTheme(R.style.Theme_Material3Expressive_DynamicColors_DayNight_NoActionBar)
+             }
+         }
+ 
+diff --git a/android/src/main/java/com/swmansion/rnscreens/core/modals/sheet/coordinator/SheetAppearanceCoordinator.kt b/android/src/main/java/com/swmansion/rnscreens/core/modals/sheet/coordinator/SheetAppearanceCoordinator.kt
+index df661890731f6f00c0d776805af7bafca80451d7..4aee7dd9036d795313dd443ae57603fbe0f6a441 100644
+--- a/android/src/main/java/com/swmansion/rnscreens/core/modals/sheet/coordinator/SheetAppearanceCoordinator.kt
++++ b/android/src/main/java/com/swmansion/rnscreens/core/modals/sheet/coordinator/SheetAppearanceCoordinator.kt
+@@ -2,6 +2,7 @@ package com.swmansion.rnscreens.core.modals.sheet.coordinator
+ 
+ import android.os.Build
+ import android.widget.FrameLayout
++import androidx.core.content.withStyledAttributes
+ import androidx.core.view.doOnNextLayout
+ import com.google.android.material.shape.CornerFamily
+ import com.google.android.material.shape.MaterialShapeDrawable
+@@ -102,6 +103,17 @@ internal class SheetAppearanceCoordinator(
+         }
+     }
+ 
++    internal fun updateDefaultBackgroundColor() {
++        val view = bottomSheetView ?: return
++        view.context.withStyledAttributes(
++            attrs = intArrayOf(com.google.android.material.R.attr.backgroundTint),
++            defStyleAttr = com.google.android.material.R.attr.bottomSheetStyle,
++        ) {
++            defaultBackgroundColor = getColorStateList(0)
++        }
++        updateBackgroundColor(currentBackgroundColor)
++    }
++
+     private fun applyBackgroundColor(background: MaterialShapeDrawable) {
+         if (defaultBackgroundColor == null) {
+             defaultBackgroundColor = background.fillColor
+diff --git a/android/src/main/java/com/swmansion/rnscreens/core/modals/sheet/dialog/SheetContainer.kt b/android/src/main/java/com/swmansion/rnscreens/core/modals/sheet/dialog/SheetContainer.kt
+index 69090edce41aa7dd9a2f37f22241f209535cdf02..6d9de3e68f2d60d24bdba7212e224341f24e3284 100644
+--- a/android/src/main/java/com/swmansion/rnscreens/core/modals/sheet/dialog/SheetContainer.kt
++++ b/android/src/main/java/com/swmansion/rnscreens/core/modals/sheet/dialog/SheetContainer.kt
+@@ -2,6 +2,7 @@ package com.swmansion.rnscreens.core.modals.sheet.dialog
+ 
+ import android.annotation.SuppressLint
+ import android.content.Context
++import android.content.res.Configuration
+ import android.view.View
+ import android.widget.LinearLayout
+ import androidx.coordinatorlayout.widget.CoordinatorLayout
+@@ -24,6 +25,8 @@ class SheetContainer(
+ 
+     internal var bottomSheetView: View? = null
+ 
++    internal var onThemeColorsChanged: (() -> Unit)? = null
++
+     private val sheetCoordinator: CoordinatorLayout?
+         get() = bottomSheetView?.parent as? CoordinatorLayout
+ 
+@@ -43,6 +46,21 @@ class SheetContainer(
+         addView(contentView)
+     }
+ 
++    override fun onAttachedToWindow() {
++        super.onAttachedToWindow()
++        updateGrabberColor()
++    }
++
++    override fun onConfigurationChanged(newConfig: Configuration?) {
++        super.onConfigurationChanged(newConfig)
++        updateGrabberColor()
++        onThemeColorsChanged?.invoke()
++    }
++
++    private fun updateGrabberColor() {
++        grabberView.imageTintList = BottomSheetDragHandleView(context).imageTintList
++    }
++
+     internal fun setGrabberVisible(visible: Boolean) {
+         grabberView.visibility = if (visible) VISIBLE else GONE
+     }
+diff --git a/android/src/main/java/com/swmansion/rnscreens/core/modals/sheet/dialog/SheetDialogManager.kt b/android/src/main/java/com/swmansion/rnscreens/core/modals/sheet/dialog/SheetDialogManager.kt
+index fe431b00fe89257f39c0286d97391d1d06811d5c..2a94a6ec1bb64bb8c01ac8d0798263a0cd868345 100644
+--- a/android/src/main/java/com/swmansion/rnscreens/core/modals/sheet/dialog/SheetDialogManager.kt
++++ b/android/src/main/java/com/swmansion/rnscreens/core/modals/sheet/dialog/SheetDialogManager.kt
+@@ -27,7 +27,7 @@ class SheetDialogManager(
+     private val themedContext =
+         ContextThemeWrapper(
+             context,
+-            com.google.android.material.R.style.Theme_Material3_DayNight_NoActionBar,
++            com.google.android.material.R.style.Theme_Material3Expressive_DynamicColors_DayNight_NoActionBar,
+         )
+ 
+     // Eagerly create the container so it's always ready for the provided content view
+diff --git a/android/src/main/java/com/swmansion/rnscreens/core/modals/sheet/presentation/SheetPresentation.kt b/android/src/main/java/com/swmansion/rnscreens/core/modals/sheet/presentation/SheetPresentation.kt
+index f76925cd677d2e1ac0c36588fb10707319f84c9d..3f5189129b137c580a09dcdd1cd09e1881569da6 100644
+--- a/android/src/main/java/com/swmansion/rnscreens/core/modals/sheet/presentation/SheetPresentation.kt
++++ b/android/src/main/java/com/swmansion/rnscreens/core/modals/sheet/presentation/SheetPresentation.kt
+@@ -74,6 +74,7 @@ internal class SheetPresentation(
+ 
+     init {
+         container.bottomSheetView = bottomSheetView
++        container.onThemeColorsChanged = appearanceCoordinator::updateDefaultBackgroundColor
+         nativeDismissCoordinator.setup()
+         appearanceCoordinator.setup()
+         dimensionsCoordinator.setup()
+@@ -151,6 +152,7 @@ internal class SheetPresentation(
+         // The SheetContainer outlives the presentation - its lifecycle is managed by SheetDialogManager
+         // which is tied with the React's Host lifecycle.
+         container.bottomSheetView = null
++        container.onThemeColorsChanged = null
+         (container.parent as? ViewGroup)?.removeView(container)
+     }
+ 
+diff --git a/android/src/main/java/com/swmansion/rnscreens/react/containers/stack/host/StackHost.kt b/android/src/main/java/com/swmansion/rnscreens/react/containers/stack/host/StackHost.kt
+index c97f2debac7035227cdd1bee18d6153685433f8b..4aba8f31c869865bcf96242db95bcea91cb3fce6 100644
+--- a/android/src/main/java/com/swmansion/rnscreens/react/containers/stack/host/StackHost.kt
++++ b/android/src/main/java/com/swmansion/rnscreens/react/containers/stack/host/StackHost.kt
+@@ -49,6 +49,8 @@ internal class StackHost(
+         RNSLog.d(TAG, "StackHost [$id] attached to window")
+         super.onAttachedToWindow()
+         verifyReactTagSchemeInDebug(this)
++        // React Native sends no didMountItems for views it mounts while attaching the surface.
++        containerUpdateCoordinator.enqueuePendingOperations(container, renderedScreens)
+     }
+ 
+     internal fun mountReactSubviewAt(
+diff --git a/android/src/main/java/com/swmansion/rnscreens/react/containers/stack/screen/StackScreen.kt b/android/src/main/java/com/swmansion/rnscreens/react/containers/stack/screen/StackScreen.kt
+index df3af7e9f11624e024ba3680c9d78788b4b07b2d..e9bc57d05c2a0c9fe57c039b21947d7d5fa7a327 100644
+--- a/android/src/main/java/com/swmansion/rnscreens/react/containers/stack/screen/StackScreen.kt
++++ b/android/src/main/java/com/swmansion/rnscreens/react/containers/stack/screen/StackScreen.kt
+@@ -110,13 +110,14 @@ internal class StackScreen(
+     internal var headerConfig: StackHeaderConfig? = null
+         private set
+ 
+-    private var onHeaderConfigurationAttachListener: WeakReference<OnHeaderConfigurationAttachListener>? = null
++    // R8 removes the field that would keep a weakly held one alive.
++    private var onHeaderConfigurationAttachListener: OnHeaderConfigurationAttachListener? = null
+ 
+     override fun registerHeaderConfigAttachListener(listener: OnHeaderConfigurationAttachListener) {
+-        check(onHeaderConfigurationAttachListener?.get() == null) {
++        check(onHeaderConfigurationAttachListener == null) {
+             "[RNScreens] Attempted to register header config attach listener before previous listener was cleared."
+         }
+-        onHeaderConfigurationAttachListener = WeakReference(listener)
++        onHeaderConfigurationAttachListener = listener
+         headerConfig?.let { listener.onHeaderConfigAttached(it, it) }
+     }
+ 
+@@ -126,13 +127,13 @@ internal class StackScreen(
+ 
+     internal fun attachHeaderConfig(header: StackHeaderConfig) {
+         headerConfig = header
+-        onHeaderConfigurationAttachListener?.get()?.onHeaderConfigAttached(header, header)
++        onHeaderConfigurationAttachListener?.onHeaderConfigAttached(header, header)
+     }
+ 
+     internal fun detachHeaderConfig(header: StackHeaderConfig) {
+         if (headerConfig === header) {
+             headerConfig = null
+-            onHeaderConfigurationAttachListener?.get()?.onHeaderConfigAttached(null, null)
++            onHeaderConfigurationAttachListener?.onHeaderConfigAttached(null, null)
+         }
+     }
+ 
+diff --git a/ios/react/containers/stack/host/RNSStackHostComponentView.mm b/ios/react/containers/stack/host/RNSStackHostComponentView.mm
+index 336980e8da33d6a35bb07a047b67a1e64703c537..176f9c2f29767bdc075a72e8419ff9c87883afdc 100644
+--- a/ios/react/containers/stack/host/RNSStackHostComponentView.mm
++++ b/ios/react/containers/stack/host/RNSStackHostComponentView.mm
+@@ -15,6 +15,8 @@
+ #import "RNSStackNavigationController.h"
+ #import "RNSStackOperationCoordinator.h"
+ #import "RNSStackScreenComponentView.h"
++#import "RCTSurfaceTouchHandler+RNSUtility.h"
++#import "UIView+RNSUtility.h"
+ 
+ namespace react = facebook::react;
+ 
+@@ -66,10 +68,33 @@ namespace react = facebook::react;
+                                                  withContainerView:self];
+     if (mountResult) {
+       [self setupViewConstraintsForController:_stackNavigationController];
++      [self observePopGestures];
+     }
+   }
+ }
+ 
++// React Native's touch handler can't be prevented by the pop gestures. Cancel its touches when one
++// begins, or the view under the finger is pressed when the finger lifts.
++- (void)observePopGestures
++{
++#if !TARGET_OS_TV
++  [_stackNavigationController.interactivePopGestureRecognizer addTarget:self action:@selector(handlePopGesture:)];
++#if RNS_IPHONE_OS_VERSION_AVAILABLE(26_0)
++  if (@available(iOS 26.0, *)) {
++    [_stackNavigationController.interactiveContentPopGestureRecognizer addTarget:self
++                                                                          action:@selector(handlePopGesture:)];
++  }
++#endif
++#endif
++}
++
++- (void)handlePopGesture:(UIGestureRecognizer *)recognizer
++{
++  if (recognizer.state == UIGestureRecognizerStateBegan) {
++    [[self rnscreens_findTouchHandlerInAncestorChain] rnscreens_cancelTouches];
++  }
++}
++
+ // By default, the header buttons that are not inside the native hit area
+ // cannot be clicked, so we check it by ourselves
+ - (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event
+diff --git a/ios/react/utils/UIView+RNSUtility.mm b/ios/react/utils/UIView+RNSUtility.mm
+index 4c4cc7ed8a24f7c906b045e02ad9628da3f91425..45559878a844f67a9b49a74e6b38486030426e34 100644
+--- a/ios/react/utils/UIView+RNSUtility.mm
++++ b/ios/react/utils/UIView+RNSUtility.mm
+@@ -2,6 +2,7 @@
+ 
+ #import <React/RCTSurfaceTouchHandler.h>
+ #import <React/RCTSurfaceView.h>
++#import "RNSSheetContentView.h"
+ #import "RNSModalScreen.h" // legacy-compat: legacy modal screens carry their own touch handler (D3)
+ 
+ @implementation UIView (RNSUtility)
+@@ -18,7 +19,7 @@
+   // On Fabric, every screen not mounted under react root view has it's own surface touch handler attached
+   // (done when the screen is moved to window).
+   while (parent != nil && ![parent isKindOfClass:RCTSurfaceView.class] &&
+-         ![parent isKindOfClass:RNSModalScreen.class]) {
++         ![parent isKindOfClass:RNSModalScreen.class] && ![parent isKindOfClass:RNSSheetContentView.class]) {
+     parent = parent.superview;
+   }
+ 

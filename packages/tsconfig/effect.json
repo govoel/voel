@@ -5,9 +5,12 @@
     "plugins": [
       {
         "name": "@effect/language-service",
+        "allowedExperimentalApis": ["@effect/ui-native", "effect/ui"],
         "allowedUnstableApis": [
           "@effect/platform-bun",
           "@effect/platform-node-shared/NodeChildProcessSpawner#layer",
+          "@effect/platform-node-shared/NodeFileSystem#layer",
+          "@effect/platform-node-shared/NodePath#layer",
           "@effect/vitest",
           "effect/Bytes",
           "effect/FileSystem",

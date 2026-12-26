@@ -38,6 +38,8 @@
   "packageManager": "bun@1.4.5",
   "patchedDependencies": {
     "eslint-plugin-sql@3.4.1": "patches/eslint-plugin-sql@3.4.1.patch",
-    "@tursodatabase/sync-react-native@0.8.3": "patches/@tursodatabase%2Fsync-react-native@0.8.3.patch"
+    "@tursodatabase/sync-react-native@0.8.3": "patches/@tursodatabase%2Fsync-react-native@0.8.3.patch",
+    "react-native-screens@5.0.0-beta.2": "patches/react-native-screens@5.0.0-beta.2.patch",
+    "@effect/ui-native@4.2.1": "patches/@effect%2Fui-native@4.2.1.patch"
   }
 }
