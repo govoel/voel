@@ -72,6 +72,81 @@ index cb05d50cd91d0abca59404c0f009389643dfc134..0165fb76d6e45442118358cf4e9b8736
              }
          }
  
+diff --git a/android/src/main/java/com/swmansion/rnscreens/core/modals/sheet/coordinator/SheetAppearanceCoordinator.kt b/android/src/main/java/com/swmansion/rnscreens/core/modals/sheet/coordinator/SheetAppearanceCoordinator.kt
+index df661890731f6f00c0d776805af7bafca80451d7..466681c4ef140038997784539de966d8e3a5dd19 100644
+--- a/android/src/main/java/com/swmansion/rnscreens/core/modals/sheet/coordinator/SheetAppearanceCoordinator.kt
++++ b/android/src/main/java/com/swmansion/rnscreens/core/modals/sheet/coordinator/SheetAppearanceCoordinator.kt
+@@ -3,6 +3,7 @@ package com.swmansion.rnscreens.core.modals.sheet.coordinator
+ import android.os.Build
+ import android.widget.FrameLayout
+ import androidx.core.view.doOnNextLayout
++import com.google.android.material.color.MaterialColors
+ import com.google.android.material.shape.CornerFamily
+ import com.google.android.material.shape.MaterialShapeDrawable
+ import com.google.android.material.shape.ShapeAppearanceModel
+@@ -102,6 +103,13 @@ internal class SheetAppearanceCoordinator(
+         }
+     }
+ 
++    internal fun updateDefaultBackgroundColor() {
++        val view = bottomSheetView ?: return
++        defaultBackgroundColor =
++            MaterialColors.getColorStateListOrNull(view.context, com.google.android.material.R.attr.colorSurfaceContainerLow)
++        updateBackgroundColor(currentBackgroundColor)
++    }
++
+     private fun applyBackgroundColor(background: MaterialShapeDrawable) {
+         if (defaultBackgroundColor == null) {
+             defaultBackgroundColor = background.fillColor
+diff --git a/android/src/main/java/com/swmansion/rnscreens/core/modals/sheet/dialog/SheetContainer.kt b/android/src/main/java/com/swmansion/rnscreens/core/modals/sheet/dialog/SheetContainer.kt
+index 69090edce41aa7dd9a2f37f22241f209535cdf02..b12ac4284d0560cdf844ef528d1a54c66120397d 100644
+--- a/android/src/main/java/com/swmansion/rnscreens/core/modals/sheet/dialog/SheetContainer.kt
++++ b/android/src/main/java/com/swmansion/rnscreens/core/modals/sheet/dialog/SheetContainer.kt
+@@ -2,10 +2,12 @@ package com.swmansion.rnscreens.core.modals.sheet.dialog
+ 
+ import android.annotation.SuppressLint
+ import android.content.Context
++import android.content.res.Configuration
+ import android.view.View
+ import android.widget.LinearLayout
+ import androidx.coordinatorlayout.widget.CoordinatorLayout
+ import com.google.android.material.bottomsheet.BottomSheetDragHandleView
++import com.google.android.material.color.MaterialColors
+ 
+ @SuppressLint("ViewConstructor")
+ class SheetContainer(
+@@ -24,6 +26,8 @@ class SheetContainer(
+ 
+     internal var bottomSheetView: View? = null
+ 
++    internal var onThemeColorsChanged: (() -> Unit)? = null
++
+     private val sheetCoordinator: CoordinatorLayout?
+         get() = bottomSheetView?.parent as? CoordinatorLayout
+ 
+@@ -43,6 +47,22 @@ class SheetContainer(
+         addView(contentView)
+     }
+ 
++    override fun onAttachedToWindow() {
++        super.onAttachedToWindow()
++        updateGrabberColor()
++    }
++
++    override fun onConfigurationChanged(newConfig: Configuration?) {
++        super.onConfigurationChanged(newConfig)
++        updateGrabberColor()
++        onThemeColorsChanged?.invoke()
++    }
++
++    private fun updateGrabberColor() {
++        grabberView.imageTintList =
++            MaterialColors.getColorStateListOrNull(context, com.google.android.material.R.attr.colorOnSurfaceVariant)
++    }
++
+     internal fun setGrabberVisible(visible: Boolean) {
+         grabberView.visibility = if (visible) VISIBLE else GONE
+     }
 diff --git a/android/src/main/java/com/swmansion/rnscreens/core/modals/sheet/dialog/SheetDialogManager.kt b/android/src/main/java/com/swmansion/rnscreens/core/modals/sheet/dialog/SheetDialogManager.kt
 index fe431b00fe89257f39c0286d97391d1d06811d5c..2a94a6ec1bb64bb8c01ac8d0798263a0cd868345 100644
 --- a/android/src/main/java/com/swmansion/rnscreens/core/modals/sheet/dialog/SheetDialogManager.kt
@@ -85,6 +160,26 @@ index fe431b00fe89257f39c0286d97391d1d06811d5c..2a94a6ec1bb64bb8c01ac8d0798263a0
          )
  
      // Eagerly create the container so it's always ready for the provided content view
+diff --git a/android/src/main/java/com/swmansion/rnscreens/core/modals/sheet/presentation/SheetPresentation.kt b/android/src/main/java/com/swmansion/rnscreens/core/modals/sheet/presentation/SheetPresentation.kt
+index f76925cd677d2e1ac0c36588fb10707319f84c9d..3f5189129b137c580a09dcdd1cd09e1881569da6 100644
+--- a/android/src/main/java/com/swmansion/rnscreens/core/modals/sheet/presentation/SheetPresentation.kt
++++ b/android/src/main/java/com/swmansion/rnscreens/core/modals/sheet/presentation/SheetPresentation.kt
+@@ -74,6 +74,7 @@ internal class SheetPresentation(
+ 
+     init {
+         container.bottomSheetView = bottomSheetView
++        container.onThemeColorsChanged = appearanceCoordinator::updateDefaultBackgroundColor
+         nativeDismissCoordinator.setup()
+         appearanceCoordinator.setup()
+         dimensionsCoordinator.setup()
+@@ -151,6 +152,7 @@ internal class SheetPresentation(
+         // The SheetContainer outlives the presentation - its lifecycle is managed by SheetDialogManager
+         // which is tied with the React's Host lifecycle.
+         container.bottomSheetView = null
++        container.onThemeColorsChanged = null
+         (container.parent as? ViewGroup)?.removeView(container)
+     }
+ 
 diff --git a/android/src/main/java/com/swmansion/rnscreens/react/containers/stack/host/StackHost.kt b/android/src/main/java/com/swmansion/rnscreens/react/containers/stack/host/StackHost.kt
 index c97f2debac7035227cdd1bee18d6153685433f8b..4aba8f31c869865bcf96242db95bcea91cb3fce6 100644
 --- a/android/src/main/java/com/swmansion/rnscreens/react/containers/stack/host/StackHost.kt
