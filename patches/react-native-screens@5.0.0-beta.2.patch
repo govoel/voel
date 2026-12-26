@@ -73,25 +73,29 @@ index cb05d50cd91d0abca59404c0f009389643dfc134..0165fb76d6e45442118358cf4e9b8736
          }
  
 diff --git a/android/src/main/java/com/swmansion/rnscreens/core/modals/sheet/coordinator/SheetAppearanceCoordinator.kt b/android/src/main/java/com/swmansion/rnscreens/core/modals/sheet/coordinator/SheetAppearanceCoordinator.kt
-index df661890731f6f00c0d776805af7bafca80451d7..466681c4ef140038997784539de966d8e3a5dd19 100644
+index df661890731f6f00c0d776805af7bafca80451d7..4aee7dd9036d795313dd443ae57603fbe0f6a441 100644
 --- a/android/src/main/java/com/swmansion/rnscreens/core/modals/sheet/coordinator/SheetAppearanceCoordinator.kt
 +++ b/android/src/main/java/com/swmansion/rnscreens/core/modals/sheet/coordinator/SheetAppearanceCoordinator.kt
-@@ -3,6 +3,7 @@ package com.swmansion.rnscreens.core.modals.sheet.coordinator
+@@ -2,6 +2,7 @@ package com.swmansion.rnscreens.core.modals.sheet.coordinator
+ 
  import android.os.Build
  import android.widget.FrameLayout
++import androidx.core.content.withStyledAttributes
  import androidx.core.view.doOnNextLayout
-+import com.google.android.material.color.MaterialColors
  import com.google.android.material.shape.CornerFamily
  import com.google.android.material.shape.MaterialShapeDrawable
- import com.google.android.material.shape.ShapeAppearanceModel
-@@ -102,6 +103,13 @@ internal class SheetAppearanceCoordinator(
+@@ -102,6 +103,17 @@ internal class SheetAppearanceCoordinator(
          }
      }
  
 +    internal fun updateDefaultBackgroundColor() {
 +        val view = bottomSheetView ?: return
-+        defaultBackgroundColor =
-+            MaterialColors.getColorStateListOrNull(view.context, com.google.android.material.R.attr.colorSurfaceContainerLow)
++        view.context.withStyledAttributes(
++            attrs = intArrayOf(com.google.android.material.R.attr.backgroundTint),
++            defStyleAttr = com.google.android.material.R.attr.bottomSheetStyle,
++        ) {
++            defaultBackgroundColor = getColorStateList(0)
++        }
 +        updateBackgroundColor(currentBackgroundColor)
 +    }
 +
@@ -99,10 +103,10 @@ index df661890731f6f00c0d776805af7bafca80451d7..466681c4ef140038997784539de966d8
          if (defaultBackgroundColor == null) {
              defaultBackgroundColor = background.fillColor
 diff --git a/android/src/main/java/com/swmansion/rnscreens/core/modals/sheet/dialog/SheetContainer.kt b/android/src/main/java/com/swmansion/rnscreens/core/modals/sheet/dialog/SheetContainer.kt
-index 69090edce41aa7dd9a2f37f22241f209535cdf02..b12ac4284d0560cdf844ef528d1a54c66120397d 100644
+index 69090edce41aa7dd9a2f37f22241f209535cdf02..6d9de3e68f2d60d24bdba7212e224341f24e3284 100644
 --- a/android/src/main/java/com/swmansion/rnscreens/core/modals/sheet/dialog/SheetContainer.kt
 +++ b/android/src/main/java/com/swmansion/rnscreens/core/modals/sheet/dialog/SheetContainer.kt
-@@ -2,10 +2,12 @@ package com.swmansion.rnscreens.core.modals.sheet.dialog
+@@ -2,6 +2,7 @@ package com.swmansion.rnscreens.core.modals.sheet.dialog
  
  import android.annotation.SuppressLint
  import android.content.Context
@@ -110,12 +114,7 @@ index 69090edce41aa7dd9a2f37f22241f209535cdf02..b12ac4284d0560cdf844ef528d1a54c6
  import android.view.View
  import android.widget.LinearLayout
  import androidx.coordinatorlayout.widget.CoordinatorLayout
- import com.google.android.material.bottomsheet.BottomSheetDragHandleView
-+import com.google.android.material.color.MaterialColors
- 
- @SuppressLint("ViewConstructor")
- class SheetContainer(
-@@ -24,6 +26,8 @@ class SheetContainer(
+@@ -24,6 +25,8 @@ class SheetContainer(
  
      internal var bottomSheetView: View? = null
  
@@ -124,7 +123,7 @@ index 69090edce41aa7dd9a2f37f22241f209535cdf02..b12ac4284d0560cdf844ef528d1a54c6
      private val sheetCoordinator: CoordinatorLayout?
          get() = bottomSheetView?.parent as? CoordinatorLayout
  
-@@ -43,6 +47,22 @@ class SheetContainer(
+@@ -43,6 +46,21 @@ class SheetContainer(
          addView(contentView)
      }
  
@@ -140,8 +139,7 @@ index 69090edce41aa7dd9a2f37f22241f209535cdf02..b12ac4284d0560cdf844ef528d1a54c6
 +    }
 +
 +    private fun updateGrabberColor() {
-+        grabberView.imageTintList =
-+            MaterialColors.getColorStateListOrNull(context, com.google.android.material.R.attr.colorOnSurfaceVariant)
++        grabberView.imageTintList = BottomSheetDragHandleView(context).imageTintList
 +    }
 +
      internal fun setGrabberVisible(visible: Boolean) {
