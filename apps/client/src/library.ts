@@ -5,7 +5,6 @@ import { PageScroll } from '#src/kit/page-scroll.ts';
 import { Header, Stack, StackScreen } from '#src/kit/stack.ts';
 import { Tab, Tabs } from '#src/kit/tabs.ts';
 import { Navigator, NavigatorMessage } from '#src/navigator.ts';
-import { PageScreens } from '#src/page-screens.ts';
 import { AppRoute } from '#src/routes.ts';
 
 const tabs = [
@@ -50,8 +49,7 @@ export const Library = Native.component({
                     onPress: NavigatorMessage.OpenedRoute({ route: AppRoute.Account() }),
                   },
                 })
-              ),
-              PageScreens(h, navigator.tabs.stacks[name])
+              )
             )
           )
         )

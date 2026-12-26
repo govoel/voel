@@ -8,7 +8,6 @@ import { Header, Stack, StackScreen } from '#src/kit/stack.ts';
 import { Text } from '#src/kit/text.ts';
 import { Library } from '#src/library.ts';
 import { Navigator, NavigatorMessage } from '#src/navigator.ts';
-import { PageScreens } from '#src/page-screens.ts';
 import { AppRoute } from '#src/routes.ts';
 
 const AppNoDeps = Native.component({
@@ -34,7 +33,11 @@ const AppNoDeps = Native.component({
           .children(route._tag)
     );
 
-    const accountPageScreens = PageScreens(h, account.screens);
+    const accountPageScreens = Array.map(account.screens, ({ id, route, isClosing }) =>
+      StackScreen(h, { key: `${AppRoute.print(route)}#${id}`, isClosing })
+        .on('dismiss', NavigatorMessage.ClosedScreen({ id }))
+        .children(PageScroll(h), Header(h, { title: route._tag }))
+    );
 
     return h.view.style({ flex: 1 }).children(
       Match.value(h.props.os).pipe(
