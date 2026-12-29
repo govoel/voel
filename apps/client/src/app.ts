@@ -3,7 +3,7 @@ import { Array, Match, Schema } from 'effect';
 import { Component } from 'effect/ui';
 
 import { PageScroll } from '#src/kit/page-scroll.ts';
-import { BottomSheet, BottomSheetContent, Sheet } from '#src/kit/sheet.ts';
+import { BottomSheet, Sheet } from '#src/kit/sheet.ts';
 import { Header, Stack, StackScreen } from '#src/kit/stack.ts';
 import { Text } from '#src/kit/text.ts';
 import { Library } from '#src/library.ts';
@@ -50,7 +50,7 @@ const AppNoDeps = Native.component({
             BottomSheet(h)
               .prop('isOpen', account.isOpen)
               .on('nativeDismiss', NavigatorMessage.ClosedAccount())
-              .children(BottomSheetContent(h).children(accountLinks)),
+              .children(accountLinks),
           ],
           ios: () => [
             Library(h, {}),

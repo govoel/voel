@@ -15,20 +15,24 @@ export const Sheet = <Msg>(
 
 const fitToContents = -1;
 
-export const BottomSheet = <Msg>(h: Native.H<Msg>) =>
-  Sheet(h).props({ detents: [fitToContents], prefersGrabberVisible: true });
-
-const bottomSheetContent = Native.defineView(
-  () =>
-    new Native.ViewElement<never, never, Native.ViewEvents, 'bottomSheetContent'>(
-      'bottomSheetContent'
-    ),
+const bottomSheet = Native.defineView(
+  () => new Native.ViewElement<never, never, SheetEvents, 'bottomSheet'>('bottomSheet'),
   {
-    viewName: 'RNSSheetContentWrapper',
-    defaults: { position: 'absolute', top: 0, left: 0, right: 0 },
+    viewName: 'RNSSheetHost',
+    defaults: {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      detents: [fitToContents],
+      prefersGrabberVisible: true,
+    },
+    content: {
+      viewName: 'RNSSheetContentWrapper',
+      defaults: { position: 'absolute', top: 0, left: 0, right: 0 },
+    },
   }
 );
 
-export const BottomSheetContent = <Msg>(
+export const BottomSheet = <Msg>(
   _h: Native.H<Msg>
-): Native.ViewElement<Msg, never, Native.ViewEvents, 'bottomSheetContent'> => bottomSheetContent;
+): Native.ViewElement<Msg, never, SheetEvents, 'bottomSheet'> => bottomSheet;

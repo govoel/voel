@@ -10,6 +10,8 @@ const tabs = Locator.tag('tabs');
 
 const sheet = Locator.tag('sheet');
 
+const bottomSheet = Locator.tag('bottomSheet');
+
 const settingsLink = Locator.text('Settings');
 
 const settingsPage = (id: number) =>
@@ -67,11 +69,11 @@ it.layer(Layer.merge(TestHost.layer(), TestDevice.layer('android')), { buildPerT
       Effect.fnUntraced(function* () {
         const play = yield* Play.make(App, { os: 'android', initialRoute: AppRoute.Home() });
         yield* play.fire(header('Home'), 'toolbarMenuItemPress', { id: 'action' });
-        expect(play.root.get(sheet).props?.['isOpen']).toBe(true);
+        expect(play.root.get(bottomSheet).props?.['isOpen']).toBe(true);
         yield* play.fire(settingsLink, 'press');
-        expect(play.root.get(sheet).props?.['isOpen']).toBe(false);
+        expect(play.root.get(bottomSheet).props?.['isOpen']).toBe(false);
         yield* play.expect(header('Settings')).toExist();
-        yield* play.expect(header('Settings').pipe(Locator.inside(sheet))).toBeAbsent();
+        yield* play.expect(header('Settings').pipe(Locator.inside(bottomSheet))).toBeAbsent();
       })
     );
 
