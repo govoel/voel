@@ -8,11 +8,18 @@ import { Navigator, NavigatorMessage } from '#src/navigator.ts';
 import { AppRoute } from '#src/routes.ts';
 
 const tabs = [
-  { name: 'Home', icon: { ios: 'house', android: 'home' } },
-  { name: 'Books', icon: { ios: 'books.vertical', android: 'book_2' } },
-  { name: 'Shows', icon: { ios: 'tv', android: 'tv_gen' } },
-  { name: 'Movies', icon: { ios: 'film', android: 'movie' } },
-  { name: 'Search', icon: { ios: 'magnifyingglass', android: 'search' }, role: 'search' },
+  { name: 'Home', icon: { ios: 'house', android: { default: 'home', selected: 'home_fill1' } } },
+  {
+    name: 'Books',
+    icon: { ios: 'books.vertical', android: { default: 'book_2', selected: 'book_2_fill1' } },
+  },
+  { name: 'Shows', icon: { ios: 'tv', android: { default: 'tv_gen', selected: 'tv_gen_fill1' } } },
+  { name: 'Movies', icon: { ios: 'film', android: { default: 'movie', selected: 'movie_fill1' } } },
+  {
+    name: 'Search',
+    icon: { ios: 'magnifyingglass', android: { default: 'search', selected: 'search_fill1' } },
+    role: 'search',
+  },
 ] as const;
 
 export const Library = Native.component({

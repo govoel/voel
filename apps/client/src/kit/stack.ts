@@ -1,6 +1,7 @@
 import { Native } from '@effect/ui-native';
+import type { SFSymbol } from 'sf-symbols-typescript';
 
-import type { Icon } from '#src/kit/icon.ts';
+import type { AndroidSymbol } from '#src/kit/icon.ts';
 
 const fill = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
 
@@ -62,7 +63,7 @@ const Header = <Msg>(
     readonly title: string;
     readonly action?: {
       readonly title: string;
-      readonly icon: Pick<Icon, 'ios'> & Partial<Icon>;
+      readonly icon: { readonly ios: SFSymbol; readonly android?: AndroidSymbol };
       readonly onPress: Msg;
     };
   }

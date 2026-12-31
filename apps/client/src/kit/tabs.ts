@@ -1,6 +1,7 @@
 import { Native } from '@effect/ui-native';
+import type { SFSymbol } from 'sf-symbols-typescript';
 
-import type { Icon } from '#src/kit/icon.ts';
+import type { AndroidSymbol } from '#src/kit/icon.ts';
 import type { TabName } from '#src/navigator.ts';
 
 interface TabsEvents {
@@ -64,7 +65,14 @@ export const Tab = <Msg>(
     name,
     icon,
     role,
-  }: { readonly name: typeof TabName.Type; readonly icon: Icon; readonly role?: 'search' }
+  }: {
+    readonly name: typeof TabName.Type;
+    readonly icon: {
+      readonly ios: SFSymbol;
+      readonly android: { readonly default: AndroidSymbol; readonly selected: AndroidSymbol };
+    };
+    readonly role?: 'search';
+  }
 ): Native.ViewElement<Msg, never, Native.ViewEvents, 'tab'> =>
   tab.key(name).props({
     screenKey: name,
@@ -72,6 +80,6 @@ export const Tab = <Msg>(
     tabRole: role,
     automaticallyActivatesSearch: role === 'search',
     iconResourceName: icon.ios,
-    drawableIconResourceName: `symbol_${icon.android}`,
-    selectedDrawableIconResourceName: `symbol_${icon.android}_fill1`,
+    drawableIconResourceName: `symbol_${icon.android.default}`,
+    selectedDrawableIconResourceName: `symbol_${icon.android.selected}`,
   });
