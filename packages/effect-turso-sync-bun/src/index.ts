@@ -1,6 +1,7 @@
 import type { StatementPromise } from '@tursodatabase/database-common';
 import { Database } from '@tursodatabase/sync';
 import {
+  Array,
   Context,
   Duration,
   Effect,
@@ -43,6 +44,20 @@ const mapConnectionError = (cause: unknown) => {
     ),
   });
 };
+
+// Turso stores other objects as text, and given only `undefined`, a cached statement keeps its last value.
+const toBindParams = (params: ReadonlyArray<unknown>) =>
+  Array.map(params, (param) => {
+    if (param === void 0) {
+      return null;
+    }
+
+    if (Predicate.isObjectKeyword(param) && !Predicate.isUint8Array(param)) {
+      throw new TypeError(`Unsupported SQL parameter: ${Object.prototype.toString.call(param)}`);
+    }
+
+    return param;
+  });
 
 export class TursoSyncClient extends CoreTursoSyncClient {
   public static readonly make = Effect.fnUntraced(function* <R2 = never>({
@@ -150,7 +165,7 @@ export class TursoSyncClient extends CoreTursoSyncClient {
             try: async () => {
               statement.raw(false);
 
-              return statement.all(...params);
+              return statement.all(toBindParams(params));
             },
             catch: (cause) =>
               SqlError.SqlError.make({
@@ -171,10 +186,10 @@ export class TursoSyncClient extends CoreTursoSyncClient {
               if (statement.columns().length > 0) {
                 statement.raw(false);
 
-                return statement.all(...params);
+                return statement.all(toBindParams(params));
               }
 
-              return statement.run(...params);
+              return statement.run(toBindParams(params));
             },
             catch: (cause) =>
               SqlError.SqlError.make({
@@ -206,7 +221,7 @@ export class TursoSyncClient extends CoreTursoSyncClient {
             try: async () => {
               statement.raw(true);
 
-              return statement.all(...params);
+              return statement.all(toBindParams(params));
             },
             catch: (cause) =>
               SqlError.SqlError.make({
