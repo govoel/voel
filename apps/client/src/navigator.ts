@@ -2,6 +2,7 @@ import { Linking } from '@effect/ui-native/kit';
 import { Array, Match, Option, Record, Schema } from 'effect';
 import { Component, UiSchema, UiStruct } from 'effect/ui';
 
+import { Os } from '#src/os.ts';
 import { AccountPageRoute, AppRoute, TabPageRoute, linkedRoute } from '#src/routes.ts';
 
 export const TabName = Schema.Literals(['Home', 'Books', 'Shows', 'Movies', 'Search']);
@@ -28,7 +29,7 @@ class Navigation extends Schema.Struct({
 
 const openRoute = (
   navigation: typeof Navigation.Type,
-  { route, os }: { readonly route: typeof AppRoute.Type; readonly os: 'android' | 'ios' }
+  { route, os }: { readonly route: typeof AppRoute.Type; readonly os: typeof Os.Type }
 ) => {
   const { tabs, account, nextScreenId } = navigation;
   const closing = Array.map(account.screens, (screen) => ({ ...screen, isClosing: true }));
@@ -41,7 +42,9 @@ const openRoute = (
     })),
     Match.tag('Account', () => ({ ...navigation, account: { isOpen: true, screens: closing } })),
     Match.tag('Profile', 'Servers', 'Settings', (page) => {
-      const isOpen = os === 'ios';
+      const isOpen = Match.value(os).pipe(
+        Match.literalsExhaustive({ android: () => false, ios: () => true })
+      );
 
       const isAlreadyOpen = Array.some(
         account.screens,
@@ -65,7 +68,7 @@ const openRoute = (
 
 export const Navigator = Component.define({
   name: 'Navigator',
-  props: Schema.Struct({ os: Schema.Literals(['android', 'ios']), initialRoute: AppRoute }),
+  props: Schema.Struct({ os: Os, initialRoute: AppRoute }),
   model: Navigation,
   message: NavigatorMessage,
   shares: {

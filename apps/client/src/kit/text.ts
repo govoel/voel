@@ -1,21 +1,13 @@
 import { Native } from '@effect/ui-native';
-import { PlatformColor } from '@effect/ui-native/kit';
-
-const labelColor = PlatformColor.make({ ios: 'label' });
 
 const label = Native.defineView(
   () => new Native.Element<never, never, Pick<Native.ViewEvents, 'press'>, 'label'>('label'),
   {
-    viewName: (_node, { os }) =>
-      os === 'android' ? 'ViewManagerAdapter_ExpoUI_HostView' : 'RCTText',
-    defaults: ({ os, color }) =>
-      os === 'android'
-        ? { matchContentsVertical: true }
-        : { fontSize: 17, color: color(labelColor), accessible: true, ellipsizeMode: 'tail' },
+    viewName: 'ViewManagerAdapter_ExpoUI_HostView',
+    defaults: { matchContentsVertical: true },
     content: {
-      viewName: (_node, { os }) =>
-        os === 'android' ? 'ViewManagerAdapter_ExpoUI_TextView' : 'RCTRawText',
-      defaults: ({ os }) => (os === 'android' ? { typography: 'bodyLarge' } : {}),
+      viewName: 'ViewManagerAdapter_ExpoUI_TextView',
+      defaults: { typography: 'bodyLarge' },
     },
     props: {
       text: ({ inner }, value, host) => {

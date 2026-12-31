@@ -1,6 +1,8 @@
 import { Native } from '@effect/ui-native';
+import { Match } from 'effect';
 import type { SFSymbol } from 'sf-symbols-typescript';
 
+import { definePlatformView } from '#src/kit/define-platform-view.ts';
 import type { AndroidSymbol } from '#src/kit/icon.ts';
 
 const fill = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
@@ -27,14 +29,22 @@ interface HeaderEvents {
   readonly toolbarMenuItemPress: { readonly id: string };
 }
 
-const header = Native.defineView(
+const header = definePlatformView(
   () => new Native.ViewElement<never, never, HeaderEvents, 'header'>('header'),
-  {
-    viewName: (_node, { os }) =>
-      os === 'android' ? 'RNSStackHeaderConfigAndroid' : 'RNSStackHeaderConfigIOS',
-    defaults: ({ os }) => (os === 'android' ? fill : { position: 'absolute', top: 0, left: 0 }),
-    children: ({ os }) => os !== 'android',
-  }
+  (os) =>
+    Match.value(os).pipe(
+      Match.literalsExhaustive({
+        android: () => ({
+          viewName: 'RNSStackHeaderConfigAndroid',
+          defaults: fill,
+          children: false,
+        }),
+        ios: () => ({
+          viewName: 'RNSStackHeaderConfigIOS',
+          defaults: { position: 'absolute', top: 0, left: 0 },
+        }),
+      })
+    )
 );
 
 interface HeaderItemEvents {
@@ -63,7 +73,7 @@ const Header = <Msg>(
     readonly title: string;
     readonly action?: {
       readonly title: string;
-      readonly icon: { readonly ios: SFSymbol; readonly android?: AndroidSymbol };
+      readonly icon: { readonly ios: SFSymbol; readonly android: AndroidSymbol };
       readonly onPress: Msg;
     };
   }

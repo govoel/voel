@@ -8,11 +8,12 @@ import { Stack, StackScreen } from '#src/kit/stack.ts';
 import { Text } from '#src/kit/text.ts';
 import { Library } from '#src/library.ts';
 import { Navigator, NavigatorMessage } from '#src/navigator.ts';
+import { Os } from '#src/os.ts';
 import { AppRoute } from '#src/routes.ts';
 
 const AppNoDeps = Native.component({
   name: 'App',
-  props: Schema.Struct({ os: Schema.Literals(['android', 'ios']), initialRoute: AppRoute }),
+  props: Schema.Struct({ os: Os, initialRoute: AppRoute }),
   model: Schema.Null,
   message: NavigatorMessage,
   reads: { navigator: Navigator },
@@ -28,7 +29,7 @@ const AppNoDeps = Native.component({
         Text(h, { text: route._tag })
           .key(route._tag)
           .style({ margin: 16 })
-          .prop('accessibilityRole', 'button')
+          .props({ accessible: true, accessibilityLabel: route._tag, accessibilityRole: 'button' })
           .on('press', NavigatorMessage.OpenedRoute({ route }))
     );
 
@@ -65,14 +66,7 @@ const AppNoDeps = Native.component({
               Stack(h).children(
                 StackScreen(h, {
                   key: 'Account',
-                  header: {
-                    title: 'Account',
-                    action: {
-                      title: 'Close',
-                      icon: { ios: 'xmark' },
-                      onPress: NavigatorMessage.ClosedAccount(),
-                    },
-                  },
+                  header: { title: 'Account' },
                 }).children(PageScroll(h).children(accountLinks)),
                 accountPageScreens
               )

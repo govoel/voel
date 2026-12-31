@@ -1,6 +1,8 @@
 import { Native } from '@effect/ui-native';
+import { Match } from 'effect';
 import type { SFSymbol } from 'sf-symbols-typescript';
 
+import { definePlatformView } from '#src/kit/define-platform-view.ts';
 import type { AndroidSymbol } from '#src/kit/icon.ts';
 import type { TabName } from '#src/navigator.ts';
 
@@ -11,12 +13,17 @@ interface TabsEvents {
   };
 }
 
-const tabs = Native.defineView(
+const tabsDefaults = { flex: 1, rejectStaleNavStateUpdates: true };
+
+const tabs = definePlatformView(
   () => new Native.ViewElement<never, never, TabsEvents, 'tabs'>('tabs'),
-  {
-    viewName: (_node, { os }) => (os === 'android' ? 'RNSTabsHostAndroid' : 'RNSTabsHostIOS'),
-    defaults: { flex: 1, rejectStaleNavStateUpdates: true },
-  }
+  (os) =>
+    Match.value(os).pipe(
+      Match.literalsExhaustive({
+        android: () => ({ viewName: 'RNSTabsHostAndroid', defaults: tabsDefaults }),
+        ios: () => ({ viewName: 'RNSTabsHostIOS', defaults: tabsDefaults }),
+      })
+    )
 );
 
 export const Tabs = <Msg>(
@@ -43,20 +50,23 @@ export const Tabs = <Msg>(
     );
 };
 
-const tab = Native.defineView(
+const fill = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
+
+const tab = definePlatformView(
   () => new Native.ViewElement<never, never, Native.ViewEvents, 'tab'>('tab'),
-  {
-    viewName: (_node, { os }) => (os === 'android' ? 'RNSTabsScreenAndroid' : 'RNSTabsScreenIOS'),
-    defaults: {
-      position: 'absolute',
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: 0,
-      isTitleUndefined: false,
-      standardAppearance: { tabBarItemLabelVisibilityMode: 'labeled' },
-    },
-  }
+  (os) =>
+    Match.value(os).pipe(
+      Match.literalsExhaustive({
+        android: () => ({
+          viewName: 'RNSTabsScreenAndroid',
+          defaults: { ...fill, standardAppearance: { tabBarItemLabelVisibilityMode: 'labeled' } },
+        }),
+        ios: () => ({
+          viewName: 'RNSTabsScreenIOS',
+          defaults: { ...fill, isTitleUndefined: false },
+        }),
+      })
+    )
 );
 
 export const Tab = <Msg>(
