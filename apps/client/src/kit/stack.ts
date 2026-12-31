@@ -128,8 +128,7 @@ export const StackScreen = <Msg>(
     .props({ screenKey: key, activityMode: isClosing ? 'detached' : 'attached' });
 
   // Android needs the header to be the last child, and iOS the scroll view to be the first.
-  const withHeader =
-    bar === void 0 ? screen : screen.forward((built) => built.children(Header(h, bar)));
-
-  return onDismiss === void 0 ? withHeader : withHeader.on('dismiss', onDismiss);
+  return screen
+    .on('dismiss', () => onDismiss)
+    .forward((built) => built.children(bar !== void 0 && Header(h, bar)));
 };

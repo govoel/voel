@@ -1,4 +1,5 @@
 import { Native } from '@effect/ui-native';
+import { Match } from 'effect';
 
 interface SheetEvents {
   readonly nativeDismiss: Readonly<Record<string, never>>;
@@ -41,8 +42,9 @@ export const Sheet = <Msg>(
     readonly onDismiss: NoInfer<Msg>;
   }
 ) => {
-  const sheet: Native.ViewElement<Msg, never, SheetEvents, 'sheet' | 'contentSheet'> =
-    size === 'full' ? fullSheet : contentSheet;
+  const sheet: Native.ViewElement<Msg, never, SheetEvents, 'sheet' | 'contentSheet'> = Match.value(
+    size
+  ).pipe(Match.literalsExhaustive({ full: () => fullSheet, content: () => contentSheet }));
 
   return sheet.prop('isOpen', isOpen).on('nativeDismiss', onDismiss);
 };
