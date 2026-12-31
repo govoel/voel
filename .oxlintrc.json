@@ -20,6 +20,7 @@
     "effecttsgo/async-function": "off",
     "effecttsgo/missed-pipeable-opportunity": "off",
     "effecttsgo/missing-pipeable-signature": "off",
+    "effecttsgo/no-static-layer-on-service": "off",
 
     "eslint/no-restricted-properties": [
       "error",

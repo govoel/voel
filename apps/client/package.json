@@ -16,25 +16,25 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@effect/ui-native": "4.2.1",
+    "@effect/ui-native": "4.2.3",
     "@expo/ui": "59.0.6",
-    "effect": "4.2.1",
-    "expo": "59.0.6",
-    "expo-dev-client": "59.0.3",
+    "effect": "4.2.3",
+    "expo": "59.0.7",
+    "expo-dev-client": "59.0.4",
     "react": "19.3.0",
     "react-native": "0.89.1",
     "react-native-screens": "5.0.0-beta.2"
   },
   "devDependencies": {
-    "@effect/platform-node-shared": "4.2.1",
-    "@effect/vitest": "4.2.1",
+    "@effect/platform-node-shared": "4.2.3",
+    "@effect/vitest": "4.2.3",
     "@repo/tsconfig": "workspace:*",
-    "bun-types": "1.4.5",
-    "flow-remove-types": "2.350.0",
+    "bun-types": "1.5.0",
+    "flow-remove-types": "2.354.0",
     "sf-symbols-typescript": "2.2.0",
     "sucrase": "3.35.1",
-    "typescript": "7.0.2",
-    "vite": "8.4.0",
+    "typescript": "7.1.2",
+    "vite": "8.4.6",
     "vitest": "5.1.2"
   },
   "expo": {
