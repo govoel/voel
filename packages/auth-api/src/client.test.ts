@@ -135,17 +135,6 @@ describe('auth client integration', () => {
       run: (client) => client.listSessions,
     },
     {
-      name: 'the admin profile preflight',
-      path: '/admin/get-user',
-      run: (client) =>
-        client.admin.updateUser({
-          userId,
-          username: 'renamed',
-          name: 'Renamed',
-          email: user.email,
-        }),
-    },
-    {
       name: 'the admin profile write',
       path: '/admin/update-user',
       run: (client) =>
@@ -168,7 +157,6 @@ describe('auth client integration', () => {
         const services = yield* Effect.context();
         const runPromise = Effect.runPromiseWith(services);
         const started = yield* Deferred.make<Request>();
-        const requests: Array<Request> = [];
 
         const fetch = spyOn(globalThis, 'fetch').mockImplementation(
           Object.assign(
@@ -178,12 +166,8 @@ describe('auth client integration', () => {
                   ? new Request(input, init)
                   : new Request(String(input), init);
 
-              requests.push(request);
-
               if (new URL(request.url).pathname !== `/api/auth${path}`) {
-                return Response.json(
-                  new URL(request.url).pathname === '/api/auth/admin/get-user' ? user : null
-                );
+                return Response.json(null);
               }
 
               const pending = runPromise(Effect.never, { signal: request.signal });
@@ -213,15 +197,6 @@ describe('auth client integration', () => {
         expect(request.signal.aborted).toBe(true);
         expect(Exit.hasInterrupts(exit)).toBe(true);
         expect(Exit.findErrorOption(exit)).toEqual(Option.none());
-
-        if (path === '/admin/get-user') {
-          expect(
-            Array.some(
-              requests,
-              (item) => new URL(item.url).pathname === '/api/auth/admin/update-user'
-            )
-          ).toBe(false);
-        }
       }).pipe(Effect.scoped, Effect.runPromise);
     });
   }

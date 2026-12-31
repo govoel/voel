@@ -185,6 +185,10 @@ const makeScheduleReader = (sourceCode: SourceCode, names: EffectModuleNames) =>
 
     const [self, ...rest] = args;
 
+    if (self === void 0) {
+      return 'unknown';
+    }
+
     if (member === 'max') {
       return boundWhileAllRecur(elementBounds(self));
     }

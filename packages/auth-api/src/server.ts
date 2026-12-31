@@ -16,8 +16,6 @@ import {
   InvalidAuthResponseError,
 } from '#src/shared.ts';
 
-export type { TestHelpers } from 'better-auth/plugins';
-
 const createServerAuthClient = (config: {
   secret: NonNullable<BetterAuthOptions['secret']>;
   database: {

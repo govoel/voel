@@ -102,19 +102,6 @@
           "unusedDisableDirectives": "deny"
         }
       }
-    },
-    "oxfmt": {
-      "initialization_options": {
-        "settings": {
-          "configPath": null,
-          "flags": {},
-          "fmt.configPath": null,
-          "fmt.experimental": true,
-          "run": "onSave",
-          "typeAware": true,
-          "unusedDisableDirectives": "deny"
-        }
-      }
     }
   }
 }

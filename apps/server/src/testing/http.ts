@@ -1,18 +1,11 @@
-import { Effect, Predicate } from 'effect';
+import { Effect } from 'effect';
 import { Headers as EffectHeaders } from 'effect/http';
 import { HttpApiMiddleware } from 'effect/http-api';
 
 import { AuthServerClient } from '@repo/auth-api/server.ts';
-import type { TestHelpers } from '@repo/auth-api/server.ts';
 import { AuthMiddleware } from '@repo/spec-api/domains/auth/http.ts';
 
 import { AuthDatabase } from '#src/domains/auth/database/index.ts';
-
-const isTestHelpers = (value: unknown): value is TestHelpers =>
-  Predicate.hasProperty(value, 'createUser') &&
-  Predicate.hasProperty(value, 'saveUser') &&
-  Predicate.hasProperty(value, 'deleteUser') &&
-  Predicate.hasProperty(value, 'getAuthHeaders');
 
 export const makeAuthedClient = Effect.fnUntraced(function* (user: {
   readonly username: string;
@@ -22,13 +15,7 @@ export const makeAuthedClient = Effect.fnUntraced(function* (user: {
 }) {
   const auth = yield* AuthServerClient;
   const database = yield* AuthDatabase;
-  const context = yield* auth.$context;
-
-  if (!('test' in context) || !isTestHelpers(context.test)) {
-    return yield* Effect.die(new Error('Auth test helpers are unavailable'));
-  }
-
-  const { test } = context;
+  const { test } = yield* auth.$context;
 
   const savedUser = yield* Effect.promise(async () =>
     test.saveUser(

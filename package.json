@@ -7,9 +7,9 @@
     "packages/*"
   ],
   "scripts": {
-    "lint": "oxlint . --ignore-pattern .repos/** --type-aware --type-check --deny-warnings",
-    "lint:fix": "oxlint . --ignore-pattern .repos/** --fix --type-aware --type-check --deny-warnings",
-    "test": "node --test .oxlint/rules/*.test.mts",
+    "lint": "oxlint",
+    "lint:fix": "oxlint --fix",
+    "test": "bun test --preload ./.oxlint/preload.mts ./.oxlint/rules/*.test.mts",
     "format": "oxfmt && oxlint --config .oxlint.sql.json --fix .",
     "format:check": "oxfmt --check && oxlint --config .oxlint.sql.json",
     "build": "turbo run build",
@@ -24,7 +24,6 @@
     "bun-types": "1.5.0",
     "effect": "4.2.3",
     "eslint-plugin-sql": "3.4.1",
-    "eslint-plugin-turbo": "2.11.19",
     "opensrc": "0.7.3",
     "oxfmt": "0.85.0",
     "oxlint": "1.100.0",

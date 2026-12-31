@@ -1,17 +1,7 @@
 import type { BetterAuthClientOptions, BetterAuthClientPlugin } from 'better-auth/client';
 import { createAuthClient as createBetterAuthClient } from 'better-auth/client';
 import { adminClient, inferAdditionalFields, usernameClient } from 'better-auth/client/plugins';
-import {
-  Context,
-  Effect,
-  Option,
-  Predicate,
-  Queue,
-  Schema,
-  Stream,
-  String,
-  SubscriptionRef,
-} from 'effect';
+import { Context, Effect, Option, Queue, Schema, Stream, SubscriptionRef } from 'effect';
 import { AsyncResult } from 'effect/reactivity';
 
 import * as AuthClientSchema from '#src/auth-client-schema.ts';
@@ -189,30 +179,8 @@ export class AuthClient extends Context.Service<AuthClient>()('@repo/auth-api/cl
 
         updateUser: AuthClientSchema.request({
           Request: AuthAdminUpdateUserInput,
-          execute: async ({ request: { userId, username, ...data }, signal }) => {
-            const current = await client.admin.getUser({ query: { id: userId } }, { signal });
-            signal.throwIfAborted();
-
-            if (current.error !== null) {
-              return current;
-            }
-
-            // Better Auth checks username ownership against the acting admin, not the target,
-            // so resending the target's current username fails as already taken.
-            return client.admin.updateUser(
-              {
-                userId,
-                data: {
-                  ...data,
-                  ...(Predicate.hasProperty(current.data, 'username') &&
-                  current.data.username === String.toLowerCase(username)
-                    ? {}
-                    : { username }),
-                },
-              },
-              { signal }
-            );
-          },
+          execute: async ({ request: { userId, ...data }, signal }) =>
+            client.admin.updateUser({ userId, data }, { signal }),
           Result: AuthAdminUserDetails,
         }),
 

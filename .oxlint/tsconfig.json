@@ -1,0 +1,4 @@
+{
+  "extends": "../packages/tsconfig/effect.json",
+  "include": ["**/*.mts"]
+}

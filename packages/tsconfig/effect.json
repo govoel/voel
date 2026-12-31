@@ -32,6 +32,7 @@
           "effect/schema/VariantSchema",
           "effect/sql"
         ],
+        "barrelImportPackages": ["effect"],
         "keyPatterns": [
           {
             "target": "service",
