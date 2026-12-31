@@ -1,16 +1,7 @@
 import { describe, expect, it, spyOn } from 'bun:test';
 
-import {
-  Array,
-  DateTime,
-  Deferred,
-  Effect,
-  Exit,
-  Fiber,
-  Option,
-  String as Str,
-  pipe,
-} from 'effect';
+import { Array, DateTime, Deferred, Effect, Fiber, Option, String as Str, pipe } from 'effect';
+import { Assert } from 'effect/testing';
 
 import { AuthClient, createAuthClient } from '#src/client.ts';
 import { AuthUser } from '#src/shared.ts';
@@ -195,8 +186,7 @@ describe('auth client integration', () => {
         yield* Fiber.interrupt(fiber);
         const exit = yield* Fiber.await(fiber);
         expect(request.signal.aborted).toBe(true);
-        expect(Exit.hasInterrupts(exit)).toBe(true);
-        expect(Exit.findErrorOption(exit)).toEqual(Option.none());
+        Assert.hasInterruptsOnly(exit);
       }).pipe(Effect.scoped, Effect.runPromise);
     });
   }
@@ -267,7 +257,7 @@ describe('auth client integration', () => {
       const { client, requests } = yield* withResponse({});
       const input = { name: 'Reader', role: 'admin' };
       const updateError = yield* client.updateUser(input).pipe(Effect.flip);
-      expect(updateError.reason._tag).toBe('InvalidAuthInputError');
+      Assert.hasTag(updateError.reason, 'InvalidAuthInputError');
       expect(
         Array.filter(requests, (request) => !pipe(request.url, Str.endsWith('/get-session')))
       ).toEqual([]);

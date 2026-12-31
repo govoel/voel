@@ -4,6 +4,7 @@ import { StoragePluginSettingsInput } from '@govoel/plugins/storage';
 import { Effect, Layer, Schema } from 'effect';
 import { HttpApiTest } from 'effect/http-api';
 import { Reactivity } from 'effect/reactivity';
+import { Assert } from 'effect/testing';
 
 import { Api } from '@repo/spec-api';
 import { Library } from '@repo/spec-api/domains/library/schema.ts';
@@ -118,24 +119,25 @@ it.layer(testLayer)('HTTP test helpers', (iit) => {
 
       expect(users).toHaveLength(1);
       const [user] = users;
-      expect(user?.id).toBeTypeOf('string');
-      expect(user?.name).toBe('Utils Library Admin');
-      expect(user?.email).toBe('utils_library_admin@example.test');
-      expect(user?.username).toBe('utils_library_admin');
-      expect(user?.role).toBe('admin');
+      Assert.isString(user?.id);
+      expect(user.name).toBe('Utils Library Admin');
+      expect(user.email).toBe('utils_library_admin@example.test');
+      expect(user.username).toBe('utils_library_admin');
+      expect(user.role).toBe('admin');
 
       const sessions = yield* Effect.suspend(() =>
         AuthSessionRow.decodeUnknownArray(
           database
             .prepare('select "id", "token", "userId" from "session" where "userId" = ?')
-            .all([user?.id ?? ''])
+            .all([user.id])
         )
       );
 
       expect(sessions).toHaveLength(1);
-      expect(sessions[0]?.id).toBeTypeOf('string');
-      expect(sessions[0]?.token).toBeTypeOf('string');
-      expect(sessions[0]?.userId).toBe(user?.id);
+      const [session] = sessions;
+      Assert.isString(session?.id);
+      Assert.isString(session.token);
+      expect(session.userId).toBe(user.id);
     })
   );
 

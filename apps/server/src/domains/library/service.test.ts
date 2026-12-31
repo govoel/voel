@@ -3,9 +3,10 @@ import {
   StoragePluginSettingsInput,
   StoragePluginSettingsPersisted,
 } from '@govoel/plugins/storage';
-import { Array, Effect, Exit, Fiber, Latch, Layer, Match, Option } from 'effect';
+import { Array, Effect, Fiber, Latch, Layer, Match, Option } from 'effect';
 import { Reactivity } from 'effect/reactivity';
 import { SqlClient, Statement } from 'effect/sql';
+import { Assert } from 'effect/testing';
 
 import { Library } from '@repo/spec-api/domains/library/schema.ts';
 
@@ -194,7 +195,7 @@ it.layer(testLayer)('library service without transport', (iit) => {
           'delete',
           Effect.fnUntraced(function* () {
             const error = yield* repository.getById(target.library).pipe(Effect.flip);
-            expect(error._tag).toBe('LibraryNotFoundError');
+            Assert.hasTag(error, 'LibraryNotFoundError');
           })
         ),
         Match.when(
@@ -271,7 +272,7 @@ it.layer(testLayer)('library service without transport', (iit) => {
         yield* release.open;
         yield* Fiber.join(interrupting);
         const requestExit = yield* Fiber.await(request);
-        expect(Exit.hasInterrupts(requestExit)).toBe(true);
+        Assert.hasInterrupts(requestExit);
         yield* drainScheduler;
         const activeStorage = yield* activeStorageFor(target.library);
         expect(activeStorage).toEqual(boundary === 'commit' ? [] : target.storage);

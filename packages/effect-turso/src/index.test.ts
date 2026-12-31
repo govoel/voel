@@ -11,14 +11,13 @@ import {
   Fiber,
   FileSystem,
   Layer,
-  Option,
-  Predicate,
   Schema,
   Stream,
 } from 'effect';
 import { HttpServerRequest, HttpServerResponse } from 'effect/http';
 import { Reactivity } from 'effect/reactivity';
 import { SqlClient, SqlError } from 'effect/sql';
+import { Assert } from 'effect/testing';
 
 import { TursoClient, TursoConfigError } from '#src/index.ts';
 
@@ -72,7 +71,7 @@ describe('TursoClient', () => {
       );
 
       for (const error of errors) {
-        expect(error).toBeInstanceOf(TursoConfigError);
+        Assert.instanceOf(error, TursoConfigError);
       }
     }, Effect.provide(TestLayer))
   );
@@ -641,13 +640,8 @@ describe('TursoClient', () => {
           ('a')
       `);
 
-      expect(SqlError.isSqlError(error)).toBe(true);
-      expect(error.reason._tag).toBe('UniqueViolation');
-
-      if (!Predicate.isTagged(error.reason, 'UniqueViolation')) {
-        return;
-      }
-
+      Assert.isTrue(SqlError.isSqlError(error));
+      Assert.hasTag(error.reason, 'UniqueViolation');
       expect(error.reason.constraint).toBe('test.name');
       expect(error.reason.isRetryable).toBe(false);
     }, Effect.provide(TestLayer))
@@ -669,8 +663,8 @@ describe('TursoClient', () => {
           (1, null)
       `);
 
-      expect(SqlError.isSqlError(error)).toBe(true);
-      expect(error.reason._tag).toBe('ConstraintError');
+      Assert.isTrue(SqlError.isSqlError(error));
+      Assert.hasTag(error.reason, 'ConstraintError');
     }, Effect.provide(TestLayer))
   );
 
@@ -681,8 +675,8 @@ describe('TursoClient', () => {
       const sql = yield* TursoClient.make({ filename: `${dir}/test.db` });
       // oxlint-disable-next-line sql/format -- malformed intentionally to exercise syntax errors
       const error = yield* Effect.flip(sql`SELEC 1`);
-      expect(SqlError.isSqlError(error)).toBe(true);
-      expect(error.reason._tag).toBe('SqlSyntaxError');
+      Assert.isTrue(SqlError.isSqlError(error));
+      Assert.hasTag(error.reason, 'SqlSyntaxError');
     }, Effect.provide(TestLayer))
   );
 
@@ -700,26 +694,16 @@ describe('TursoClient', () => {
         Effect.exit(contender.withTransaction(Effect.void))
       );
 
-      expect(Exit.isFailure(exit)).toBe(true);
-
-      if (!Exit.isFailure(exit)) {
-        return;
-      }
-
-      expect(
-        Cause.hasDies(exit.cause),
+      Assert.isExitFailure(exit);
+      Assert.isFalse(
+        Exit.hasDies(exit),
         `expected a typed failure but the cause contains a defect:\n${Cause.pretty(exit.cause)}`
-      ).toBe(false);
+      );
       const errorOption = Cause.findErrorOption(exit.cause);
-      expect(Option.isSome(errorOption)).toBe(true);
-      const error = Option.getOrThrow(errorOption);
-      expect(SqlError.isSqlError(error)).toBe(true);
-      expect(error.reason._tag).toBe('LockTimeoutError');
-
-      if (!Predicate.isTagged(error.reason, 'LockTimeoutError')) {
-        return;
-      }
-
+      Assert.isSome(errorOption);
+      const error = errorOption.value;
+      Assert.isTrue(SqlError.isSqlError(error));
+      Assert.hasTag(error.reason, 'LockTimeoutError');
       expect(error.reason.isRetryable).toBe(true);
     }, Effect.provide(TestLayer))
   );
@@ -824,7 +808,7 @@ describe('TursoClient', () => {
         )
       );
 
-      expect(error).toBeInstanceOf(TursoConfigError);
+      Assert.instanceOf(error, TursoConfigError);
     }, Effect.provide(TestLayer))
   );
 
@@ -921,7 +905,7 @@ describe('TursoClient', () => {
               ('nope')
           `);
 
-          expect(SqlError.isSqlError(error)).toBe(true);
+          Assert.isTrue(SqlError.isSqlError(error));
         })
       );
     }, Effect.provide(TestLayer))
@@ -988,7 +972,7 @@ describe('TursoClient', () => {
         ])
       );
 
-      expect(error.reason._tag).toBe('UniqueViolation');
+      Assert.hasTag(error.reason, 'UniqueViolation');
 
       const rows = yield* sql`
         select
@@ -1049,7 +1033,7 @@ describe('TursoClient', () => {
           ])
         );
 
-        expect(error.reason._tag).toBe('UniqueViolation');
+        Assert.hasTag(error.reason, 'UniqueViolation');
       }).pipe(sql.withTransaction);
 
       const rows = yield* sql`
@@ -1088,7 +1072,7 @@ describe('TursoClient', () => {
           { concurrency: 1 }
         );
 
-        expect(Array.every(errors, SqlError.isSqlError)).toBe(true);
+        Assert.allSatisfy(errors, SqlError.isSqlError);
       }
     }, Effect.provide(TestLayer))
   );

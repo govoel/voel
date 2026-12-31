@@ -1,7 +1,8 @@
 import { BunFileSystem } from '@effect/platform-bun';
 import { expect, it } from '@effect/vitest';
-import { Context, Effect, Exit, FileSystem, Layer, Option, Predicate } from 'effect';
+import { Context, Effect, FileSystem, Layer, Predicate } from 'effect';
 import { ChildProcessSpawner } from 'effect/process';
+import { Assert } from 'effect/testing';
 
 import { NpmPluginId, PluginLoadError } from '@repo/spec-api/domains/plugins/schema.ts';
 
@@ -104,7 +105,7 @@ it.effect(
           Layer.mock(ChildProcessSpawner.ChildProcessSpawner, {
             exitCode: Effect.fnUntraced(function* () {
               const serviceOptionResult = yield* Effect.serviceOption(PrivateService);
-              expect(serviceOptionResult).toEqual(Option.none());
+              Assert.isNone(serviceOptionResult);
 
               return ChildProcessSpawner.ExitCode(1);
             }),
@@ -116,9 +117,7 @@ it.effect(
         .get(NpmPluginId.make('npm:fixture'))
         .pipe(Effect.setContext(Context.empty()), Effect.exit);
 
-      expect(exit).toEqual(
-        Exit.fail(PluginLoadError.make({ message: 'Failed to install or load plugin' }))
-      );
+      Assert.exitFail(exit, PluginLoadError.make({ message: 'Failed to install or load plugin' }));
     },
     Effect.scoped,
     Effect.provide([BunFileSystem.layer, BunModuleResolverLayer])
@@ -173,8 +172,9 @@ it.effect(
 
       for (let attempt = 0; attempt < 2; attempt += 1) {
         const exit = yield* modules.get(NpmPluginId.make('npm:fixture')).pipe(Effect.exit);
-        expect(exit).toEqual(
-          Exit.fail(PluginLoadError.make({ message: 'Failed to install or load plugin' }))
+        Assert.exitFail(
+          exit,
+          PluginLoadError.make({ message: 'Failed to install or load plugin' })
         );
 
         for (const directory of directories) {
@@ -213,7 +213,7 @@ it.effect(
               directory: directories.at(-1),
             });
             const serviceOptionResult = yield* Effect.serviceOption(PrivateService);
-            expect(serviceOptionResult).toEqual(Option.none());
+            Assert.isNone(serviceOptionResult);
 
             if (resolutions === 1) {
               return yield* ModuleResolutionError.make({
@@ -252,8 +252,9 @@ it.effect(
 
       const pluginId = NpmPluginId.make('npm:fixture');
       const pluginValueExit = yield* modules.get(pluginId).pipe(Effect.exit);
-      expect(pluginValueExit).toEqual(
-        Exit.fail(PluginLoadError.make({ message: 'Failed to install or load plugin' }))
+      Assert.exitFail(
+        pluginValueExit,
+        PluginLoadError.make({ message: 'Failed to install or load plugin' })
       );
 
       for (const directory of directories) {
@@ -321,8 +322,9 @@ it.effect.each(['resolution', 'import'] as const)(
 
       for (let attempt = 0; attempt < 2; attempt += 1) {
         const exit = yield* modules.get(pluginId).pipe(Effect.exit);
-        expect(exit).toEqual(
-          Exit.fail(PluginLoadError.make({ message: 'Failed to install or load plugin' }))
+        Assert.exitFail(
+          exit,
+          PluginLoadError.make({ message: 'Failed to install or load plugin' })
         );
 
         for (const directory of directories) {

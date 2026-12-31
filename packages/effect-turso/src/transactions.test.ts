@@ -15,6 +15,7 @@ import {
 } from 'effect';
 import { Reactivity } from 'effect/reactivity';
 import { SqlError } from 'effect/sql';
+import { Assert } from 'effect/testing';
 import { vi } from 'vitest';
 
 import { TursoClient } from '#src/index.ts';
@@ -107,14 +108,11 @@ describe('TursoClient pooled transaction recovery', () => {
         )
         .pipe(Effect.exit);
 
-      expect(Exit.isFailure(failed)).toBe(true);
-
-      if (Exit.isFailure(failed)) {
-        expect(Cause.hasFails(failed.cause)).toBe(false);
-        expect(Cause.hasDies(failed.cause)).toBe(true);
-        expect(Cause.pretty(failed.cause)).toContain('Injected rollback failure');
-        expect(String.toLowerCase(Cause.pretty(failed.cause))).toContain('foreign key');
-      }
+      Assert.isExitFailure(failed);
+      Assert.isFalse(Exit.hasFails(failed));
+      Assert.hasDies(failed);
+      expect(Cause.pretty(failed.cause)).toContain('Injected rollback failure');
+      expect(String.toLowerCase(Cause.pretty(failed.cause))).toContain('foreign key');
 
       const failedLease = yield* Scope.fork(scope);
       const unavailable = yield* Scope.provide(sql.reserve, failedLease).pipe(Effect.result);
@@ -231,21 +229,18 @@ describe('TursoClient pooled transaction recovery', () => {
         );
 
         expect(executeUnpreparedResult).toEqual([]);
-        expect(transaction.pollUnsafe()).toBe(void 0);
+        Assert.isUndefined(transaction.pollUnsafe());
 
         const waiting = yield* Effect.scoped(sql.reserve).pipe(
           Effect.forkChild({ startImmediately: true })
         );
 
-        expect(waiting.pollUnsafe()).toBe(void 0);
+        Assert.isUndefined(waiting.pollUnsafe());
 
         yield* Deferred.succeed(release, true);
         const failed = yield* Fiber.join(transaction);
-        expect(Exit.isFailure(failed)).toBe(true);
-
-        if (Exit.isFailure(failed)) {
-          expect(String.toLowerCase(Cause.pretty(failed.cause))).toContain('foreign key');
-        }
+        Assert.isExitFailure(failed);
+        expect(String.toLowerCase(Cause.pretty(failed.cause))).toContain('foreign key');
 
         const waitingValue = yield* Fiber.join(waiting);
         expect(waitingValue).toBe(first);
@@ -413,14 +408,11 @@ describe.each(['file-backed', 'in-memory'] as const)('TursoClient transactions (
         )
         .pipe(Effect.exit);
 
-      expect(Exit.isFailure(failed)).toBe(true);
-
-      if (Exit.isFailure(failed)) {
-        expect(Cause.hasFails(failed.cause)).toBe(false);
-        expect(Cause.hasDies(failed.cause)).toBe(true);
-        expect(Cause.pretty(failed.cause)).toContain('Injected rollback failure');
-        expect(String.toLowerCase(Cause.pretty(failed.cause))).toContain('foreign key');
-      }
+      Assert.isExitFailure(failed);
+      Assert.isFalse(Exit.hasFails(failed));
+      Assert.hasDies(failed);
+      expect(Cause.pretty(failed.cause)).toContain('Injected rollback failure');
+      expect(String.toLowerCase(Cause.pretty(failed.cause))).toContain('foreign key');
 
       const unavailable = yield* sql`
         select
@@ -511,7 +503,7 @@ describe.each(['file-backed', 'in-memory'] as const)('TursoClient transactions (
         .withTransaction(connection.executeUnprepared('ROLLBACK', [], void 0))
         .pipe(Effect.exit);
 
-      expect(Exit.isFailure(failed)).toBe(true);
+      Assert.isExitFailure(failed);
       expect(Array.filter(controls, (statement) => statement === 'ROLLBACK')).toHaveLength(1);
       yield* sql`
         insert into
@@ -644,7 +636,7 @@ describe.each(['file-backed', 'in-memory'] as const)('TursoClient transactions (
 
         yield* Deferred.await(reading);
         yield* Effect.yieldNow;
-        expect(reader.pollUnsafe()).toBe(void 0);
+        Assert.isUndefined(reader.pollUnsafe());
         yield* Deferred.succeed(release, true);
         yield* Fiber.await(transaction);
         const readerValue = yield* Fiber.join(reader);

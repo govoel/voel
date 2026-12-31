@@ -37,6 +37,7 @@ import {
   String,
 } from 'effect';
 import { HttpClient } from 'effect/http';
+import { Assert } from 'effect/testing';
 
 import { StoragePluginId } from '@repo/spec-api/domains/plugins/storage.ts';
 
@@ -629,12 +630,12 @@ it.effect(
 
     const inspect = () => {
       const context = Fiber.getCurrent()?.context ?? Context.empty();
-      expect(Context.getOption(context, PrivateService)).toEqual(Option.none());
-      expect(Context.getOption(context, StoragePluginModuleMap)).toEqual(Option.none());
-      expect(Context.getOption(context, StoragePluginBuilder)).toEqual(Option.none());
-      expect(Option.isSome(Context.getOption(context, FileSystem.FileSystem))).toBe(true);
-      expect(Option.isSome(Context.getOption(context, Path.Path))).toBe(true);
-      expect(Option.isSome(Context.getOption(context, HttpClient.HttpClient))).toBe(true);
+      Assert.isNone(Context.getOption(context, PrivateService));
+      Assert.isNone(Context.getOption(context, StoragePluginModuleMap));
+      Assert.isNone(Context.getOption(context, StoragePluginBuilder));
+      Assert.isSome(Context.getOption(context, FileSystem.FileSystem));
+      Assert.isSome(Context.getOption(context, Path.Path));
+      Assert.isSome(Context.getOption(context, HttpClient.HttpClient));
       expect(Context.get(context, ConfigProvider.ConfigProvider)).toBe(provider);
       expect(Context.get(context, Clock.Clock)).toBe(clock);
     };
@@ -998,7 +999,7 @@ it.effect.each(['storage', 'settings'] as const)(
       yield* component === 'storage'
         ? stores.contextEffect(storageRequest)
         : editors.acquire(request.storagePluginId);
-      expect.unreachable('Construction must remain pending until map shutdown');
+      Assert.fail('Construction must remain pending until map shutdown');
     }).pipe(
       Effect.scoped,
       Effect.provide(maps),
@@ -1015,7 +1016,7 @@ it.effect.each(['storage', 'settings'] as const)(
       Effect.annotateLogs({ request: 'shutdown' })
     );
     const pendingExit = yield* Fiber.await(pending);
-    expect(Exit.hasInterrupts(pendingExit)).toBe(true);
+    Assert.hasInterrupts(pendingExit);
     expect(released).toHaveLength(2);
     expect(released).toEqual(
       expect.arrayContaining([
@@ -1065,7 +1066,7 @@ it.effect(
           })
           .pipe(Effect.exit);
 
-        expect(submission).toEqual(Exit.fail(error));
+        Assert.exitFail(submission, error);
         const afterSubmission = yield* snapshotContext;
         expect(afterSubmission).toEqual(before);
 
@@ -1073,7 +1074,7 @@ it.effect(
           .getForm({ current: Option.some(request.settings) })
           .pipe(Effect.exit);
 
-        expect(form).toEqual(Exit.die(defect));
+        Assert.exitDie(form, defect);
         const afterForm = yield* snapshotContext;
         expect(afterForm).toEqual(before);
       }).pipe(
@@ -1147,8 +1148,8 @@ it.effect.each(['successful', 'failed'] as const)(
         const settings = yield* editors.acquire(request.storagePluginId).pipe(Effect.exit);
 
         if (outcome === 'failed') {
-          expect(storage).toEqual(Exit.fail(storageError));
-          expect(settings).toEqual(Exit.fail(settingsError));
+          Assert.exitFail(storage, storageError);
+          Assert.exitFail(settings, settingsError);
           expect(released).toHaveLength(6);
         } else {
           const storage2 = yield* storage;

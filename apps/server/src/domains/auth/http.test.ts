@@ -3,6 +3,7 @@ import { expect, it, vi } from '@effect/vitest';
 import { Effect, Layer } from 'effect';
 import { FetchHttpClient, HttpClient, HttpRouter } from 'effect/http';
 import { Reactivity } from 'effect/reactivity';
+import { Assert } from 'effect/testing';
 
 import { AuthClient, createAuthClient } from '@repo/auth-api/client.ts';
 import { AuthUser } from '@repo/auth-api/shared.ts';
@@ -97,7 +98,7 @@ it.describe('auth customizations', () => {
 
         expect(response.user.name).toBe('Test User');
         expect(response.user.email).toBe('test@example.com');
-        expect(response.user.id).toBeDefined();
+        Assert.defined(response.user.id);
 
         const signInResponse = yield* auth.signIn.username({
           username: 'testuser',
@@ -106,7 +107,7 @@ it.describe('auth customizations', () => {
 
         expect(signInResponse.user.name).toBe('Test User');
         expect(signInResponse.user.email).toBe('test@example.com');
-        expect(signInResponse.user.id).toBeDefined();
+        Assert.defined(signInResponse.user.id);
         expect(signInResponse.user.role).toBe('admin');
       },
       (effect) => effect.pipe(Effect.provide(TestServerLayer))
@@ -130,7 +131,7 @@ it.describe('auth customizations', () => {
 
         expect(response.user.name).toBe('Test User');
         expect(response.user.email).toBe('test@example.com');
-        expect(response.user.id).toBeDefined();
+        Assert.defined(response.user.id);
 
         const response2 = yield* auth.signUp
           .email({
@@ -266,7 +267,7 @@ it.effect(
       expect(renamed).toMatchObject({ name: 'Name only', username: input.username });
       const extraFields = { ...input, role: 'admin' };
       const invalid = yield* admin.admin.updateUser(extraFields).pipe(Effect.flip);
-      expect(invalid.reason._tag).toBe('InvalidAuthInputError');
+      Assert.hasTag(invalid.reason, 'InvalidAuthInputError');
 
       const signedIn = yield* guest.signIn.username({
         username: input.username,

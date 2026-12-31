@@ -30,7 +30,8 @@
           "effect/rpc",
           "effect/schema/Model",
           "effect/schema/VariantSchema",
-          "effect/sql"
+          "effect/sql",
+          "effect/testing/Assert"
         ],
         "barrelImportPackages": ["effect"],
         "keyPatterns": [
