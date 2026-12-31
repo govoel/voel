@@ -1,6 +1,22 @@
-import type { Native } from '@effect/ui-native';
+import { Native } from '@effect/ui-native';
 import { PlatformColor } from '@effect/ui-native/kit';
 
-const color = PlatformColor.make({ ios: 'label', android: '?attr/colorOnSurface' });
+const color = PlatformColor.make({ ios: 'label' });
 
-export const Text = <Msg>(h: Native.H<Msg>) => h.text.style({ fontSize: 17, color });
+const composeHost = Native.defineView(
+  () => new Native.ViewElement<never, never, Native.ViewEvents, 'composeHost'>('composeHost'),
+  { viewName: 'ViewManagerAdapter_ExpoUI_HostView', defaults: { matchContentsVertical: true } }
+);
+
+const composeText = Native.defineView(
+  () => new Native.ViewElement<never, never, Native.ViewEvents, 'composeText'>('composeText'),
+  { viewName: 'ViewManagerAdapter_ExpoUI_TextView', defaults: { typography: 'bodyLarge' } }
+);
+
+export const Text = <Msg>(
+  h: Native.H<Msg>,
+  { os, text }: { readonly os: 'android' | 'ios'; readonly text: string }
+) =>
+  os === 'android'
+    ? composeHost.children(composeText.prop('text', text))
+    : h.text.style({ fontSize: 17, color }).children(text);

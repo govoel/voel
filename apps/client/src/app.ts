@@ -38,12 +38,12 @@ const AppNoDeps = Native.component({
     const accountLinks = Array.map(
       [AppRoute.Profile(), AppRoute.Servers(), AppRoute.Settings()],
       (route) =>
-        Text(h)
+        h.view
           .key(route._tag)
           .style({ padding: 16 })
-          .prop('accessibilityRole', 'button')
+          .props({ accessible: true, accessibilityRole: 'button', accessibilityLabel: route._tag })
           .on('press', NavigatorMessage.OpenedRoute({ route }))
-          .children(route._tag)
+          .children(Text(h, { os: h.props.os, text: route._tag }))
     );
 
     const accountPageScreens = Array.map(account.screens, ({ id, route, isClosing }) =>

@@ -12,7 +12,12 @@ const sheet = Locator.tag('sheet');
 
 const bottomSheet = Locator.tag('bottomSheet');
 
-const settingsLink = Locator.text('Settings');
+const settingsLink = Locator.make('the Settings link', (root) =>
+  Array.filter(
+    Locator.tag('view').all(root),
+    ({ props }) => props?.['accessibilityLabel'] === 'Settings'
+  )
+);
 
 const settingsPage = (id: number) =>
   Locator.make(`the Settings page opened with id ${id}`, (root) =>

@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@effect/ui-native": "4.2.1",
+    "@expo/ui": "59.0.6",
     "effect": "4.2.1",
     "expo": "59.0.6",
     "expo-dev-client": "59.0.3",
@@ -36,6 +37,13 @@
     "vitest": "5.1.2"
   },
   "expo": {
+    "autolinking": {
+      "ios": {
+        "exclude": [
+          "@expo/ui"
+        ]
+      }
+    },
     "install": {
       "exclude": [
         "react-native-screens"
