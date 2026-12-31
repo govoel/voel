@@ -3,8 +3,8 @@ import { Array, Match, Schema } from 'effect';
 import { Component } from 'effect/ui';
 
 import { PageScroll } from '#src/kit/page-scroll.ts';
-import { BottomSheet, Sheet } from '#src/kit/sheet.ts';
-import { Header, Stack, StackScreen } from '#src/kit/stack.ts';
+import { Sheet } from '#src/kit/sheet.ts';
+import { Stack, StackScreen } from '#src/kit/stack.ts';
 import { Text } from '#src/kit/text.ts';
 import { Library } from '#src/library.ts';
 import { Navigator, NavigatorMessage } from '#src/navigator.ts';
@@ -25,7 +25,7 @@ const AppNoDeps = Native.component({
     const accountLinks = Array.map(
       [AppRoute.Profile(), AppRoute.Servers(), AppRoute.Settings()],
       (route) =>
-        Text(h, { os: h.props.os, text: route._tag })
+        Text(h, { text: route._tag })
           .key(route._tag)
           .style({ margin: 16 })
           .prop('accessibilityRole', 'button')
@@ -33,9 +33,12 @@ const AppNoDeps = Native.component({
     );
 
     const accountPageScreens = Array.map(account.screens, ({ id, route, isClosing }) =>
-      StackScreen(h, { key: `${AppRoute.print(route)}#${id}`, isClosing })
-        .on('dismiss', NavigatorMessage.ClosedScreen({ id }))
-        .children(PageScroll(h), Header(h, { title: route._tag }))
+      StackScreen(h, {
+        key: `${AppRoute.print(route)}#${id}`,
+        header: { title: route._tag },
+        isClosing,
+        onDismiss: NavigatorMessage.ClosedScreen({ id }),
+      }).children(PageScroll(h))
     );
 
     return h.view.style({ flex: 1 }).children(
@@ -46,32 +49,34 @@ const AppNoDeps = Native.component({
               StackScreen(h, { key: 'Library' }).children(Library(h, {})),
               accountPageScreens
             ),
-            BottomSheet(h)
-              .prop('isOpen', account.isOpen)
-              .on('nativeDismiss', NavigatorMessage.ClosedAccount())
-              .children(accountLinks),
+            Sheet(h, {
+              size: 'content',
+              isOpen: account.isOpen,
+              onDismiss: NavigatorMessage.ClosedAccount(),
+            }).children(accountLinks),
           ],
           ios: () => [
             Library(h, {}),
-            Sheet(h)
-              .prop('isOpen', account.isOpen)
-              .on('nativeDismiss', NavigatorMessage.ClosedAccount())
-              .children(
-                Stack(h).children(
-                  StackScreen(h, { key: 'Account' }).children(
-                    PageScroll(h).children(accountLinks),
-                    Header(h, {
-                      title: 'Account',
-                      action: {
-                        title: 'Close',
-                        sfSymbol: 'xmark',
-                        onPress: NavigatorMessage.ClosedAccount(),
-                      },
-                    })
-                  ),
-                  accountPageScreens
-                )
-              ),
+            Sheet(h, {
+              size: 'full',
+              isOpen: account.isOpen,
+              onDismiss: NavigatorMessage.ClosedAccount(),
+            }).children(
+              Stack(h).children(
+                StackScreen(h, {
+                  key: 'Account',
+                  header: {
+                    title: 'Account',
+                    action: {
+                      title: 'Close',
+                      icon: { ios: 'xmark' },
+                      onPress: NavigatorMessage.ClosedAccount(),
+                    },
+                  },
+                }).children(PageScroll(h).children(accountLinks)),
+                accountPageScreens
+              )
+            ),
           ],
         })
       )

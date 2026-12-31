@@ -1,22 +1,34 @@
 import { Native } from '@effect/ui-native';
 import { PlatformColor } from '@effect/ui-native/kit';
 
-const color = PlatformColor.make({ ios: 'label' });
+const labelColor = PlatformColor.make({ ios: 'label' });
 
-const composeHost = Native.defineView(
-  () => new Native.ViewElement<never, never, Native.ViewEvents, 'composeHost'>('composeHost'),
-  { viewName: 'ViewManagerAdapter_ExpoUI_HostView', defaults: { matchContentsVertical: true } }
-);
-
-const composeText = Native.defineView(
-  () => new Native.ViewElement<never, never, Native.ViewEvents, 'composeText'>('composeText'),
-  { viewName: 'ViewManagerAdapter_ExpoUI_TextView', defaults: { typography: 'bodyLarge' } }
+const label = Native.defineView(
+  () => new Native.Element<never, never, Pick<Native.ViewEvents, 'press'>, 'label'>('label'),
+  {
+    viewName: (_node, { os }) =>
+      os === 'android' ? 'ViewManagerAdapter_ExpoUI_HostView' : 'RCTText',
+    defaults: ({ os, color }) =>
+      os === 'android'
+        ? { matchContentsVertical: true }
+        : { fontSize: 17, color: color(labelColor), accessible: true, ellipsizeMode: 'tail' },
+    content: {
+      viewName: (_node, { os }) =>
+        os === 'android' ? 'ViewManagerAdapter_ExpoUI_TextView' : 'RCTRawText',
+      defaults: ({ os }) => (os === 'android' ? { typography: 'bodyLarge' } : {}),
+    },
+    props: {
+      text: ({ inner }, value, host) => {
+        if (inner !== void 0) {
+          host.set(inner, 'text', value);
+        }
+      },
+    },
+  }
 );
 
 export const Text = <Msg>(
-  h: Native.H<Msg>,
-  { os, text }: { readonly os: 'android' | 'ios'; readonly text: string }
-): Native.Element<Msg, never, Pick<Native.ViewEvents, 'press'>> =>
-  os === 'android'
-    ? composeHost.children(composeText.prop('text', text))
-    : h.text.style({ fontSize: 17, color }).children(text);
+  _h: Native.H<Msg>,
+  { text }: { readonly text: string }
+): Native.Element<Msg, never, Pick<Native.ViewEvents, 'press'>, 'label'> =>
+  label.prop('text', text);

@@ -4,19 +4,15 @@ interface SheetEvents {
   readonly nativeDismiss: Readonly<Record<string, never>>;
 }
 
-const sheet = Native.defineView(
+const fullSheet = Native.defineView(
   () => new Native.ViewElement<never, never, SheetEvents, 'sheet'>('sheet'),
   { viewName: 'RNSSheetHost', defaults: { position: 'absolute', top: 0, left: 0 } }
 );
 
-export const Sheet = <Msg>(
-  _h: Native.H<Msg>
-): Native.ViewElement<Msg, never, SheetEvents, 'sheet'> => sheet;
-
 const fitToContents = -1;
 
-const bottomSheet = Native.defineView(
-  () => new Native.ViewElement<never, never, SheetEvents, 'bottomSheet'>('bottomSheet'),
+const contentSheet = Native.defineView(
+  () => new Native.ViewElement<never, never, SheetEvents, 'contentSheet'>('contentSheet'),
   {
     viewName: 'RNSSheetHost',
     defaults: {
@@ -33,6 +29,20 @@ const bottomSheet = Native.defineView(
   }
 );
 
-export const BottomSheet = <Msg>(
-  _h: Native.H<Msg>
-): Native.ViewElement<Msg, never, SheetEvents, 'bottomSheet'> => bottomSheet;
+export const Sheet = <Msg>(
+  _h: Native.H<Msg>,
+  {
+    size,
+    isOpen,
+    onDismiss,
+  }: {
+    readonly size: 'full' | 'content';
+    readonly isOpen: boolean;
+    readonly onDismiss: NoInfer<Msg>;
+  }
+) => {
+  const sheet: Native.ViewElement<Msg, never, SheetEvents, 'sheet' | 'contentSheet'> =
+    size === 'full' ? fullSheet : contentSheet;
+
+  return sheet.prop('isOpen', isOpen).on('nativeDismiss', onDismiss);
+};

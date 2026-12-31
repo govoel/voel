@@ -10,15 +10,11 @@ const tabs = Locator.tag('tabs');
 
 const sheet = Locator.tag('sheet');
 
-const bottomSheet = Locator.tag('bottomSheet');
+const contentSheet = Locator.tag('contentSheet');
 
-const androidSettingsLink = Locator.make('the Android Settings link', (root) =>
-  Array.filter(Locator.tag('composeHost').all(root), ({ children }) =>
-    Array.some(children ?? [], ({ props }) => props?.['text'] === 'Settings')
-  )
+const settingsLink = Locator.make('the Settings link', (root) =>
+  Array.filter(Locator.tag('label').all(root), ({ props }) => props?.['text'] === 'Settings')
 );
-
-const iosSettingsLink = Locator.text('Settings');
 
 const settingsPage = (id: number) =>
   Locator.make(`the Settings page opened with id ${id}`, (root) =>
@@ -41,11 +37,11 @@ it.layer(Layer.merge(TestHost.layer(), TestDevice.layer('android')), { buildPerT
       Effect.fnUntraced(function* () {
         const play = yield* Play.make(App, { os: 'android', initialRoute: AppRoute.Home() });
         yield* play.fire(header('Home'), 'toolbarMenuItemPress', { id: 'action' });
-        expect(play.root.get(bottomSheet).props?.['isOpen']).toBe(true);
-        yield* play.fire(androidSettingsLink, 'press');
-        expect(play.root.get(bottomSheet).props?.['isOpen']).toBe(false);
+        expect(play.root.get(contentSheet).props?.['isOpen']).toBe(true);
+        yield* play.fire(settingsLink, 'press');
+        expect(play.root.get(contentSheet).props?.['isOpen']).toBe(false);
         yield* play.expect(header('Settings')).toExist();
-        yield* play.expect(header('Settings').pipe(Locator.inside(bottomSheet))).toBeAbsent();
+        yield* play.expect(header('Settings').pipe(Locator.inside(contentSheet))).toBeAbsent();
       })
     );
 
@@ -89,8 +85,8 @@ it.layer(Layer.merge(TestHost.layer(), TestDevice.layer('android')), { buildPerT
       'opens Settings once when its row is tapped twice',
       Effect.fnUntraced(function* () {
         const play = yield* Play.make(App, { os: 'android', initialRoute: AppRoute.Home() });
-        yield* play.fire(androidSettingsLink, 'press');
-        yield* play.fire(androidSettingsLink, 'press');
+        yield* play.fire(settingsLink, 'press');
+        yield* play.fire(settingsLink, 'press');
         expect(play.root.get(settingsPage(0)).props?.['activityMode']).toBe('attached');
         yield* play.expect(settingsPage(1)).toBeAbsent();
       })
@@ -110,7 +106,7 @@ it.layer(Layer.merge(TestHost.layer(), TestDevice.layer('ios')), { buildPerTest:
           'headerItemPress',
           {}
         );
-        yield* play.fire(iosSettingsLink, 'press');
+        yield* play.fire(settingsLink, 'press');
         expect(play.root.get(sheet).props?.['isOpen']).toBe(true);
         yield* play.expect(header('Settings').pipe(Locator.inside(sheet))).toExist();
         yield* play.fire(sheet, 'nativeDismiss', {});

@@ -1,5 +1,7 @@
 import { Native } from '@effect/ui-native';
 
+import type { Icon } from '#src/kit/icon.ts';
+
 const fill = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
 
 const stack = Native.defineView(
@@ -19,12 +21,6 @@ const stackScreen = Native.defineView(
   () => new Native.ViewElement<never, never, StackScreenEvents, 'stackScreen'>('stackScreen'),
   { viewName: 'RNSStackScreen', defaults: fill }
 );
-
-export const StackScreen = <Msg>(
-  _h: Native.H<Msg>,
-  { key, isClosing = false }: { readonly key: string; readonly isClosing?: boolean }
-): Native.ViewElement<Msg, never, StackScreenEvents, 'stackScreen'> =>
-  stackScreen.key(key).props({ screenKey: key, activityMode: isClosing ? 'detached' : 'attached' });
 
 interface HeaderEvents {
   readonly toolbarMenuItemPress: { readonly id: string };
@@ -57,7 +53,7 @@ const headerItem = Native.defineView(
   }
 );
 
-export const Header = <Msg>(
+const Header = <Msg>(
   _h: Native.H<Msg>,
   {
     title,
@@ -66,8 +62,7 @@ export const Header = <Msg>(
     readonly title: string;
     readonly action?: {
       readonly title: string;
-      readonly sfSymbol: string;
-      readonly drawable?: string;
+      readonly icon: Pick<Icon, 'ios'> & Partial<Icon>;
       readonly onPress: Msg;
     };
   }
@@ -87,7 +82,8 @@ export const Header = <Msg>(
           id: 'action',
           title: action.title,
           showAsAction: 'always',
-          drawableIconResourceName: action.drawable,
+          drawableIconResourceName:
+            action.icon.android === void 0 ? void 0 : `symbol_${action.icon.android}`,
         },
       ],
     })
@@ -97,8 +93,33 @@ export const Header = <Msg>(
         .props({
           itemId: 'action',
           title: action.title,
-          icon: { type: 'sfSymbol', name: action.sfSymbol },
+          icon: { type: 'sfSymbol', name: action.icon.ios },
         })
         .on('headerItemPress', action.onPress)
     );
+};
+
+export const StackScreen = <Msg>(
+  h: Native.H<Msg>,
+  {
+    key,
+    isClosing = false,
+    onDismiss,
+    header: bar,
+  }: {
+    readonly key: string;
+    readonly isClosing?: boolean;
+    readonly onDismiss?: NoInfer<Msg>;
+    readonly header?: Parameters<typeof Header<Msg>>[1];
+  }
+) => {
+  const screen: Native.ViewElement<Msg, never, StackScreenEvents, 'stackScreen'> = stackScreen
+    .key(key)
+    .props({ screenKey: key, activityMode: isClosing ? 'detached' : 'attached' });
+
+  // Android needs the header to be the last child, and iOS the scroll view to be the first.
+  const withHeader =
+    bar === void 0 ? screen : screen.forward((built) => built.children(Header(h, bar)));
+
+  return onDismiss === void 0 ? withHeader : withHeader.on('dismiss', onDismiss);
 };

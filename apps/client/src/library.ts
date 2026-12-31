@@ -2,17 +2,17 @@ import { Native } from '@effect/ui-native';
 import { Array, Schema } from 'effect';
 
 import { PageScroll } from '#src/kit/page-scroll.ts';
-import { Header, Stack, StackScreen } from '#src/kit/stack.ts';
+import { Stack, StackScreen } from '#src/kit/stack.ts';
 import { Tab, Tabs } from '#src/kit/tabs.ts';
 import { Navigator, NavigatorMessage } from '#src/navigator.ts';
 import { AppRoute } from '#src/routes.ts';
 
 const tabs = [
-  { name: 'Home', sfSymbol: 'house', drawable: 'symbol_home' },
-  { name: 'Books', sfSymbol: 'books.vertical', drawable: 'symbol_book_2' },
-  { name: 'Shows', sfSymbol: 'tv', drawable: 'symbol_tv_gen' },
-  { name: 'Movies', sfSymbol: 'film', drawable: 'symbol_movie' },
-  { name: 'Search', sfSymbol: 'magnifyingglass', drawable: 'symbol_search' },
+  { name: 'Home', icon: { ios: 'house', android: 'home' } },
+  { name: 'Books', icon: { ios: 'books.vertical', android: 'book_2' } },
+  { name: 'Shows', icon: { ios: 'tv', android: 'tv_gen' } },
+  { name: 'Movies', icon: { ios: 'film', android: 'movie' } },
+  { name: 'Search', icon: { ios: 'magnifyingglass', android: 'search' }, role: 'search' },
 ] as const;
 
 export const Library = Native.component({
@@ -26,33 +26,28 @@ export const Library = Native.component({
   view: (h) => {
     const { navigator } = h.reads;
 
-    return Tabs(h)
-      .prop('navStateRequest', {
-        selectedScreenKey: navigator.tabs.selected,
-        baseProvenance: navigator.tabs.provenance,
-      })
-      .on('tabSelected', ({ selectedScreenKey, provenance }) =>
-        NavigatorMessage.SelectedTab({ tab: selectedScreenKey, provenance })
-      )
-      .children(
-        Array.map(tabs, ({ name, sfSymbol, drawable }) =>
-          Tab(h, { name, sfSymbol, drawable }).children(
-            Stack(h).children(
-              StackScreen(h, { key: name }).children(
-                PageScroll(h),
-                Header(h, {
-                  title: name,
-                  action: {
-                    title: 'Account',
-                    sfSymbol: 'person.crop.circle',
-                    drawable: 'symbol_account_circle',
-                    onPress: NavigatorMessage.OpenedRoute({ route: AppRoute.Account() }),
-                  },
-                })
-              )
-            )
+    return Tabs(h, {
+      selected: navigator.tabs.selected,
+      provenance: navigator.tabs.provenance,
+      onSelect: NavigatorMessage.SelectedTab,
+    }).children(
+      Array.map(tabs, (tab) =>
+        Tab(h, tab).children(
+          Stack(h).children(
+            StackScreen(h, {
+              key: tab.name,
+              header: {
+                title: tab.name,
+                action: {
+                  title: 'Account',
+                  icon: { ios: 'person.crop.circle', android: 'account_circle' },
+                  onPress: NavigatorMessage.OpenedRoute({ route: AppRoute.Account() }),
+                },
+              },
+            }).children(PageScroll(h))
           )
         )
-      );
+      )
+    );
   },
 });
