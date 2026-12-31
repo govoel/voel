@@ -65,6 +65,42 @@ index e173aff0450c144e5aabe6564c782851124faa2a..2b606661dfc5de24b48d9cc6e352354d
          }
  
          options.menuTitle?.let { update ->
+diff --git a/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/screen/StackScreenFragment.kt b/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/screen/StackScreenFragment.kt
+index a5bf644c073d3c5f5e089dda213d265d94e9c63e..a809b39d2433484801b5a7b63f46cb4d791b53f0 100644
+--- a/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/screen/StackScreenFragment.kt
++++ b/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/screen/StackScreenFragment.kt
+@@ -1,18 +1,22 @@
+ package com.swmansion.rnscreens.core.containers.stack.screen
+ 
+ import android.content.res.Configuration
++import android.graphics.drawable.ColorDrawable
+ import android.os.Bundle
+ import android.util.Log
+ import android.view.LayoutInflater
+ import android.view.View
+ import android.view.ViewGroup
+ import androidx.fragment.app.Fragment
++import com.google.android.material.R
+ import com.swmansion.rnscreens.core.common.colorscheme.ColorSchemeProviding
+ import com.swmansion.rnscreens.core.containers.stack.animation.ScreenTransitionProviding
+ import com.swmansion.rnscreens.core.containers.stack.animation.engine.TransitionSlot
+ import com.swmansion.rnscreens.core.containers.stack.header.StackHeaderBackPressHandler
+ import com.swmansion.rnscreens.core.containers.stack.header.StackHeaderCoordinatorLayout
+ import com.swmansion.rnscreens.core.containers.stack.host.StackUpdateBatchStateProviding
++import com.swmansion.rnscreens.core.utils.resolveColorAttr
++import com.swmansion.rnscreens.core.utils.updateStatusBarIcons
+ import java.lang.ref.WeakReference
+ 
+ internal class StackScreenFragment(
+@@ -105,6 +109,8 @@ internal class StackScreenFragment(
+ 
+     override fun onConfigurationChanged(newConfig: Configuration) {
+         super.onConfigurationChanged(newConfig)
++        requireActivity().window.updateStatusBarIcons(newConfig)
++        requireActivity().window.setBackgroundDrawable(ColorDrawable(resolveColorAttr(requireActivity(), R.attr.colorSurface)))
+         delegate.get()?.onFragmentConfigurationChanged(newConfig)
+     }
+ 
 diff --git a/android/src/main/java/com/swmansion/rnscreens/core/containers/tabs/container/TabsContainer.kt b/android/src/main/java/com/swmansion/rnscreens/core/containers/tabs/container/TabsContainer.kt
 index cb05d50cd91d0abca59404c0f009389643dfc134..0165fb76d6e45442118358cf4e9b873641eed42e 100644
 --- a/android/src/main/java/com/swmansion/rnscreens/core/containers/tabs/container/TabsContainer.kt
@@ -187,26 +223,24 @@ index 69090edce41aa7dd9a2f37f22241f209535cdf02..6d9de3e68f2d60d24bdba7212e224341
          grabberView.visibility = if (visible) VISIBLE else GONE
      }
 diff --git a/android/src/main/java/com/swmansion/rnscreens/core/modals/sheet/dialog/SheetDialog.kt b/android/src/main/java/com/swmansion/rnscreens/core/modals/sheet/dialog/SheetDialog.kt
-index 13bd73fcdaf9f08b18a14b10c7ceb5e0a5a0aca3..7e76ab6f7063c987fdd1418b42ed1b4457ecaa1e 100644
+index 13bd73fcdaf9f08b18a14b10c7ceb5e0a5a0aca3..bbc496f81586079b7643746d293d05037fe2ff9e 100644
 --- a/android/src/main/java/com/swmansion/rnscreens/core/modals/sheet/dialog/SheetDialog.kt
 +++ b/android/src/main/java/com/swmansion/rnscreens/core/modals/sheet/dialog/SheetDialog.kt
-@@ -1,6 +1,7 @@
- package com.swmansion.rnscreens.core.modals.sheet.dialog
+@@ -10,6 +10,7 @@ import android.view.WindowManager
+ import android.widget.FrameLayout
+ import androidx.core.view.WindowCompat
+ import com.google.android.material.bottomsheet.BottomSheetDialog
++import com.swmansion.rnscreens.core.utils.updateStatusBarIcons
  
- import android.content.Context
-+import android.content.res.Configuration
- import android.os.Bundle
- import android.util.Log
- import android.view.View
-@@ -81,6 +82,15 @@ internal class SheetDialog(
+ /**
+  * A custom BottomSheetDialog override used to render the sheet native component.
+@@ -81,6 +82,13 @@ internal class SheetDialog(
          findViewById<View>(com.google.android.material.R.id.coordinator)?.fitsSystemWindows = false
      }
  
 +    internal fun updateStatusBarIcons() {
 +        val window = window ?: return
-+        val uiNightMode = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
-+        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars =
-+            uiNightMode != Configuration.UI_MODE_NIGHT_YES
++        window.updateStatusBarIcons(context.resources.configuration)
 +        // Material caches the previous value until the next insets pass and restores it while the sheet moves.
 +        window.decorView.requestApplyInsets()
 +    }
@@ -250,6 +284,22 @@ index f76925cd677d2e1ac0c36588fb10707319f84c9d..46a1b84446ba4957bd9c8b8ab64c9127
          (container.parent as? ViewGroup)?.removeView(container)
      }
  
+diff --git a/android/src/main/java/com/swmansion/rnscreens/core/utils/WindowExt.kt b/android/src/main/java/com/swmansion/rnscreens/core/utils/WindowExt.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..7a1d3903de592a3723d1502e1d78998da42fc82b
+--- /dev/null
++++ b/android/src/main/java/com/swmansion/rnscreens/core/utils/WindowExt.kt
+@@ -0,0 +1,10 @@
++package com.swmansion.rnscreens.core.utils
++
++import android.content.res.Configuration
++import android.view.Window
++import androidx.core.view.WindowCompat
++
++internal fun Window.updateStatusBarIcons(configuration: Configuration) {
++    WindowCompat.getInsetsController(this, decorView).isAppearanceLightStatusBars =
++        configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK != Configuration.UI_MODE_NIGHT_YES
++}
 diff --git a/android/src/main/java/com/swmansion/rnscreens/react/containers/stack/host/StackHost.kt b/android/src/main/java/com/swmansion/rnscreens/react/containers/stack/host/StackHost.kt
 index c97f2debac7035227cdd1bee18d6153685433f8b..4aba8f31c869865bcf96242db95bcea91cb3fce6 100644
 --- a/android/src/main/java/com/swmansion/rnscreens/react/containers/stack/host/StackHost.kt

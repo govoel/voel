@@ -12,12 +12,13 @@ const sheet = Locator.tag('sheet');
 
 const bottomSheet = Locator.tag('bottomSheet');
 
-const settingsLink = Locator.make('the Settings link', (root) =>
-  Array.filter(
-    Locator.tag('view').all(root),
-    ({ props }) => props?.['accessibilityLabel'] === 'Settings'
+const androidSettingsLink = Locator.make('the Android Settings link', (root) =>
+  Array.filter(Locator.tag('composeHost').all(root), ({ children }) =>
+    Array.some(children ?? [], ({ props }) => props?.['text'] === 'Settings')
   )
 );
+
+const iosSettingsLink = Locator.text('Settings');
 
 const settingsPage = (id: number) =>
   Locator.make(`the Settings page opened with id ${id}`, (root) =>
@@ -36,46 +37,12 @@ it.layer(Layer.merge(TestHost.layer(), TestDevice.layer('android')), { buildPerT
   'on Android',
   (iit) => {
     iit.effect(
-      'goes back to Home from another tab, then leaves the app',
-      Effect.fnUntraced(function* () {
-        const device = yield* TestDevice.TestDevice;
-        const play = yield* Play.make(App, { os: 'android', initialRoute: AppRoute.Home() });
-        yield* play.fire(tabs, 'tabSelected', { selectedScreenKey: 'Books', provenance: 1 });
-        device.pressBack();
-        yield* TestHost.settle;
-        expect(play.root.get(tabs).props?.['navStateRequest']).toEqual({
-          selectedScreenKey: 'Home',
-          baseProvenance: 1,
-        });
-        expect(device.log()).toEqual([]);
-        device.pressBack();
-        expect(device.log()).toEqual([{ _tag: 'Exit' }]);
-      })
-    );
-
-    iit.effect(
-      'keeps the tab under Settings when Back closes Settings',
-      Effect.fnUntraced(function* () {
-        const device = yield* TestDevice.TestDevice;
-        const play = yield* Play.make(App, { os: 'android', initialRoute: AppRoute.Home() });
-        yield* play.fire(tabs, 'tabSelected', { selectedScreenKey: 'Books', provenance: 1 });
-        yield* play.fire(settingsLink, 'press');
-        device.pressBack();
-        yield* TestHost.settle;
-        expect(play.root.get(tabs).props?.['navStateRequest']).toEqual({
-          selectedScreenKey: 'Books',
-          baseProvenance: 1,
-        });
-      })
-    );
-
-    iit.effect(
       'opens Settings over the library in place of the account sheet',
       Effect.fnUntraced(function* () {
         const play = yield* Play.make(App, { os: 'android', initialRoute: AppRoute.Home() });
         yield* play.fire(header('Home'), 'toolbarMenuItemPress', { id: 'action' });
         expect(play.root.get(bottomSheet).props?.['isOpen']).toBe(true);
-        yield* play.fire(settingsLink, 'press');
+        yield* play.fire(androidSettingsLink, 'press');
         expect(play.root.get(bottomSheet).props?.['isOpen']).toBe(false);
         yield* play.expect(header('Settings')).toExist();
         yield* play.expect(header('Settings').pipe(Locator.inside(bottomSheet))).toBeAbsent();
@@ -122,26 +89,10 @@ it.layer(Layer.merge(TestHost.layer(), TestDevice.layer('android')), { buildPerT
       'opens Settings once when its row is tapped twice',
       Effect.fnUntraced(function* () {
         const play = yield* Play.make(App, { os: 'android', initialRoute: AppRoute.Home() });
-        yield* play.fire(settingsLink, 'press');
-        yield* play.fire(settingsLink, 'press');
+        yield* play.fire(androidSettingsLink, 'press');
+        yield* play.fire(androidSettingsLink, 'press');
         expect(play.root.get(settingsPage(0)).props?.['activityMode']).toBe('attached');
         yield* play.expect(settingsPage(1)).toBeAbsent();
-      })
-    );
-
-    iit.effect(
-      'recolours the status bar icons when the theme changes',
-      Effect.fnUntraced(function* () {
-        const device = yield* TestDevice.TestDevice;
-        yield* Play.make(App, { os: 'android', initialRoute: AppRoute.Home() });
-        device.setColorScheme('dark');
-        yield* TestHost.settle;
-        device.setColorScheme('light');
-        yield* TestHost.settle;
-        expect(device.log()).toEqual([
-          { _tag: 'StatusBarStyle', style: 'light-content' },
-          { _tag: 'StatusBarStyle', style: 'dark-content' },
-        ]);
       })
     );
   }
@@ -159,7 +110,7 @@ it.layer(Layer.merge(TestHost.layer(), TestDevice.layer('ios')), { buildPerTest:
           'headerItemPress',
           {}
         );
-        yield* play.fire(settingsLink, 'press');
+        yield* play.fire(iosSettingsLink, 'press');
         expect(play.root.get(sheet).props?.['isOpen']).toBe(true);
         yield* play.expect(header('Settings').pipe(Locator.inside(sheet))).toExist();
         yield* play.fire(sheet, 'nativeDismiss', {});

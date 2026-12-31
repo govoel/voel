@@ -16,7 +16,7 @@ const composeText = Native.defineView(
 export const Text = <Msg>(
   h: Native.H<Msg>,
   { os, text }: { readonly os: 'android' | 'ios'; readonly text: string }
-) =>
+): Native.Element<Msg, never, Pick<Native.ViewEvents, 'press'>> =>
   os === 'android'
     ? composeHost.children(composeText.prop('text', text))
     : h.text.style({ fontSize: 17, color }).children(text);

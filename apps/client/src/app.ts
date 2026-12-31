@@ -1,7 +1,6 @@
 import { Native } from '@effect/ui-native';
-import { Appearance, StatusBar } from '@effect/ui-native/kit';
-import { Array, Match, Schema, Stream } from 'effect';
-import { Component, Subscription } from 'effect/ui';
+import { Array, Match, Schema } from 'effect';
+import { Component } from 'effect/ui';
 
 import { PageScroll } from '#src/kit/page-scroll.ts';
 import { BottomSheet, Sheet } from '#src/kit/sheet.ts';
@@ -20,30 +19,17 @@ const AppNoDeps = Native.component({
 }).make({
   init: () => null,
   update: ($, message) => $.send(Navigator, message),
-  subscriptions: ({ props }) => [
-    props.os === 'android' &&
-      Subscription.make(
-        'statusBar',
-        Appearance.changes.pipe(
-          Stream.tap((scheme) =>
-            StatusBar.setStyle(scheme === 'dark' ? 'light-content' : 'dark-content')
-          ),
-          Stream.drain
-        )
-      ),
-  ],
   view: (h) => {
     const { account } = h.reads.navigator;
 
     const accountLinks = Array.map(
       [AppRoute.Profile(), AppRoute.Servers(), AppRoute.Settings()],
       (route) =>
-        h.view
+        Text(h, { os: h.props.os, text: route._tag })
           .key(route._tag)
-          .style({ padding: 16 })
-          .props({ accessible: true, accessibilityRole: 'button', accessibilityLabel: route._tag })
+          .style({ margin: 16 })
+          .prop('accessibilityRole', 'button')
           .on('press', NavigatorMessage.OpenedRoute({ route }))
-          .children(Text(h, { os: h.props.os, text: route._tag }))
     );
 
     const accountPageScreens = Array.map(account.screens, ({ id, route, isClosing }) =>
