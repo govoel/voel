@@ -186,6 +186,34 @@ index 69090edce41aa7dd9a2f37f22241f209535cdf02..6d9de3e68f2d60d24bdba7212e224341
      internal fun setGrabberVisible(visible: Boolean) {
          grabberView.visibility = if (visible) VISIBLE else GONE
      }
+diff --git a/android/src/main/java/com/swmansion/rnscreens/core/modals/sheet/dialog/SheetDialog.kt b/android/src/main/java/com/swmansion/rnscreens/core/modals/sheet/dialog/SheetDialog.kt
+index 13bd73fcdaf9f08b18a14b10c7ceb5e0a5a0aca3..7e76ab6f7063c987fdd1418b42ed1b4457ecaa1e 100644
+--- a/android/src/main/java/com/swmansion/rnscreens/core/modals/sheet/dialog/SheetDialog.kt
++++ b/android/src/main/java/com/swmansion/rnscreens/core/modals/sheet/dialog/SheetDialog.kt
+@@ -1,6 +1,7 @@
+ package com.swmansion.rnscreens.core.modals.sheet.dialog
+ 
+ import android.content.Context
++import android.content.res.Configuration
+ import android.os.Bundle
+ import android.util.Log
+ import android.view.View
+@@ -81,6 +82,15 @@ internal class SheetDialog(
+         findViewById<View>(com.google.android.material.R.id.coordinator)?.fitsSystemWindows = false
+     }
+ 
++    internal fun updateStatusBarIcons() {
++        val window = window ?: return
++        val uiNightMode = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
++        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars =
++            uiNightMode != Configuration.UI_MODE_NIGHT_YES
++        // Material caches the previous value until the next insets pass and restores it while the sheet moves.
++        window.decorView.requestApplyInsets()
++    }
++
+     private fun hideNativeDimmingView(window: Window?) = window?.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+ 
+     private fun disableNativeWindowAnimation(window: Window?) = window?.setWindowAnimations(0)
 diff --git a/android/src/main/java/com/swmansion/rnscreens/core/modals/sheet/dialog/SheetDialogManager.kt b/android/src/main/java/com/swmansion/rnscreens/core/modals/sheet/dialog/SheetDialogManager.kt
 index fe431b00fe89257f39c0286d97391d1d06811d5c..2a94a6ec1bb64bb8c01ac8d0798263a0cd868345 100644
 --- a/android/src/main/java/com/swmansion/rnscreens/core/modals/sheet/dialog/SheetDialogManager.kt
@@ -200,18 +228,21 @@ index fe431b00fe89257f39c0286d97391d1d06811d5c..2a94a6ec1bb64bb8c01ac8d0798263a0
  
      // Eagerly create the container so it's always ready for the provided content view
 diff --git a/android/src/main/java/com/swmansion/rnscreens/core/modals/sheet/presentation/SheetPresentation.kt b/android/src/main/java/com/swmansion/rnscreens/core/modals/sheet/presentation/SheetPresentation.kt
-index f76925cd677d2e1ac0c36588fb10707319f84c9d..3f5189129b137c580a09dcdd1cd09e1881569da6 100644
+index f76925cd677d2e1ac0c36588fb10707319f84c9d..46a1b84446ba4957bd9c8b8ab64c912774316c36 100644
 --- a/android/src/main/java/com/swmansion/rnscreens/core/modals/sheet/presentation/SheetPresentation.kt
 +++ b/android/src/main/java/com/swmansion/rnscreens/core/modals/sheet/presentation/SheetPresentation.kt
-@@ -74,6 +74,7 @@ internal class SheetPresentation(
+@@ -74,6 +74,10 @@ internal class SheetPresentation(
  
      init {
          container.bottomSheetView = bottomSheetView
-+        container.onThemeColorsChanged = appearanceCoordinator::updateDefaultBackgroundColor
++        container.onThemeColorsChanged = {
++            appearanceCoordinator.updateDefaultBackgroundColor()
++            dialog.updateStatusBarIcons()
++        }
          nativeDismissCoordinator.setup()
          appearanceCoordinator.setup()
          dimensionsCoordinator.setup()
-@@ -151,6 +152,7 @@ internal class SheetPresentation(
+@@ -151,6 +155,7 @@ internal class SheetPresentation(
          // The SheetContainer outlives the presentation - its lifecycle is managed by SheetDialogManager
          // which is tied with the React's Host lifecycle.
          container.bottomSheetView = null
