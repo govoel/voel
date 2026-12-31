@@ -123,6 +123,22 @@ it.layer(Layer.merge(TestHost.layer(), TestDevice.layer('android')), { buildPerT
         yield* play.expect(settingsPage(1)).toBeAbsent();
       })
     );
+
+    iit.effect(
+      'recolours the status bar icons when the theme changes',
+      Effect.fnUntraced(function* () {
+        const device = yield* TestDevice.TestDevice;
+        yield* Play.make(App, { os: 'android', initialRoute: AppRoute.Home() });
+        device.setColorScheme('dark');
+        yield* TestHost.settle;
+        device.setColorScheme('light');
+        yield* TestHost.settle;
+        expect(device.log()).toEqual([
+          { _tag: 'StatusBarStyle', style: 'light-content' },
+          { _tag: 'StatusBarStyle', style: 'dark-content' },
+        ]);
+      })
+    );
   }
 );
 

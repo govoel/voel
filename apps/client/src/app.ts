@@ -1,6 +1,7 @@
 import { Native } from '@effect/ui-native';
-import { Array, Match, Schema } from 'effect';
-import { Component } from 'effect/ui';
+import { Appearance, StatusBar } from '@effect/ui-native/kit';
+import { Array, Match, Schema, Stream } from 'effect';
+import { Component, Subscription } from 'effect/ui';
 
 import { PageScroll } from '#src/kit/page-scroll.ts';
 import { BottomSheet, Sheet } from '#src/kit/sheet.ts';
@@ -19,6 +20,18 @@ const AppNoDeps = Native.component({
 }).make({
   init: () => null,
   update: ($, message) => $.send(Navigator, message),
+  subscriptions: ({ props }) => [
+    props.os === 'android' &&
+      Subscription.make(
+        'statusBar',
+        Appearance.changes.pipe(
+          Stream.tap((scheme) =>
+            StatusBar.setStyle(scheme === 'dark' ? 'light-content' : 'dark-content')
+          ),
+          Stream.drain
+        )
+      ),
+  ],
   view: (h) => {
     const { account } = h.reads.navigator;
 
