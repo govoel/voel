@@ -40,6 +40,12 @@
       "description": "Preserve intentional TypeScript ranges instead of pinning them.",
       "matchPackageNames": ["typescript"],
       "rangeStrategy": "replace"
+    },
+    {
+      "description": "Update with the Expo SDK, using expo install --fix. react-native-screens is patched.",
+      "matchFileNames": ["apps/client/package.json"],
+      "matchPackageNames": ["expo-dev-client", "react", "react-native", "react-native-screens"],
+      "enabled": false
     }
   ],
   "ignorePaths": ["**/node_modules/**", ".repos/**"],
