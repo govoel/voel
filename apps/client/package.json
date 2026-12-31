@@ -19,7 +19,7 @@
     "@effect/ui-native": "4.2.1",
     "@expo/ui": "59.0.6",
     "effect": "4.2.1",
-    "expo": "59.0.6",
+    "expo": "59.0.7",
     "expo-dev-client": "59.0.3",
     "react": "19.3.0",
     "react-native": "0.89.1",
