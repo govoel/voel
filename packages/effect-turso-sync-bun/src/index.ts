@@ -45,7 +45,6 @@ const mapConnectionError = (cause: unknown) => {
   });
 };
 
-// Turso stores other objects as text, and given only `undefined`, a cached statement keeps its last value.
 const toBindParams = (params: ReadonlyArray<unknown>) =>
   Array.map(params, (param) => {
     if (param === void 0) {
