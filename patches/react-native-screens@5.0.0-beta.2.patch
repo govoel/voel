@@ -1,8 +1,16 @@
 diff --git a/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/header/StackHeaderCoordinatorLayout.kt b/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/header/StackHeaderCoordinatorLayout.kt
-index ee415a940477f08bd12631d201d6514018fe8538..40027da23759bc43be9e5d56f19ca8f5af085e02 100644
+index ee415a940477f08bd12631d201d6514018fe8538..af878e987f4c7d3ceeae8206d6099fbbd66996e2 100644
 --- a/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/header/StackHeaderCoordinatorLayout.kt
 +++ b/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/header/StackHeaderCoordinatorLayout.kt
-@@ -162,7 +162,7 @@ internal class StackHeaderCoordinatorLayout(
+@@ -23,6 +23,7 @@ import com.swmansion.rnscreens.core.containers.stack.header.config.StackHeaderDe
+ import com.swmansion.rnscreens.core.containers.stack.header.config.StackHeaderInvalidationFlags
+ import com.swmansion.rnscreens.core.containers.stack.host.StackUpdateBatchStateProviding
+ import com.swmansion.rnscreens.core.containers.stack.screen.StackContainerItem
++import com.swmansion.rnscreens.core.utils.resolveColorAttr
+ import java.lang.ref.WeakReference
+ 
+ /**
+@@ -162,7 +163,7 @@ internal class StackHeaderCoordinatorLayout(
      private val wrappedContext =
          ContextThemeWrapper(
              context,
@@ -11,7 +19,7 @@ index ee415a940477f08bd12631d201d6514018fe8538..40027da23759bc43be9e5d56f19ca8f5
          )
  
      private val applicator = StackHeaderApplicator(wrappedContext)
-@@ -322,9 +322,9 @@ internal class StackHeaderCoordinatorLayout(
+@@ -322,11 +323,12 @@ internal class StackHeaderCoordinatorLayout(
      private fun applyUiNightMode(uiNightMode: Int) {
          wrappedContext.setTheme(
              when (uiNightMode) {
@@ -23,7 +31,40 @@ index ee415a940477f08bd12631d201d6514018fe8538..40027da23759bc43be9e5d56f19ca8f5
 +                else -> R.style.Theme_Material3Expressive_DynamicColors_DayNight_NoActionBar
              },
          )
++        stackScreenWrapper.setBackgroundColor(resolveColorAttr(wrappedContext, R.attr.colorSurface))
  
+         if (uiNightMode == appliedUiNightMode) {
+             return
+diff --git a/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/header/toolbar/StackHeaderToolbarMenuApplicator.kt b/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/header/toolbar/StackHeaderToolbarMenuApplicator.kt
+index e173aff0450c144e5aabe6564c782851124faa2a..2b606661dfc5de24b48d9cc6e352354de9ba463d 100644
+--- a/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/header/toolbar/StackHeaderToolbarMenuApplicator.kt
++++ b/android/src/main/java/com/swmansion/rnscreens/core/containers/stack/header/toolbar/StackHeaderToolbarMenuApplicator.kt
+@@ -7,6 +7,7 @@ import android.util.Log
+ import android.view.Menu
+ import android.view.MenuItem
+ import androidx.core.view.MenuItemCompat
++import com.google.android.material.R
+ import com.google.android.material.appbar.MaterialToolbar
+ import com.swmansion.rnscreens.core.containers.stack.header.getResizedDrawable
+ import com.swmansion.rnscreens.core.containers.stack.header.toolbar.model.StackHeaderToolbarMenuConfig
+@@ -16,6 +17,7 @@ import com.swmansion.rnscreens.core.containers.stack.header.toolbar.model.StackH
+ import com.swmansion.rnscreens.core.containers.stack.header.toolbar.update.StackHeaderToolbarFieldUpdate
+ import com.swmansion.rnscreens.core.containers.stack.header.toolbar.update.StackHeaderToolbarMenuElementOptions
+ import com.swmansion.rnscreens.core.containers.stack.header.toolbar.update.valueOrNull
++import com.swmansion.rnscreens.core.utils.resolveColorAttr
+ 
+ /**
+  * Writes onto the android Menu: builds the toolbar menu from its model and
+@@ -134,7 +136,8 @@ internal object StackHeaderToolbarMenuApplicator {
+         // this branch runs the caller must pass all four tint slots resolved
+         // (Set/Reset) — see StackHeaderToolbarMenuController.effectiveOptions.
+         if (options.requiresIconTintColorUpdate || options.icon != null) {
+-            MenuItemCompat.setIconTintList(menuItem, buildIconTintList(options))
++            val defaultTint = resolveColorAttr(toolbar.context, R.attr.colorOnSurfaceVariant)
++            MenuItemCompat.setIconTintList(menuItem, buildIconTintList(options) ?: ColorStateList.valueOf(defaultTint))
+         }
+ 
+         options.menuTitle?.let { update ->
 diff --git a/android/src/main/java/com/swmansion/rnscreens/core/containers/tabs/container/TabsContainer.kt b/android/src/main/java/com/swmansion/rnscreens/core/containers/tabs/container/TabsContainer.kt
 index cb05d50cd91d0abca59404c0f009389643dfc134..0165fb76d6e45442118358cf4e9b873641eed42e 100644
 --- a/android/src/main/java/com/swmansion/rnscreens/core/containers/tabs/container/TabsContainer.kt

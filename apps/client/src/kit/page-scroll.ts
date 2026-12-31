@@ -3,7 +3,7 @@ import { PlatformColor } from '@effect/ui-native/kit';
 
 const backgroundColor = PlatformColor.make({
   ios: 'systemGroupedBackground',
-  android: '?attr/colorSurface',
+  android: '@android:color/transparent',
 });
 
 export const PageScroll = <Msg>(h: Native.H<Msg>) =>
