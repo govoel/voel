@@ -80,6 +80,6 @@ export const Tab = <Msg>(
     tabRole: role,
     automaticallyActivatesSearch: role === 'search',
     iconResourceName: icon.ios,
-    drawableIconResourceName: `symbol_${icon.android.default}`,
-    selectedDrawableIconResourceName: `symbol_${icon.android.selected}`,
+    drawableIconResourceName: icon.android.default,
+    selectedDrawableIconResourceName: icon.android.selected,
   });

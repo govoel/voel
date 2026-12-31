@@ -8,16 +8,31 @@ import { Navigator, NavigatorMessage } from '#src/navigator.ts';
 import { AppRoute } from '#src/routes.ts';
 
 const tabs = [
-  { name: 'Home', icon: { ios: 'house', android: { default: 'home', selected: 'home_fill1' } } },
+  {
+    name: 'Home',
+    icon: { ios: 'house', android: { default: 'symbol_home', selected: 'symbol_home_fill1' } },
+  },
   {
     name: 'Books',
-    icon: { ios: 'books.vertical', android: { default: 'book_2', selected: 'book_2_fill1' } },
+    icon: {
+      ios: 'books.vertical',
+      android: { default: 'symbol_book_2', selected: 'symbol_book_2_fill1' },
+    },
   },
-  { name: 'Shows', icon: { ios: 'tv', android: { default: 'tv_gen', selected: 'tv_gen_fill1' } } },
-  { name: 'Movies', icon: { ios: 'film', android: { default: 'movie', selected: 'movie_fill1' } } },
+  {
+    name: 'Shows',
+    icon: { ios: 'tv', android: { default: 'symbol_tv_gen', selected: 'symbol_tv_gen_fill1' } },
+  },
+  {
+    name: 'Movies',
+    icon: { ios: 'film', android: { default: 'symbol_movie', selected: 'symbol_movie_fill1' } },
+  },
   {
     name: 'Search',
-    icon: { ios: 'magnifyingglass', android: { default: 'search', selected: 'search_fill1' } },
+    icon: {
+      ios: 'magnifyingglass',
+      android: { default: 'symbol_search', selected: 'symbol_search_fill1' },
+    },
     role: 'search',
   },
 ] as const;
@@ -47,7 +62,7 @@ export const Library = Native.component({
                 title: tab.name,
                 action: {
                   title: 'Account',
-                  icon: { ios: 'person.crop.circle', android: 'account_circle' },
+                  icon: { ios: 'person.crop.circle', android: 'symbol_account_circle' },
                   onPress: NavigatorMessage.OpenedRoute({ route: AppRoute.Account() }),
                 },
               },

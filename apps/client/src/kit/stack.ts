@@ -83,8 +83,7 @@ const Header = <Msg>(
           id: 'action',
           title: action.title,
           showAsAction: 'always',
-          drawableIconResourceName:
-            action.icon.android === void 0 ? void 0 : `symbol_${action.icon.android}`,
+          drawableIconResourceName: action.icon.android,
         },
       ],
     })
