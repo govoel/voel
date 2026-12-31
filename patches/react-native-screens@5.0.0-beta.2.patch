@@ -351,6 +351,18 @@ index df3af7e9f11624e024ba3680c9d78788b4b07b2d..e9bc57d05c2a0c9fe57c039b21947d7d
          }
      }
  
+diff --git a/ios/core/modals/sheet/RNSSheetConfigurationApplicator.mm b/ios/core/modals/sheet/RNSSheetConfigurationApplicator.mm
+index cb40a5d7b641ab830f42710c20cfaad4bec59c22..5e4d038021c9357058c05c89612e682e57e94ae6 100644
+--- a/ios/core/modals/sheet/RNSSheetConfigurationApplicator.mm
++++ b/ios/core/modals/sheet/RNSSheetConfigurationApplicator.mm
+@@ -70,6 +70,7 @@
+     // Behavior updates
+     sheet.detents = nativeDetents;
+     sheet.prefersScrollingExpandsWhenScrolledToEdge = prefersScrollingExpands;
++    sheet.prefersEdgeAttachedInCompactHeight = YES;
+     if (initialDetentIdentifier != nil) {
+       sheet.selectedDetentIdentifier = initialDetentIdentifier;
+     }
 diff --git a/ios/react/containers/stack/host/RNSStackHostComponentView.mm b/ios/react/containers/stack/host/RNSStackHostComponentView.mm
 index 336980e8da33d6a35bb07a047b67a1e64703c537..176f9c2f29767bdc075a72e8419ff9c87883afdc 100644
 --- a/ios/react/containers/stack/host/RNSStackHostComponentView.mm
