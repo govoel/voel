@@ -2,6 +2,7 @@
   "$schema": "./node_modules/@effect/tsgo/oxlint-schema.json",
   "ignorePatterns": [".repos/**", ".agents/skills/**"],
   "plugins": ["unicorn", "typescript", "import", "oxc", "promise", "node", "eslint", "effecttsgo"],
+  "options": { "typeAware": true, "typeCheck": true, "denyWarnings": true },
   "categories": {
     "correctness": "error",
     "suspicious": "error",
@@ -34,7 +35,6 @@
     "effect-conventions/deterministic-identifiers": "error",
     "effect-conventions/no-context-service-class-make": "error",
     "effect-conventions/no-context-service-second-type-argument": "error",
-    "effect-conventions/no-effect-namespace-import": "error",
     "effect-conventions/no-known-value-widening": "error",
     "effect-conventions/no-manual-effect-error-tag": "error",
     "effect-conventions/no-manual-tag-comparison": "error",
@@ -82,7 +82,7 @@
     "import/prefer-default-export": "off",
     "import/no-default-export": "off",
     "import/no-named-export": "off",
-    "import/no-namespace": "off",
+    "import/no-namespace": ["error", { "ignore": ["#src/*"] }],
     "import/max-dependencies": "off",
     "import/exports-last": "off",
     "import/group-exports": "off",
@@ -118,7 +118,7 @@
     "promise/prefer-await-to-then": "off",
     "promise/prefer-await-to-callbacks": "off"
   },
-  "jsPlugins": ["eslint-plugin-turbo", "./.oxlint/index.mts"],
+  "jsPlugins": ["./.oxlint/index.mts"],
   "overrides": [
     {
       "files": ["**/*.test.ts"],

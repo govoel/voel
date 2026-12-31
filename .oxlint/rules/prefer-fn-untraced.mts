@@ -23,7 +23,7 @@ export const preferFnUntracedRule = defineRule({
 
         if (
           body.body.length !== 1 ||
-          statement.type !== 'ReturnStatement' ||
+          statement?.type !== 'ReturnStatement' ||
           statement.argument === null
         ) {
           return;

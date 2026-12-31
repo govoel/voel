@@ -21,6 +21,7 @@
     },
     "//#test": {
       "cache": true,
+      "env": ["CI"],
       "inputs": ["$TURBO_DEFAULT$", "!.repos/effect/**"],
       "outputLogs": "errors-only"
     },

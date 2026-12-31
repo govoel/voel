@@ -3,7 +3,6 @@ import { eslintCompatPlugin } from '@oxlint/plugins';
 import { deterministicIdentifiersRule } from './rules/deterministic-identifiers.mts';
 import { noContextServiceClassMakeRule } from './rules/no-context-service-class-make.mts';
 import { noContextServiceSecondTypeArgumentRule } from './rules/no-context-service-second-type-argument.mts';
-import { noEffectNamespaceImportRule } from './rules/no-effect-namespace-import.mts';
 import { noKnownValueWideningRule } from './rules/no-known-value-widening.mts';
 import { noManualEffectErrorTagRule } from './rules/no-manual-effect-error-tag.mts';
 import { noManualTagComparisonRule } from './rules/no-manual-tag-comparison.mts';
@@ -25,7 +24,6 @@ const plugin = eslintCompatPlugin({
     'deterministic-identifiers': deterministicIdentifiersRule,
     'no-context-service-class-make': noContextServiceClassMakeRule,
     'no-context-service-second-type-argument': noContextServiceSecondTypeArgumentRule,
-    'no-effect-namespace-import': noEffectNamespaceImportRule,
     'no-known-value-widening': noKnownValueWideningRule,
     'no-manual-effect-error-tag': noManualEffectErrorTagRule,
     'no-manual-tag-comparison': noManualTagComparisonRule,

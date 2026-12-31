@@ -139,7 +139,7 @@ export const visibleTypeAlias = (
 
   const [binding] = bindings;
 
-  return binding.kind === 'alias' ? binding.declaration : null;
+  return binding?.kind === 'alias' ? binding.declaration : null;
 };
 
 export const hasVisibleTypeBinding = (
