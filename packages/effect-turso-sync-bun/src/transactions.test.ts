@@ -14,6 +14,7 @@ import {
 } from 'effect';
 import { Reactivity } from 'effect/reactivity';
 import { SqlError } from 'effect/sql';
+import { Assert } from 'effect/testing';
 import { vi } from 'vitest';
 
 import { TursoSyncClient } from '#src/index.ts';
@@ -165,14 +166,11 @@ describe('Bun Turso Sync transactions', () => {
         )
         .pipe(Effect.exit);
 
-      expect(Exit.isFailure(failed)).toBe(true);
-
-      if (Exit.isFailure(failed)) {
-        expect(Cause.hasFails(failed.cause)).toBe(false);
-        expect(Cause.hasDies(failed.cause)).toBe(true);
-        expect(Cause.pretty(failed.cause)).toContain('Injected rollback failure');
-        expect(String.toLowerCase(Cause.pretty(failed.cause))).toContain('foreign key');
-      }
+      Assert.isExitFailure(failed);
+      Assert.isFalse(Exit.hasFails(failed));
+      Assert.hasDies(failed);
+      expect(Cause.pretty(failed.cause)).toContain('Injected rollback failure');
+      expect(String.toLowerCase(Cause.pretty(failed.cause))).toContain('foreign key');
 
       const unavailable = yield* sql`
         select
@@ -263,7 +261,7 @@ describe('Bun Turso Sync transactions', () => {
         .withTransaction(connection.executeUnprepared('ROLLBACK', [], void 0))
         .pipe(Effect.exit);
 
-      expect(Exit.isFailure(failed)).toBe(true);
+      Assert.isExitFailure(failed);
       expect(Array.filter(controls, (statement) => statement === 'ROLLBACK')).toHaveLength(1);
       yield* sql`
         insert into
@@ -396,7 +394,7 @@ describe('Bun Turso Sync transactions', () => {
 
         yield* Deferred.await(reading);
         yield* Effect.yieldNow;
-        expect(reader.pollUnsafe()).toBe(void 0);
+        Assert.isUndefined(reader.pollUnsafe());
         yield* Deferred.succeed(release, true);
         yield* Fiber.await(transaction);
         const readerValue = yield* Fiber.join(reader);

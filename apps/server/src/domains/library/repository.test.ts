@@ -2,6 +2,7 @@ import { expect, it } from '@effect/vitest';
 import { StoragePluginSettingsPersisted } from '@govoel/plugins/storage';
 import { Array, Effect, Layer, Option } from 'effect';
 import { Reactivity } from 'effect/reactivity';
+import { Assert } from 'effect/testing';
 
 import { Library } from '@repo/spec-api/domains/library/schema.ts';
 
@@ -44,8 +45,9 @@ it.layer(testLayer)('library repository', (iit) => {
       const library = { id: original.id };
       expect(original.storageKey.settings).toBe(null);
       const listed = yield* repository.list({ cursor: Option.none(), limit: 100 });
-      expect(Array.findFirst(listed, (row) => row.id === library.id)).toEqual(
-        Option.some(original)
+      Assert.some(
+        Array.findFirst(listed, (row) => row.id === library.id),
+        original
       );
 
       const omitted = yield* sql`
@@ -148,7 +150,10 @@ it.layer(testLayer)('library repository', (iit) => {
       const persisted = yield* repository.getById(library);
       expect(updated).toEqual(persisted);
       const listed = yield* repository.list({ cursor: Option.none(), limit: 100 });
-      expect(Array.findFirst(listed, (row) => row.id === library.id)).toEqual(Option.some(updated));
+      Assert.some(
+        Array.findFirst(listed, (row) => row.id === library.id),
+        updated
+      );
       const unchanged = yield* repository.getById({ id: other.id });
       expect(unchanged).toEqual(other);
     })

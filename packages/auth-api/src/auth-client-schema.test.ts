@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 
-import { Array, Deferred, Effect, Exit, Fiber, Option, Schema } from 'effect';
+import { Deferred, Effect, Fiber, Schema } from 'effect';
+import { Assert } from 'effect/testing';
 
 import * as AuthClientSchema from '#src/auth-client-schema.ts';
 
@@ -27,7 +28,7 @@ describe('AuthClientSchema.request', () => {
     expect(inputs).toEqual(['12', '12']);
     expect(signals).toHaveLength(2);
     expect(signals[0]).not.toBe(signals[1]);
-    expect(Array.every(signals, (signal) => !signal.aborted)).toBe(true);
+    Assert.allSatisfy(signals, (signal) => !signal.aborted);
   });
 
   it('aborts the request on interruption without turning it into a transport failure', async () => {
@@ -53,8 +54,7 @@ describe('AuthClientSchema.request', () => {
       yield* Fiber.interrupt(fiber);
       const exit = yield* Fiber.await(fiber);
       expect(signal.aborted).toBe(true);
-      expect(Exit.hasInterrupts(exit)).toBe(true);
-      expect(Exit.findErrorOption(exit)).toEqual(Option.none());
+      Assert.hasInterruptsOnly(exit);
     }).pipe(Effect.runPromise);
   });
 

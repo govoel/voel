@@ -11,14 +11,12 @@ import {
   Fiber,
   FileSystem,
   Layer,
-  Option,
-  Predicate,
   Schema,
 } from 'effect';
 import { HttpEffect, HttpServerRequest } from 'effect/http';
 import { Reactivity } from 'effect/reactivity';
 import { SqlClient, SqlError } from 'effect/sql';
-import { TestClock } from 'effect/testing';
+import { Assert, TestClock } from 'effect/testing';
 import { vi } from 'vitest';
 
 import { TursoClient as SourceTursoClient } from '@repo/effect-turso';
@@ -125,8 +123,8 @@ describe('TursoSyncClient', () => {
         onConnect: (sql) => sql`SELEC 1`.pipe(Effect.asVoid),
       }).pipe(Effect.scoped, Effect.flip);
 
-      expect(SqlError.isSqlError(error)).toBe(true);
-      expect(error.reason._tag).toBe('SqlSyntaxError');
+      Assert.isTrue(SqlError.isSqlError(error));
+      Assert.hasTag(error.reason, 'SqlSyntaxError');
       expect(close).toHaveBeenCalledTimes(1);
     }, Effect.provide(TestLayer))
   );
@@ -397,13 +395,12 @@ describe('TursoSyncClient', () => {
 
       yield* Effect.gen(function* () {
         yield* TestClock.adjust('1 second');
-        expect(queued.pollUnsafe()).toBeDefined();
+        Assert.defined(queued.pollUnsafe());
         const exit = yield* Fiber.join(queued);
-        expect(Exit.isFailure(exit)).toBe(true);
-
-        if (Exit.isFailure(exit)) {
-          expect(Option.getOrThrow(Cause.findErrorOption(exit.cause))._tag).toBe('TimeoutError');
-        }
+        Assert.isExitFailure(exit);
+        const error = Cause.findErrorOption(exit.cause);
+        Assert.isSome(error);
+        Assert.hasTag(error.value, 'TimeoutError');
       }).pipe(Effect.ensuring(Deferred.succeed(release, true)));
 
       yield* Fiber.join(transaction);
@@ -566,13 +563,8 @@ describe('TursoSyncClient', () => {
           ('a')
       `);
 
-      expect(SqlError.isSqlError(error)).toBe(true);
-      expect(error.reason._tag).toBe('UniqueViolation');
-
-      if (!Predicate.isTagged(error.reason, 'UniqueViolation')) {
-        return;
-      }
-
+      Assert.isTrue(SqlError.isSqlError(error));
+      Assert.hasTag(error.reason, 'UniqueViolation');
       expect(error.reason.constraint).toBe('test.name');
       expect(error.reason.isRetryable).toBe(false);
     }, Effect.provide(TestLayer))
@@ -594,8 +586,8 @@ describe('TursoSyncClient', () => {
           (1, null)
       `);
 
-      expect(SqlError.isSqlError(error)).toBe(true);
-      expect(error.reason._tag).toBe('ConstraintError');
+      Assert.isTrue(SqlError.isSqlError(error));
+      Assert.hasTag(error.reason, 'ConstraintError');
     }, Effect.provide(TestLayer))
   );
 
@@ -606,8 +598,8 @@ describe('TursoSyncClient', () => {
       const sql = yield* TursoSyncClient.make({ path: `${dir}/local.db` });
       // oxlint-disable-next-line sql/format -- malformed intentionally to exercise syntax errors
       const error = yield* Effect.flip(sql`SELEC 1`);
-      expect(SqlError.isSqlError(error)).toBe(true);
-      expect(error.reason._tag).toBe('SqlSyntaxError');
+      Assert.isTrue(SqlError.isSqlError(error));
+      Assert.hasTag(error.reason, 'SqlSyntaxError');
     }, Effect.provide(TestLayer))
   );
 
@@ -625,26 +617,16 @@ describe('TursoSyncClient', () => {
         Effect.exit(contender.withTransaction(Effect.void))
       );
 
-      expect(Exit.isFailure(exit)).toBe(true);
-
-      if (!Exit.isFailure(exit)) {
-        return;
-      }
-
-      expect(
-        Cause.hasDies(exit.cause),
+      Assert.isExitFailure(exit);
+      Assert.isFalse(
+        Exit.hasDies(exit),
         `expected a typed failure but the cause contains a defect:\n${Cause.pretty(exit.cause)}`
-      ).toBe(false);
+      );
       const errorOption = Cause.findErrorOption(exit.cause);
-      expect(Option.isSome(errorOption)).toBe(true);
-      const error = Option.getOrThrow(errorOption);
-      expect(SqlError.isSqlError(error)).toBe(true);
-      expect(error.reason._tag).toBe('LockTimeoutError');
-
-      if (!Predicate.isTagged(error.reason, 'LockTimeoutError')) {
-        return;
-      }
-
+      Assert.isSome(errorOption);
+      const error = errorOption.value;
+      Assert.isTrue(SqlError.isSqlError(error));
+      Assert.hasTag(error.reason, 'LockTimeoutError');
       expect(error.reason.isRetryable).toBe(true);
     }, Effect.provide(TestLayer))
   );
@@ -743,9 +725,7 @@ describe('TursoSyncClient', () => {
       const pull2 = yield* replica.pull;
       expect(pull2).toBe(false);
       expect(authorizationHeaders.length).toBeGreaterThan(0);
-      expect(Array.every(authorizationHeaders, (header) => header === 'Bearer test-token')).toBe(
-        true
-      );
+      Assert.allSatisfy(authorizationHeaders, (header) => header === 'Bearer test-token');
     }, Effect.provide(TestLayer))
   );
 
@@ -781,9 +761,9 @@ describe('TursoSyncClient', () => {
 
       rejectRequests = true;
       const error = yield* Effect.flip(replica.pull);
-      expect(error).toBeInstanceOf(TursoSyncError);
+      Assert.instanceOf(error, TursoSyncError);
       expect(error.operation).toBe('pull');
-      expect(SqlError.isSqlError(error)).toBe(false);
+      Assert.isFalse(SqlError.isSqlError(error));
 
       const rows = yield* replica`
           select
@@ -859,12 +839,10 @@ describe('TursoSyncClient', () => {
 
       expect(rows2).toEqual([{ id: 1 }]);
       expect(headers.slice(requestsBeforePull)).not.toHaveLength(0);
-      expect(
-        Array.every(
-          headers.slice(requestsBeforePull),
-          (header) => header === 'Bearer rotated-token'
-        )
-      ).toBe(true);
+      Assert.allSatisfy(
+        headers.slice(requestsBeforePull),
+        (header) => header === 'Bearer rotated-token'
+      );
     }, Effect.provide(TestLayer))
   );
 
@@ -924,11 +902,11 @@ describe('TursoSyncClient', () => {
 
       expect(rows).toEqual([]);
       expect(tokenCalls).toBe(callsBeforeSecondPull);
-      expect(interruption.pollUnsafe()).toBe(void 0);
+      Assert.isUndefined(interruption.pollUnsafe());
       yield* Deferred.succeed(allowCleanup, true);
       yield* Fiber.join(interruption);
       const firstExit = yield* Fiber.await(first);
-      expect(Exit.hasInterrupts(firstExit)).toBe(true);
+      Assert.hasInterrupts(firstExit);
       const secondValue = yield* Fiber.join(second);
       expect(secondValue).toBe(false);
       expect(tokenCalls).toBeGreaterThan(callsBeforeSecondPull);
@@ -968,7 +946,7 @@ describe('TursoSyncClient', () => {
       const isDoneResult = yield* Deferred.isDone(cleanedUp);
       expect(isDoneResult).toBe(true);
       const bootstrapExit = yield* Fiber.await(bootstrap);
-      expect(Exit.hasInterrupts(bootstrapExit)).toBe(true);
+      Assert.hasInterrupts(bootstrapExit);
 
       const replica = yield* TursoSyncClient.make({
         ...options,
@@ -1041,7 +1019,7 @@ describe('TursoSyncClient', () => {
         ])
       );
 
-      expect(error.reason._tag).toBe('UniqueViolation');
+      Assert.hasTag(error.reason, 'UniqueViolation');
 
       const rows = yield* sql`
         select
@@ -1102,7 +1080,7 @@ describe('TursoSyncClient', () => {
           ])
         );
 
-        expect(error.reason._tag).toBe('UniqueViolation');
+        Assert.hasTag(error.reason, 'UniqueViolation');
       }).pipe(sql.withTransaction);
 
       const rows = yield* sql`
@@ -1141,7 +1119,7 @@ describe('TursoSyncClient', () => {
           { concurrency: 1 }
         );
 
-        expect(Array.every(errors, SqlError.isSqlError)).toBe(true);
+        Assert.allSatisfy(errors, SqlError.isSqlError);
       }
     }, Effect.provide(TestLayer))
   );

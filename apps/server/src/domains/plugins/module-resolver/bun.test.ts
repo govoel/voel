@@ -1,6 +1,7 @@
 import { BunFileSystem } from '@effect/platform-bun';
 import { expect, it } from '@effect/vitest';
 import { Effect, FileSystem, Schema } from 'effect';
+import { Assert } from 'effect/testing';
 
 import { BunModuleResolverLayer } from '#src/domains/plugins/module-resolver/bun.ts';
 import { ModuleResolver } from '#src/domains/plugins/module-resolver/index.ts';
@@ -50,7 +51,7 @@ it.effect(
       const error = yield* resolver.resolve(request).pipe(Effect.flip);
 
       expect(error).toMatchObject({ _tag: 'ModuleResolutionError', ...request });
-      expect(error.cause).toBeInstanceOf(Error);
+      Assert.instanceOf(error.cause, Error);
     },
     Effect.scoped,
     Effect.provide([BunFileSystem.layer, BunModuleResolverLayer])

@@ -15,7 +15,7 @@ import {
 } from 'effect/http';
 import { HttpApiClient, HttpApiMiddleware, HttpApiTest } from 'effect/http-api';
 import { Reactivity } from 'effect/reactivity';
-import { TestClock } from 'effect/testing';
+import { Assert, TestClock } from 'effect/testing';
 
 import { TursoClient } from '@repo/effect-turso';
 import { Api } from '@repo/spec-api';
@@ -447,12 +447,12 @@ it.layer(testLayer)('library lifecycle', (iit) => {
       expect(
         Array.map(page.items, ({ name, storagePluginStatus }) => ({ name, storagePluginStatus }))
       ).toEqual([{ name: 'Page first', storagePluginStatus: 'healthy' }]);
-      expect(page.nextCursor).toEqual(Option.some(first.id));
+      Assert.some(page.nextCursor, first.id);
       const last = yield* client.library.list({ query: { cursor: page.nextCursor, limit: 10 } });
       expect(
         Array.map(last.items, ({ name, storagePluginStatus }) => ({ name, storagePluginStatus }))
       ).toEqual([{ name: 'Page second', storagePluginStatus: 'healthy' }]);
-      expect(last.nextCursor).toEqual(Option.none());
+      Assert.isNone(last.nextCursor);
     })
   );
 });
@@ -814,7 +814,7 @@ it.layer(wireTestLayer)('library HTTP transport', (iit) => {
       });
 
       expect(forms).toMatchObject({ movie: [{ name: 'root' }] });
-      expect(forms.show).toBeUndefined();
+      Assert.isUndefined(forms.show);
       const payload = { ...input, type: Library.fields.type.make('show') };
 
       const createError = yield* client.library
