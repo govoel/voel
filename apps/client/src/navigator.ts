@@ -1,4 +1,4 @@
-import { BackHandler, Linking } from '@effect/ui-native/kit';
+import { Linking } from '@effect/ui-native/kit';
 import { Array, Match, Option, Record, Schema } from 'effect';
 import { Component, UiSchema, UiStruct } from 'effect/ui';
 
@@ -100,17 +100,11 @@ export const Navigator = Component.define({
         account: UiStruct.evolve({ screens: Array.filter((screen) => screen.id !== id) }),
       }),
   },
-  subscriptions: ({ model }) => [
+  subscriptions: () => [
     Linking.onURL((url) =>
       Option.getOrUndefined(
         Option.map(linkedRoute(url), (route) => NavigatorMessage.OpenedRoute({ route }))
       )
     ),
-    model.tabs.selected !== 'Home' &&
-      Array.every(
-        [...model.tabs.stacks[model.tabs.selected], ...model.account.screens],
-        ({ isClosing }) => isClosing
-      ) &&
-      BackHandler.onPress(NavigatorMessage.OpenedRoute({ route: AppRoute.Home() })),
   ],
 });

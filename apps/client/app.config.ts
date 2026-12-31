@@ -15,5 +15,5 @@ export default {
     bundleIdentifier: 'app.voel.client',
     supportsTablet: true,
   },
-  plugins: ['./plugins/with-material.ts'],
+  plugins: ['./plugins/with-material.ts', './plugins/with-native-back.ts'],
 } satisfies ExpoConfig;
