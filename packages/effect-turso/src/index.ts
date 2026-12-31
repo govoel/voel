@@ -1,6 +1,7 @@
 import { connect } from '@govoel/turso-database';
 import type { SyncRequest } from '@govoel/turso-database';
 import {
+  Array,
   Context,
   Duration,
   Effect,
@@ -28,6 +29,27 @@ import type { SqlConnection } from 'effect/sql';
 const ATTR_DB_SYSTEM_NAME = 'db.system.name';
 
 const MAX_BUSY_TIMEOUT = 2_147_483_647;
+
+const toBindParams = (params: ReadonlyArray<unknown>) =>
+  Array.map(params, (param) => {
+    if (param === void 0) {
+      return null;
+    }
+
+    if (Predicate.isObjectKeyword(param) && !Predicate.isUint8Array(param)) {
+      throw new TypeError(`Unsupported SQL parameter: ${Object.prototype.toString.call(param)}`);
+    }
+
+    return param;
+  });
+
+const toStreamError = (cause: unknown) =>
+  SqlError.SqlError.make({
+    reason: classifyTursoError(cause, {
+      message: 'Failed to stream statement',
+      operation: 'executeStream',
+    }),
+  });
 
 export class TursoConfigError extends Schema.TaggedError<
   TursoConfigError,
@@ -196,7 +218,7 @@ export class TursoClient extends Context.Service<TursoClient>()('@repo/effect-tu
                   statement.safeIntegers(useSafeIntegers);
                   statement.raw(false);
 
-                  return statement.all(...params);
+                  return statement.all(toBindParams(params));
                 },
                 catch: (cause) =>
                   SqlError.SqlError.make({
@@ -223,10 +245,10 @@ export class TursoClient extends Context.Service<TursoClient>()('@repo/effect-tu
                   if (statement.columns().length > 0) {
                     statement.raw(false);
 
-                    return statement.all(...params);
+                    return statement.all(toBindParams(params));
                   }
 
-                  return statement.run(...params);
+                  return statement.run(toBindParams(params));
                 },
                 catch: (cause) =>
                   SqlError.SqlError.make({
@@ -263,7 +285,7 @@ export class TursoClient extends Context.Service<TursoClient>()('@repo/effect-tu
                   statement.safeIntegers(useSafeIntegers);
                   statement.raw(true);
 
-                  return statement.all(...params);
+                  return statement.all(toBindParams(params));
                 },
                 catch: (cause) =>
                   SqlError.SqlError.make({
@@ -285,15 +307,14 @@ export class TursoClient extends Context.Service<TursoClient>()('@repo/effect-tu
             statement.safeIntegers(useSafeIntegers);
             statement.raw(false);
 
+            const rows = yield* Effect.try({
+              try: () => statement.iterate(toBindParams(params)),
+              catch: toStreamError,
+            });
+
             return Stream.fromAsyncIterable<SqlConnection.Row, SqlError.SqlError>(
-              statement.iterate(...params),
-              (cause) =>
-                SqlError.SqlError.make({
-                  reason: classifyTursoError(cause, {
-                    message: 'Failed to stream statement',
-                    operation: 'executeStream',
-                  }),
-                })
+              rows,
+              toStreamError
             );
           })
         );

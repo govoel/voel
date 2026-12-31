@@ -4,6 +4,7 @@ import { Database } from '@tursodatabase/sync';
 import {
   Array,
   Cause,
+  DateTime,
   Deferred,
   Effect,
   Exit,
@@ -1114,6 +1115,57 @@ describe('TursoSyncClient', () => {
       `;
 
       expect(rows).toEqual([{ id: 1 }, { id: 2 }]);
+    }, Effect.provide(TestLayer))
+  );
+
+  it.effect(
+    'rejects parameters Turso would misread instead of reusing the previous value',
+    Effect.fnUntraced(function* () {
+      const sql = yield* TursoSyncClient.make({ path: ':memory:' });
+      const select = (value: unknown) => sql.unsafe('select ? as value', [value]);
+
+      for (const value of [
+        DateTime.toDateUtc(DateTime.makeUnsafe(0)),
+        { a: 1 },
+        ['x', 'y'],
+        new Float64Array([1.5]),
+      ]) {
+        const previous = yield* select('previous');
+        expect(previous).toEqual([{ value: 'previous' }]);
+
+        const statement = select(value);
+
+        const errors = yield* Effect.forEach(
+          [statement, statement.raw, statement.values],
+          (run) => run.pipe(Effect.asVoid, Effect.flip),
+          { concurrency: 1 }
+        );
+
+        expect(Array.every(errors, SqlError.isSqlError)).toBe(true);
+      }
+    }, Effect.provide(TestLayer))
+  );
+
+  it.effect(
+    'binds undefined as null instead of reusing the previous value',
+    Effect.fnUntraced(function* () {
+      const sql = yield* TursoSyncClient.make({ path: ':memory:' });
+      const select = (value: unknown) => sql.unsafe('select ? as value', [value]);
+
+      const previous = yield* select('previous');
+      const missing = yield* select(void 0);
+      expect(previous).toEqual([{ value: 'previous' }]);
+      expect(missing).toEqual([{ value: null }]);
+    }, Effect.provide(TestLayer))
+  );
+
+  it.effect(
+    'binds bytes',
+    Effect.fnUntraced(function* () {
+      const sql = yield* TursoSyncClient.make({ path: ':memory:' });
+
+      const rows = yield* sql.unsafe('select hex(?) as value', [new Uint8Array([1, 255])]);
+      expect(rows).toEqual([{ value: '01FF' }]);
     }, Effect.provide(TestLayer))
   );
 });
