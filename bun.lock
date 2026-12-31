@@ -39,7 +39,7 @@
         "@effect/vitest": "4.2.1",
         "@repo/tsconfig": "workspace:*",
         "bun-types": "1.4.5",
-        "flow-remove-types": "2.350.0",
+        "flow-remove-types": "2.353.0",
         "sf-symbols-typescript": "2.2.0",
         "sucrase": "3.35.1",
         "typescript": "7.0.2",
@@ -1093,11 +1093,11 @@
 
     "flow-enums-runtime": ["flow-enums-runtime@0.0.6", "", {}, "sha512-3PYnM29RFXwvAN6Pc/scUfkI7RwhQ/xqyLUyPNlXUp9S40zI8nup9tUSrTLSVnWGBN38FNiGWbwZOB6uR4OGdw=="],
 
-    "flow-estree": ["flow-estree@0.350.0", "", {}, "sha512-4f4cxGbGSLIHox4uD2s6UKs45fm6jfs0lS+40jt2Y8nhgvaEEBLjJTs8Boc+thM3Jax1XJOAYobGFa7f/fE4Vw=="],
+    "flow-estree": ["flow-estree@0.353.0", "", {}, "sha512-d16WS4Xn9H7PYKdFaz5Fl6MAxcWCUHkz3brZ3UWz+jUJ3xgW1A3cD61u1Z2HYzlNcE7FKE1POkudTbKZiXyX7w=="],
 
-    "flow-parser": ["flow-parser@0.350.0", "", { "dependencies": { "flow-estree": "0.350.0" } }, "sha512-spgU1XTMXO726J/ww0CFcPWDnD8oddSE09WWdIQoaz60QoI4dxvUH6ttu27eTclwGpJIFcUorGEFBKNUXLOAkw=="],
+    "flow-parser": ["flow-parser@0.353.0", "", { "dependencies": { "flow-estree": "0.353.0" } }, "sha512-ZfX9py/f4gXaD46uZ5eorxdnaI0raS1SrFfH+1aY4g4SpjitycsNR/82qUtz9X+NAu4YHeDmLi6ZNifhY4HYxA=="],
 
-    "flow-remove-types": ["flow-remove-types@2.350.0", "", { "dependencies": { "flow-enums-runtime": "^0.0.6", "flow-parser": "^0.350.0", "pirates": "^3.0.2", "source-map-support": "^0.5.21", "vlq": "^0.2.1" }, "bin": { "flow-node": "flow-node", "flow-remove-types": "flow-remove-types" } }, "sha512-QPYUEWEJyQkAOSkEsd7m6C870GZ8feoqcMvoFd/JFQAwb/lb19f9vIFfBXsWE6FHQUPhvVocofMoPWym51FBHg=="],
+    "flow-remove-types": ["flow-remove-types@2.353.0", "", { "dependencies": { "flow-enums-runtime": "^0.0.6", "flow-parser": "^0.353.0", "pirates": "^3.0.2", "source-map-support": "^0.5.21", "vlq": "^0.2.1" }, "bin": { "flow-node": "flow-node", "flow-remove-types": "flow-remove-types" } }, "sha512-1CUXn3jWxTqIRVjd6+RRy/FFWNWmhZBi1lGY/4+5WsOABzHyC1tL1hQyAeOGwXk1cIAfK336kfyp+sa8q7fAuA=="],
 
     "fresh": ["fresh@0.5.2", "", {}, "sha512-zJ2mQYM18rEFOudeV4GShTGIQ7RbzA7ozbU9I/XBpm7kqgMywgmylMwXHxZJmkVoYkna9d2pVXVXPdYTP9ej8Q=="],
 
