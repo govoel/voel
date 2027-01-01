@@ -11,6 +11,7 @@ import {
   CurrentSession,
   ForbiddenError,
   UnauthorizedError,
+  protocolVersion,
 } from '@repo/spec-api/domains/auth/http.ts';
 
 import { version } from '#package.json' with { type: 'json' };
@@ -102,7 +103,7 @@ const ServerHandlersLayerNoDeps = HttpApiBuilder.group(
         server: 'voel' as const,
         serverId,
         version,
-        protocol: 1,
+        protocol: protocolVersion,
         needsSetup: !hasUsers,
       }))
     );

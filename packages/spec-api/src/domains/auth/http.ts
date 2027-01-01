@@ -60,6 +60,8 @@ export class AdminMiddleware extends HttpApiMiddleware.Service<
   { requires: CurrentSession }
 >()('@repo/spec-api/domains/auth/http/AdminMiddleware', { error: ForbiddenError }) {}
 
+export const protocolVersion = 1;
+
 export class ServerInfo extends Schema.Struct({
   server: Schema.Literal('voel'),
   serverId: Schema.String.check(Schema.isUUID()).pipe(
