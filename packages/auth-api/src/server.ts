@@ -6,7 +6,7 @@ import { testUtils } from 'better-auth/plugins';
 import { admin } from 'better-auth/plugins/admin';
 import { bearer } from 'better-auth/plugins/bearer';
 import { username } from 'better-auth/plugins/username';
-import { Context, Duration, Effect, Option, Schema } from 'effect';
+import { Context, Duration, Effect, Option, Predicate, Schema } from 'effect';
 
 import { authRoles } from '#src/roles.ts';
 import {
@@ -15,6 +15,12 @@ import {
   AuthTransportError,
   InvalidAuthResponseError,
 } from '#src/shared.ts';
+
+const signUpClosed = () =>
+  new APIError('BAD_REQUEST', {
+    code: 'EMAIL_PASSWORD_SIGN_UP_DISABLED',
+    message: 'Email and password sign up is not enabled',
+  });
 
 const createServerAuthClient = (config: {
   secret: NonNullable<BetterAuthOptions['secret']>;
@@ -47,7 +53,7 @@ const createServerAuthClient = (config: {
     ],
     secret: config.secret,
     advanced: { cookiePrefix: 'auth', database: { joins: true } },
-    emailAndPassword: { enabled: true, autoSignIn: true, disableSignUp: true },
+    emailAndPassword: { enabled: true, autoSignIn: true },
     telemetry: { enabled: false },
     trustedOrigins: ['voel://', 'voel-preview://', 'voel-dev://'],
     logger: config.logger,
@@ -70,11 +76,16 @@ const createServerAuthClient = (config: {
             databaseHooks: {
               user: {
                 create: {
-                  before: async (user) => {
+                  before: async (user, endpoint) => {
                     const userCount = await ctx.internalAdapter.countTotalUsers();
 
                     if (userCount === 0) {
                       return { data: { ...user, role: 'admin' } };
+                    }
+
+                    // Better Auth runs this inside the sign-up transaction, so simultaneous sign-ups can't both pass.
+                    if (endpoint?.path === '/sign-up/email') {
+                      throw signUpClosed();
                     }
 
                     return { data: user };
@@ -89,26 +100,19 @@ const createServerAuthClient = (config: {
     ],
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
-        if (ctx.path === '/sign-up/email') {
-          if (!('username' in ctx.body)) {
-            throw new APIError('BAD_REQUEST', {
-              code: 'MUST_SIGN_UP_WITH_USERNAME',
-              message: 'Email sign-up is disabled. Please sign up with a username.',
-            });
-          } else {
-            const userCount = await ctx.context.internalAdapter.countTotalUsers();
-            const disableSignUp = userCount > 0;
+        if (ctx.path !== '/sign-up/email') {
+          return;
+        }
 
-            if (ctx.context.options.emailAndPassword !== void 0) {
-              ctx.context.options.emailAndPassword.disableSignUp = disableSignUp;
-            } else {
-              ctx.context.options.emailAndPassword = {
-                enabled: false,
-                autoSignIn: true,
-                disableSignUp,
-              };
-            }
-          }
+        if (!Predicate.hasProperty(ctx.body, 'username')) {
+          throw new APIError('BAD_REQUEST', {
+            code: 'MUST_SIGN_UP_WITH_USERNAME',
+            message: 'Email sign-up is disabled. Please sign up with a username.',
+          });
+        }
+
+        if ((await ctx.context.internalAdapter.countTotalUsers()) > 0) {
+          throw signUpClosed();
         }
       }),
     },
