@@ -130,13 +130,6 @@ const userAgentHeaders = Option.match({
   onSome: (userAgent: string) => ({ 'user-agent': userAgent }),
 });
 
-class BetterAuthRefusal extends Schema.Struct({
-  code: AuthRequestError.fields.code,
-  message: AuthRequestError.fields.message,
-}) {
-  public static readonly decodeUnknownEffect = Schema.decodeUnknownEffect(this);
-}
-
 class BetterAuthCallError extends Schema.TaggedError<
   BetterAuthCallError,
   { readonly brand: unique symbol }
@@ -159,11 +152,8 @@ const request = <Result extends Schema.Constraint>({
     Effect.catchTags({
       SchemaError: Effect.die,
       BetterAuthCallError: ({ cause }) =>
-        isAPIError(cause) && cause.statusCode < 500
-          ? Effect.flatMap(
-              Effect.orDie(BetterAuthRefusal.decodeUnknownEffect(cause.body)),
-              (refusal) => AuthRequestError.make(refusal)
-            )
+        isAPIError(cause) && cause.statusCode < 500 && cause.body?.code !== void 0
+          ? AuthRequestError.make({ code: cause.body.code, message: cause.message })
           : Effect.die(cause),
     })
   );
