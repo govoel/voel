@@ -78,7 +78,11 @@ export class AuthSession extends Schema.Struct({
   Schema.makeFilter(({ session, user }) => session.userId === user.id, {
     message: 'Session must belong to the returned user',
   })
-) {}
+) {
+  public static readonly decodeUnknownNullable = Schema.decodeUnknownEffect(
+    Schema.OptionFromNullOr(this)
+  );
+}
 
 export class AuthUsersPage extends Schema.Struct({
   users: Schema.Array(AuthUser),

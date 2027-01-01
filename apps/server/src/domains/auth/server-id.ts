@@ -5,29 +5,30 @@ import { ServerInfo } from '@repo/spec-api/domains/auth/http.ts';
 
 import { ApiConfig } from '#src/config.ts';
 
-const ServerIdFile = Schema.fromJsonString(
-  Schema.Struct({ version: Schema.Literal(1), id: ServerInfo.fields.serverId })
-);
-
-const encodeServerIdFile = Schema.encodeEffect(ServerIdFile);
-
-const decodeServerIdFile = Schema.decodeEffect(ServerIdFile);
+class ServerIdFile extends Schema.Struct({
+  version: Schema.Literal(1),
+  id: ServerInfo.fields.serverId,
+}) {
+  private static readonly fromJsonString = Schema.fromJsonString(this);
+  public static readonly decodeEffect = Schema.decodeEffect(this.fromJsonString);
+  public static readonly encodeEffect = Schema.encodeEffect(this.fromJsonString);
+}
 
 export const loadServerId = Effect.gen(function* () {
   const { server } = yield* ApiConfig;
   const fs = yield* FileSystem.FileSystem;
 
   if (!(yield* fs.exists(server.idFilename))) {
-    const contents = yield* encodeServerIdFile({
+    const contents = yield* ServerIdFile.encodeEffect({
       version: 1,
-      id: ServerInfo.fields.serverId.make(SecureRandom.uuidV4Unsafe()),
+      id: ServerIdFile.fields.id.make(SecureRandom.uuidV4Unsafe()),
     });
 
     yield* fs.writeFileString(server.idFilename, contents, { flag: 'wx' });
   }
 
   const contents = yield* fs.readFileString(server.idFilename);
-  const { id } = yield* decodeServerIdFile(contents);
+  const { id } = yield* ServerIdFile.decodeEffect(contents);
 
   return id;
 });

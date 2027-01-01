@@ -5,7 +5,7 @@ import { testUtils } from 'better-auth/plugins';
 import { admin } from 'better-auth/plugins/admin';
 import { bearer } from 'better-auth/plugins/bearer';
 import { username } from 'better-auth/plugins/username';
-import { Context, Duration, Effect, Option, Redacted, Schema, Struct } from 'effect';
+import { Context, Duration, Effect, Option, Redacted, Schema } from 'effect';
 import { SecureRandom } from 'effect/crypto';
 
 import { authRoles } from '#src/roles.ts';
@@ -130,11 +130,12 @@ const userAgentHeaders = Option.match({
   onSome: (userAgent: string) => ({ 'user-agent': userAgent }),
 });
 
-const decodeSession = Schema.decodeUnknownEffect(Schema.OptionFromNullOr(AuthSession));
-
-const decodeRefusal = Schema.decodeUnknownEffect(
-  Schema.Struct(Struct.pick(AuthRequestError.fields, ['code', 'message']))
-);
+class BetterAuthRefusal extends Schema.Struct({
+  code: AuthRequestError.fields.code,
+  message: AuthRequestError.fields.message,
+}) {
+  public static readonly decodeUnknownEffect = Schema.decodeUnknownEffect(this);
+}
 
 class BetterAuthCallError extends Schema.TaggedError<
   BetterAuthCallError,
@@ -159,8 +160,9 @@ const request = <Result extends Schema.Constraint>({
       SchemaError: Effect.die,
       BetterAuthCallError: ({ cause }) =>
         isAPIError(cause) && cause.statusCode < 500
-          ? Effect.flatMap(Effect.orDie(decodeRefusal(cause.body)), (refusal) =>
-              AuthRequestError.make(refusal)
+          ? Effect.flatMap(
+              Effect.orDie(BetterAuthRefusal.decodeUnknownEffect(cause.body)),
+              (refusal) => AuthRequestError.make(refusal)
             )
           : Effect.die(cause),
     })
@@ -240,7 +242,7 @@ export class AuthServerClient extends Context.Service<AuthServerClient>()(
             try: async () => client.api.getSession({ headers: { authorization } }),
             catch: (cause) => BetterAuthCallError.make({ cause }),
           }).pipe(
-            Effect.flatMap(decodeSession),
+            Effect.flatMap(AuthSession.decodeUnknownNullable),
             Effect.catchTags({
               SchemaError: Effect.die,
               // Better Auth throws this when the session is deleted while it's being renewed.
