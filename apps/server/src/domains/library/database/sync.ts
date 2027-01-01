@@ -15,7 +15,6 @@ import { LibraryDatabase } from '#src/domains/library/database/index.ts';
 
 const response = { success: Schema.Uint8Array.pipe(HttpApiSchema.asUint8Array()) };
 
-// Turso's sync client calls these endpoints, so they aren't part of the app's own contract.
 const LibrarySyncApi = HttpApi.make('LibrarySyncApi').add(
   HttpApiGroup.make('librarySync')
     .add(

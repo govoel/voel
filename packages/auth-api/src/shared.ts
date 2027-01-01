@@ -14,7 +14,6 @@ export class SignUpClosedError extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >('@repo/auth-api/shared/SignUpClosedError')('SignUpClosedError', {}, { httpApiStatus: 403 }) {}
 
-/** Better Auth refused the request, for the reason in `code`. */
 export class AuthRequestError extends Schema.TaggedError<
   AuthRequestError,
   { readonly brand: unique symbol }

@@ -253,7 +253,6 @@ export class AuthServerClient extends Context.Service<AuthServerClient>()(
             })
           ),
 
-        // Better Auth's own sign-out reports success even when deleting the session fails.
         signOut: (token: SessionToken) =>
           request({
             Result: Schema.Struct({ status: Schema.Literal(true) }),

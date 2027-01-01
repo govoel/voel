@@ -147,7 +147,6 @@ it.effect(
 it.effect(
   'only lets one of several simultaneous first sign-ups through',
   Effect.fnUntraced(function* () {
-    // Over HTTP the requests rarely overlap enough to need the guard.
     const auth = yield* AuthServerClient;
     const code = yield* setupCode;
 
@@ -229,20 +228,26 @@ it.effect(
 );
 
 it.effect(
-  'rejects fields that could ban a user or change their role through a profile edit',
+  'ignores a role or ban sent with a profile edit',
   Effect.fnUntraced(function* () {
     const { admin, headers } = yield* setupAdmin;
     const reader = yield* admin.users.create({ payload: readerInput });
-    const profile = { name: 'Reader', username: 'reader', email: 'reader@example.com' };
 
-    for (const extra of [{ role: 'admin' }, { banned: true }, { banReason: 'Reason' }]) {
-      const response = yield* HttpClient.put(`/api/users/${reader.id}`, {
-        headers,
-        body: HttpBody.jsonUnsafe({ ...profile, ...extra }),
-      });
+    const response = yield* HttpClient.put(`/api/users/${reader.id}`, {
+      headers,
+      body: HttpBody.jsonUnsafe({
+        name: 'Renamed',
+        username: 'reader',
+        email: 'reader@example.com',
+        role: 'admin',
+        banned: true,
+      }),
+    });
 
-      expect(response.status).toBe(400);
-    }
+    expect(response.status).toBe(200);
+    const database = yield* AuthDatabase;
+    const row: unknown = database.prepare('select * from "user" where id = ?').get(reader.id);
+    expect(row).toMatchObject({ name: 'Renamed', role: 'under18', banned: 0 });
   }, Effect.provide(testLayer))
 );
 

@@ -70,65 +70,61 @@ export class ServerInfo extends Schema.Struct({
   needsSetup: Schema.Boolean,
 }) {}
 
-const userPath = { params: Schema.Struct({ id: AuthUser.fields.id }) };
+export const AuthApi = HttpApi.make('AuthApi').add(
+  HttpApiGroup.make('server').add(
+    HttpApiEndpoint.get('info', '/api/server/info', { success: ServerInfo })
+  ),
 
-export const AuthApi = HttpApi.make('AuthApi')
-  .add(
-    HttpApiGroup.make('server').add(
-      HttpApiEndpoint.get('info', '/api/server', { success: ServerInfo })
-    ),
+  HttpApiGroup.make('auth').add(
+    HttpApiEndpoint.post('signUp', '/api/auth/sign-up', {
+      payload: AuthSignUpInput,
+      success: AuthUserResponse,
+      error: [InvalidSetupCodeError, SignUpClosedError, AuthRequestError],
+    }),
 
-    HttpApiGroup.make('auth').add(
-      HttpApiEndpoint.post('signUp', '/api/auth/sign-up', {
-        payload: AuthSignUpInput,
-        success: AuthUserResponse,
-        error: [InvalidSetupCodeError, SignUpClosedError, AuthRequestError],
-      }),
+    HttpApiEndpoint.post('signIn', '/api/auth/sign-in', {
+      payload: AuthSignInInput,
+      success: AuthUserResponse,
+      error: AuthRequestError,
+    }),
 
-      HttpApiEndpoint.post('signIn', '/api/auth/sign-in', {
-        payload: AuthSignInInput,
-        success: AuthUserResponse,
+    HttpApiEndpoint.get('getSession', '/api/auth/session', {
+      success: AuthSession,
+    }).middleware(AuthMiddleware),
+
+    HttpApiEndpoint.post('signOut', '/api/auth/sign-out', {
+      success: HttpApiSchema.NoContent,
+    }).middleware(AuthMiddleware)
+  ),
+
+  HttpApiGroup.make('users')
+    .add(
+      HttpApiEndpoint.get('list', '/api/users', {
+        query: AuthListUsersInput,
+        success: AuthUsersPage,
         error: AuthRequestError,
       }),
 
-      HttpApiEndpoint.get('getSession', '/api/auth/session', {
-        success: AuthSession,
-      }).middleware(AuthMiddleware),
+      HttpApiEndpoint.post('create', '/api/users', {
+        payload: AuthCreateUserInput,
+        success: AuthUser,
+        error: AuthRequestError,
+      }),
 
-      HttpApiEndpoint.post('signOut', '/api/auth/sign-out', {
-        success: HttpApiSchema.NoContent,
-      }).middleware(AuthMiddleware)
-    ),
+      HttpApiEndpoint.put('update', '/api/users/:id', {
+        params: Schema.Struct({ id: AuthUser.fields.id }),
+        payload: AuthUpdateUserInput,
+        success: AuthUser,
+        error: AuthRequestError,
+      }),
 
-    HttpApiGroup.make('users')
-      .add(
-        HttpApiEndpoint.get('list', '/api/users', {
-          query: AuthListUsersInput,
-          success: AuthUsersPage,
-          error: AuthRequestError,
-        }),
-
-        HttpApiEndpoint.post('create', '/api/users', {
-          payload: AuthCreateUserInput,
-          success: AuthUser,
-          error: AuthRequestError,
-        }),
-
-        HttpApiEndpoint.put('update', '/api/users/:id', {
-          ...userPath,
-          payload: AuthUpdateUserInput,
-          success: AuthUser,
-          error: AuthRequestError,
-        }),
-
-        HttpApiEndpoint.put('setRole', '/api/users/:id/role', {
-          ...userPath,
-          payload: AuthSetRoleInput,
-          success: AuthUser,
-          error: AuthRequestError,
-        })
-      )
-      .middleware(AdminMiddleware)
-      .middleware(AuthMiddleware)
-  )
-  .annotate(HttpApi.PayloadParseOptions, { onExcessProperty: 'error' });
+      HttpApiEndpoint.put('setRole', '/api/users/:id/role', {
+        params: Schema.Struct({ id: AuthUser.fields.id }),
+        payload: AuthSetRoleInput,
+        success: AuthUser,
+        error: AuthRequestError,
+      })
+    )
+    .middleware(AdminMiddleware)
+    .middleware(AuthMiddleware)
+);
