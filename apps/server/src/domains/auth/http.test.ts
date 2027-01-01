@@ -59,6 +59,20 @@ it.describe('auth customizations', () => {
   );
 
   it.effect(
+    'should reject sign up without a request body',
+    Effect.fnUntraced(
+      function* () {
+        const response = yield* HttpClient.post('http://test/api/auth/sign-up/email');
+        const body = yield* response.json;
+
+        expect(response.status).toBe(400);
+        expect(body).toMatchObject({ code: 'MUST_SIGN_UP_WITH_USERNAME' });
+      },
+      (effect) => effect.pipe(Effect.provide([TestServerLayer, FetchHttpClient.layer]))
+    )
+  );
+
+  it.effect(
     'should disable unused auth endpoints',
     Effect.fnUntraced(
       function* () {
@@ -146,6 +160,36 @@ it.describe('auth customizations', () => {
           _tag: 'BetterAuthApiError',
           code: 'EMAIL_PASSWORD_SIGN_UP_DISABLED',
         });
+      },
+      (effect) => effect.pipe(Effect.provide(TestServerLayer))
+    )
+  );
+
+  it.effect(
+    'should only let one of several simultaneous first sign ups through',
+    Effect.fnUntraced(
+      function* () {
+        const auth = yield* AuthClient.make({
+          createClient: () => createAuthClient({ baseURL: 'http://test/', plugins: [] }),
+        });
+
+        const [created, rejected] = yield* Effect.partition(
+          ['first', 'second', 'third'],
+          (username) =>
+            auth.signUp.email({
+              name: username,
+              username,
+              email: `${username}@example.com`,
+              password: 'password',
+            }),
+          { concurrency: 'unbounded' }
+        );
+
+        expect(created).toMatchObject([{ user: { role: 'admin' } }]);
+        expect(rejected).toMatchObject([
+          { reason: { code: 'EMAIL_PASSWORD_SIGN_UP_DISABLED' } },
+          { reason: { code: 'EMAIL_PASSWORD_SIGN_UP_DISABLED' } },
+        ]);
       },
       (effect) => effect.pipe(Effect.provide(TestServerLayer))
     )

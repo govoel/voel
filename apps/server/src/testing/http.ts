@@ -5,8 +5,6 @@ import { HttpApiMiddleware } from 'effect/http-api';
 import { AuthServerClient } from '@repo/auth-api/server.ts';
 import { AuthMiddleware } from '@repo/spec-api/domains/auth/http.ts';
 
-import { AuthDatabase } from '#src/domains/auth/database/index.ts';
-
 export const makeAuthedClient = Effect.fnUntraced(function* (user: {
   readonly username: string;
   readonly role: 'admin' | 'user' | 'under18';
@@ -14,23 +12,18 @@ export const makeAuthedClient = Effect.fnUntraced(function* (user: {
   readonly name?: string;
 }) {
   const auth = yield* AuthServerClient;
-  const database = yield* AuthDatabase;
-  const { test } = yield* auth.$context;
+  const { adapter, test } = yield* auth.$context;
 
-  const savedUser = yield* Effect.promise(async () =>
-    test.saveUser(
-      test.createUser({
-        role: user.role,
-        username: user.username,
-        email: user.email ?? `${user.username}@test.localhost`,
-        name: user.name ?? `Test User: ${user.username}`,
-      })
-    )
-  );
-
-  yield* Effect.sync(() => {
-    database.prepare('update "user" set "role" = ? where "id" = ?').run([user.role, savedUser.id]);
+  const savedUser = test.createUser({
+    role: user.role,
+    username: user.username,
+    email: user.email ?? `${user.username}@test.localhost`,
+    name: user.name ?? `Test User: ${user.username}`,
   });
+
+  yield* Effect.promise(async () =>
+    adapter.create({ model: 'user', data: savedUser, forceAllowId: true })
+  );
 
   yield* Effect.addFinalizer(() => Effect.promise(async () => test.deleteUser(savedUser.id)));
 

@@ -6,7 +6,7 @@ import { testUtils } from 'better-auth/plugins';
 import { admin } from 'better-auth/plugins/admin';
 import { bearer } from 'better-auth/plugins/bearer';
 import { username } from 'better-auth/plugins/username';
-import { Context, Duration, Effect, Option, Schema } from 'effect';
+import { Context, Duration, Effect, Option, Predicate, Schema } from 'effect';
 
 import { authRoles } from '#src/roles.ts';
 import {
@@ -15,6 +15,11 @@ import {
   AuthTransportError,
   InvalidAuthResponseError,
 } from '#src/shared.ts';
+
+const signUpClosed = {
+  error: 'EMAIL_PASSWORD_SIGN_UP_DISABLED',
+  errorDescription: 'Email and password sign up is not enabled',
+};
 
 const createServerAuthClient = (config: {
   secret: NonNullable<BetterAuthOptions['secret']>;
@@ -47,7 +52,19 @@ const createServerAuthClient = (config: {
     ],
     secret: config.secret,
     advanced: { cookiePrefix: 'auth', database: { joins: true } },
-    emailAndPassword: { enabled: true, autoSignIn: true, disableSignUp: true },
+    emailAndPassword: { enabled: true, autoSignIn: true },
+    user: {
+      validateUserInfo: async ({ source }, { context }) => {
+        if (
+          source.method === 'email-password' &&
+          (await context.internalAdapter.countTotalUsers()) > 0
+        ) {
+          return signUpClosed;
+        }
+
+        return void 0;
+      },
+    },
     telemetry: { enabled: false },
     trustedOrigins: ['voel://', 'voel-preview://', 'voel-dev://'],
     logger: config.logger,
@@ -89,26 +106,22 @@ const createServerAuthClient = (config: {
     ],
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
-        if (ctx.path === '/sign-up/email') {
-          if (!('username' in ctx.body)) {
-            throw new APIError('BAD_REQUEST', {
-              code: 'MUST_SIGN_UP_WITH_USERNAME',
-              message: 'Email sign-up is disabled. Please sign up with a username.',
-            });
-          } else {
-            const userCount = await ctx.context.internalAdapter.countTotalUsers();
-            const disableSignUp = userCount > 0;
+        if (ctx.path !== '/sign-up/email') {
+          return;
+        }
 
-            if (ctx.context.options.emailAndPassword !== void 0) {
-              ctx.context.options.emailAndPassword.disableSignUp = disableSignUp;
-            } else {
-              ctx.context.options.emailAndPassword = {
-                enabled: false,
-                autoSignIn: true,
-                disableSignUp,
-              };
-            }
-          }
+        if (!Predicate.hasProperty(ctx.body, 'username')) {
+          throw new APIError('BAD_REQUEST', {
+            code: 'MUST_SIGN_UP_WITH_USERNAME',
+            message: 'Email sign-up is disabled. Please sign up with a username.',
+          });
+        }
+
+        if ((await ctx.context.internalAdapter.countTotalUsers()) > 0) {
+          throw new APIError('FORBIDDEN', {
+            code: signUpClosed.error,
+            message: signUpClosed.errorDescription,
+          });
         }
       }),
     },
