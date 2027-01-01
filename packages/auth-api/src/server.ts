@@ -16,11 +16,10 @@ import {
   InvalidAuthResponseError,
 } from '#src/shared.ts';
 
-const signUpClosed = () =>
-  new APIError('BAD_REQUEST', {
-    code: 'EMAIL_PASSWORD_SIGN_UP_DISABLED',
-    message: 'Email and password sign up is not enabled',
-  });
+const signUpClosed = {
+  error: 'EMAIL_PASSWORD_SIGN_UP_DISABLED',
+  errorDescription: 'Email and password sign up is not enabled',
+};
 
 const createServerAuthClient = (config: {
   secret: NonNullable<BetterAuthOptions['secret']>;
@@ -54,6 +53,19 @@ const createServerAuthClient = (config: {
     secret: config.secret,
     advanced: { cookiePrefix: 'auth', database: { joins: true } },
     emailAndPassword: { enabled: true, autoSignIn: true },
+    user: {
+      // Better Auth runs this inside the sign-up transaction, so simultaneous sign-ups can't both pass.
+      validateUserInfo: async ({ source }, { context }) => {
+        if (
+          source.method === 'email-password' &&
+          (await context.internalAdapter.countTotalUsers()) > 0
+        ) {
+          return signUpClosed;
+        }
+
+        return void 0;
+      },
+    },
     telemetry: { enabled: false },
     trustedOrigins: ['voel://', 'voel-preview://', 'voel-dev://'],
     logger: config.logger,
@@ -76,16 +88,11 @@ const createServerAuthClient = (config: {
             databaseHooks: {
               user: {
                 create: {
-                  before: async (user, endpoint) => {
+                  before: async (user) => {
                     const userCount = await ctx.internalAdapter.countTotalUsers();
 
                     if (userCount === 0) {
                       return { data: { ...user, role: 'admin' } };
-                    }
-
-                    // Better Auth runs this inside the sign-up transaction, so simultaneous sign-ups can't both pass.
-                    if (endpoint?.path === '/sign-up/email') {
-                      throw signUpClosed();
                     }
 
                     return { data: user };
@@ -112,7 +119,10 @@ const createServerAuthClient = (config: {
         }
 
         if ((await ctx.context.internalAdapter.countTotalUsers()) > 0) {
-          throw signUpClosed();
+          throw new APIError('FORBIDDEN', {
+            code: signUpClosed.error,
+            message: signUpClosed.errorDescription,
+          });
         }
       }),
     },
