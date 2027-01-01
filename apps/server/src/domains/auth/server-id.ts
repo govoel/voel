@@ -24,7 +24,9 @@ export const loadServerId = Effect.gen(function* () {
       id: ServerIdFile.fields.id.make(SecureRandom.uuidV4Unsafe()),
     });
 
-    yield* fs.writeFileString(server.idFilename, contents, { flag: 'wx' });
+    const temporary = `${server.idFilename}.tmp`;
+    yield* fs.writeFileString(temporary, contents);
+    yield* fs.rename(temporary, server.idFilename);
   }
 
   const contents = yield* fs.readFileString(server.idFilename);

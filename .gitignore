@@ -8,6 +8,7 @@ coverage
 .turbo
 *.tsbuildinfo
 server-id
+server-id.tmp
 *.db
 *.db-shm
 *.db-wal
