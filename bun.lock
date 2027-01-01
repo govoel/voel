@@ -52,7 +52,7 @@
       "dependencies": {
         "@effect/platform-bun": "4.2.3",
         "@govoel/plugins": "workspace:*",
-        "@govoel/turso-database": "0.8.3",
+        "@govoel/turso-database": "0.8.4",
         "@repo/auth-api": "workspace:*",
         "@repo/effect-turso": "workspace:*",
         "@repo/spec-api": "workspace:*",
@@ -86,7 +86,7 @@
       "name": "@repo/effect-turso",
       "version": "0.0.0",
       "dependencies": {
-        "@govoel/turso-database": "0.8.3",
+        "@govoel/turso-database": "0.8.4",
         "effect": "4.2.3",
       },
       "devDependencies": {
@@ -115,8 +115,8 @@
       "version": "0.0.0",
       "dependencies": {
         "@repo/effect-turso-sync": "workspace:*",
-        "@tursodatabase/database-common": "0.8.3",
-        "@tursodatabase/sync": "0.8.3",
+        "@tursodatabase/database-common": "0.8.4",
+        "@tursodatabase/sync": "0.8.4",
         "effect": "4.2.3",
       },
       "devDependencies": {
@@ -134,7 +134,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@repo/effect-turso-sync": "workspace:*",
-        "@tursodatabase/sync-react-native": "0.8.3",
+        "@tursodatabase/sync-react-native": "0.8.4",
         "effect": "4.2.3",
       },
       "devDependencies": {
@@ -178,11 +178,11 @@
     },
   },
   "patchedDependencies": {
+    "@tursodatabase/sync-react-native@0.8.4": "patches/@tursodatabase%2Fsync-react-native@0.8.4.patch",
     "@effect/ui-native@4.2.3": "patches/@effect%2Fui-native@4.2.3.patch",
     "eslint-plugin-sql@3.4.1": "patches/eslint-plugin-sql@3.4.1.patch",
     "@expo/ui@59.0.6": "patches/@expo%2Fui@59.0.6.patch",
     "react-native-screens@5.0.0-beta.2": "patches/react-native-screens@5.0.0-beta.2.patch",
-    "@tursodatabase/sync-react-native@0.8.3": "patches/@tursodatabase%2Fsync-react-native@0.8.3.patch",
   },
   "packages": {
     "2g": ["2g@1.0.1", "", { "peerDependencies": { "typescript": ">=5.8.0" }, "optionalPeers": ["typescript"], "bin": { "2g": "bin/cli.js" } }, "sha512-+uViadKOS/wwR4pFu5g8TPn3QHpKqoX19JHCnp8k/3cLpImdcXozwvZA6Q/5PeW3AcU8neL8faaMidBcv7o8CA=="],
@@ -471,15 +471,15 @@
 
     "@govoel/plugins": ["@govoel/plugins@workspace:packages/plugins"],
 
-    "@govoel/turso-database": ["@govoel/turso-database@0.8.3", "https://npm.pkg.github.com/download/@govoel/turso-database/0.8.3/fd1dd74eb666d69a8ab09d6b98edc55fc90900d3", { "dependencies": { "@tursodatabase/database-common": "^0.8.3" }, "optionalDependencies": { "@govoel/turso-database-darwin-arm64": "0.8.3", "@govoel/turso-database-linux-arm64-gnu": "0.8.3", "@govoel/turso-database-linux-x64-gnu": "0.8.3", "@govoel/turso-database-win32-x64-msvc": "0.8.3" } }, "sha512-zBkWye5VSUE7zvuD4tN/9ZBmTrqU4LfNBRiGU/VenIK731mfASWwpZ+RkUluLRvWRz3Wsg83E2tndhtGnXzjpA=="],
+    "@govoel/turso-database": ["@govoel/turso-database@0.8.4", "https://npm.pkg.github.com/download/@govoel/turso-database/0.8.4/01b9db7b2dd84c3fc6aa78fb679a51cccb8ebb1b", { "dependencies": { "@tursodatabase/database-common": "^0.8.4" }, "optionalDependencies": { "@govoel/turso-database-darwin-arm64": "0.8.4", "@govoel/turso-database-linux-arm64-gnu": "0.8.4", "@govoel/turso-database-linux-x64-gnu": "0.8.4", "@govoel/turso-database-win32-x64-msvc": "0.8.4" } }, "sha512-vpx17+31nxDyXUWgFylR77ujHqJ7yiVsbMbrvReb2J2BKS5aP6XQ4rDNr5mOFZC1kdX/Q5+3f9MCVP3KHkQazg=="],
 
-    "@govoel/turso-database-darwin-arm64": ["@govoel/turso-database-darwin-arm64@0.8.3", "https://npm.pkg.github.com/download/@govoel/turso-database-darwin-arm64/0.8.3/4bb2351e410f9a02683487ae53cbd04c5445ec95", { "os": "darwin", "cpu": "arm64" }, "sha512-8tzgFPNP3f6M+lodc5eZxI0CqDdNPBOZGyKkul/s2oMPdiaxFz/6uAazybS/65tsSuyuIuYCySIOD03Iu0sv7w=="],
+    "@govoel/turso-database-darwin-arm64": ["@govoel/turso-database-darwin-arm64@0.8.4", "https://npm.pkg.github.com/download/@govoel/turso-database-darwin-arm64/0.8.4/4548bb7e523d37c06148bdc0a4febb23052622f3", { "os": "darwin", "cpu": "arm64" }, "sha512-hgjqZkonlzQVLK2krsPP9dvBqutP/u4l1jMy7lV9vAqjepFxSQA2IDDdGdVD5T/5Iw1HdZuqXv6PChzqbLCb/g=="],
 
-    "@govoel/turso-database-linux-arm64-gnu": ["@govoel/turso-database-linux-arm64-gnu@0.8.3", "https://npm.pkg.github.com/download/@govoel/turso-database-linux-arm64-gnu/0.8.3/c361231e5df176e668be9c1e101247a93d8905fd", { "os": "linux", "cpu": "arm64" }, "sha512-7C/H+zb1C4ZzNsVZQlY/rvDeinZ4WlmXk7DuH0nFaHsQZ8heUBWzZ2eFzUohZSjiZjL/I6lHZv7w2IDbzt4mzw=="],
+    "@govoel/turso-database-linux-arm64-gnu": ["@govoel/turso-database-linux-arm64-gnu@0.8.4", "https://npm.pkg.github.com/download/@govoel/turso-database-linux-arm64-gnu/0.8.4/2d8b652db987ab5ca9fd3cab44cd167b81f17641", { "os": "linux", "cpu": "arm64" }, "sha512-5LTLpfaUXi+AnlKzA8I0Gd4SfiDbKaq4Bj+F1VuVukJmj2NolDUolvBG62TUKD6scqBYQxDeZaujqcPgLWLzpQ=="],
 
-    "@govoel/turso-database-linux-x64-gnu": ["@govoel/turso-database-linux-x64-gnu@0.8.3", "https://npm.pkg.github.com/download/@govoel/turso-database-linux-x64-gnu/0.8.3/e4ae243ebcffae4847cbda99c23ddb2567b63d70", { "os": "linux", "cpu": "x64" }, "sha512-Uvs2zCgMZMFS4yvio0yc4cdnhlZnzZ83cn1oyVHe5rRAbmHiM7jKEXsvZ4jVj64IYGilKuhaRMCSre9K6qY2Jw=="],
+    "@govoel/turso-database-linux-x64-gnu": ["@govoel/turso-database-linux-x64-gnu@0.8.4", "https://npm.pkg.github.com/download/@govoel/turso-database-linux-x64-gnu/0.8.4/8c2272ec77018adcd09ff4d0d615cb304e02ff6b", { "os": "linux", "cpu": "x64" }, "sha512-7gkNOZPOHdjkDfnaxE4I4SjdzU/1NyxegCzCjy0O8yQ7iGHMLZKGtqERpxRFxo6UMOD5Ln9zvOEPTIeHpKhEdg=="],
 
-    "@govoel/turso-database-win32-x64-msvc": ["@govoel/turso-database-win32-x64-msvc@0.8.3", "https://npm.pkg.github.com/download/@govoel/turso-database-win32-x64-msvc/0.8.3/757ecb18d8b687d29c93cb3b98b441d94ce7d2bf", { "os": "win32", "cpu": "x64" }, "sha512-tRCNv5DR2tOzDkKIZGcuxV408b3ATkvqI896W9czheqaVqNc4f5UiYfi6p+CVo7rrCPUlJgZbutO6E18awABzg=="],
+    "@govoel/turso-database-win32-x64-msvc": ["@govoel/turso-database-win32-x64-msvc@0.8.4", "https://npm.pkg.github.com/download/@govoel/turso-database-win32-x64-msvc/0.8.4/b4be91c5b95bcc0ec5620d5971a7195bf7f951a4", { "os": "win32", "cpu": "x64" }, "sha512-Iy5bCre69O349QqGBRD44OzxjzDERluxLDJHw+t3o7tokgHfw3MTdPpIfskbqAfqATq12ui16DlHZPi0Kl+rSQ=="],
 
     "@humanfs/core": ["@humanfs/core@0.19.2", "", { "dependencies": { "@humanfs/types": "^0.15.0" } }, "sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA=="],
 
@@ -729,23 +729,23 @@
 
     "@turbo/windows-arm64": ["@turbo/windows-arm64@2.11.19", "", { "os": "win32", "cpu": "arm64" }, "sha512-qsUaYmAkRRk1aIKstiajKw5HJy6V8idqkPDc9/oaXbKguNQoqYjUDh5eT3f16o3r7oWUBUeKQp3xZ8nnJcbowA=="],
 
-    "@tursodatabase/database-common": ["@tursodatabase/database-common@0.8.3", "", {}, "sha512-T8sMfSnRjgGzKMDVkSg0lh1Jh6dDtTWzjYFK0ZJHtKzr+zs69a7Igo4Z+sxfh+rk9gEqn2njLgRYfpMEghMVMw=="],
+    "@tursodatabase/database-common": ["@tursodatabase/database-common@0.8.4", "", {}, "sha512-7GguqHmnZjnEzflnstsyT9boWOEi3huyeFusBS/xHnQ6OV1kYyA6ONamL9Xqsz9qQlNO9WaMmtxMiYvMiLoqeA=="],
 
     "@tursodatabase/serverless": ["@tursodatabase/serverless@0.2.4", "", {}, "sha512-kqf3FINvTGx8N1iH/4e1Dkbr/om5q9qitshzvljtQXwZFQIsVP/mDE76mGg9U2dg/ElOZKFKtT1VXDgd39Dr1w=="],
 
-    "@tursodatabase/sync": ["@tursodatabase/sync@0.8.3", "", { "dependencies": { "@tursodatabase/database-common": "^0.8.3", "@tursodatabase/sync-common": "^0.8.3" }, "optionalDependencies": { "@tursodatabase/sync-darwin-arm64": "0.8.3", "@tursodatabase/sync-linux-arm64-gnu": "0.8.3", "@tursodatabase/sync-linux-x64-gnu": "0.8.3", "@tursodatabase/sync-win32-x64-msvc": "0.8.3" } }, "sha512-NB7lgKHNBDmeotjdv9jsfZ7OtAdHztHy6/ut5NBxsAKhoA4d8IJsRA8+X/TpDKyZ4xfQPDPaIPPWnSQEm4wChg=="],
+    "@tursodatabase/sync": ["@tursodatabase/sync@0.8.4", "", { "dependencies": { "@tursodatabase/database-common": "^0.8.4", "@tursodatabase/sync-common": "^0.8.4" }, "optionalDependencies": { "@tursodatabase/sync-darwin-arm64": "0.8.4", "@tursodatabase/sync-linux-arm64-gnu": "0.8.4", "@tursodatabase/sync-linux-x64-gnu": "0.8.4", "@tursodatabase/sync-win32-x64-msvc": "0.8.4" } }, "sha512-DffQhICZx4difoRrcnhDubuZ7hZIEoSj+F7YV2EfyTm34j0orD2p8MXgLlENp4Zzg9wuJDGiu6wo4WzdgLIb9A=="],
 
     "@tursodatabase/sync-common": ["@tursodatabase/sync-common@0.8.4", "", { "dependencies": { "@tursodatabase/database-common": "^0.8.4", "@tursodatabase/serverless": "^0.2.2" } }, "sha512-7w4E2aCbVxaBvyvc36PepqHupO02QDPRyI2mKttjz0mz/9Mk3mMj3UcXmaWnsIrxxIrtjrGw6NwuCGh1nt2GdA=="],
 
-    "@tursodatabase/sync-darwin-arm64": ["@tursodatabase/sync-darwin-arm64@0.8.3", "", { "os": "darwin", "cpu": "arm64" }, "sha512-G6ZOmF5+K7CYVA4Wn+jlQ22H6tqI5GdRu1DWt1J0q3u3H6ORiEJlyfguKTTI6iaJFh8miLm5Gjp3qy8hKFIN7g=="],
+    "@tursodatabase/sync-darwin-arm64": ["@tursodatabase/sync-darwin-arm64@0.8.4", "", { "os": "darwin", "cpu": "arm64" }, "sha512-zynIkHLvnlS7VfvfuMkHKk72NXAFEANK2O1bNFMtkigzI9MDS+EEiqXrGr9RZvB3YQSOVh7Cs7V6gpWP+5EMig=="],
 
-    "@tursodatabase/sync-linux-arm64-gnu": ["@tursodatabase/sync-linux-arm64-gnu@0.8.3", "", { "os": "linux", "cpu": "arm64", "libc": "glibc" }, "sha512-B/8c8ZqJCi9oe5yoghYRVkg8DYEHlIKn1t7Kh02hAWYRqc3FqNR7YxSG+kOV+evfk1QSAO0XVXGnoe6/dO3XEg=="],
+    "@tursodatabase/sync-linux-arm64-gnu": ["@tursodatabase/sync-linux-arm64-gnu@0.8.4", "", { "os": "linux", "cpu": "arm64", "libc": "glibc" }, "sha512-OZ2qUvu8LTxad1gLF/iZlu4tFdgh+7GVU5Swa3G5q7q1MyKwDj2eUrlavcyCdpMFOQhWEwdDVFGQwl/MOOkslQ=="],
 
-    "@tursodatabase/sync-linux-x64-gnu": ["@tursodatabase/sync-linux-x64-gnu@0.8.3", "", { "os": "linux", "cpu": "x64", "libc": "glibc" }, "sha512-WMqSQRuGwNKVjSF4Ktik9Om+D6hpVPSMhzu+/+WfASVCCHKXkYjr9hP4DRx4bmFXHl/VWhOffw+hFLJ4t1DneA=="],
+    "@tursodatabase/sync-linux-x64-gnu": ["@tursodatabase/sync-linux-x64-gnu@0.8.4", "", { "os": "linux", "cpu": "x64", "libc": "glibc" }, "sha512-J9nSB++TRoGfSISSa+wyzdP7c67XyhXH+BJfhwXJBQYXLBBa0aV3ej45vlGWqj2ibXM/anBhtEO7rXELy/2MDQ=="],
 
-    "@tursodatabase/sync-react-native": ["@tursodatabase/sync-react-native@0.8.3", "", { "dependencies": { "@babel/runtime": "^7.25.0" }, "peerDependencies": { "react": ">=18.0.0", "react-native": ">=0.76.0" } }, "sha512-JuWqH1jXb5eIsaP6LVhTvJjbJfphsE3F2ZQ1YdA+eL8hDiEab+thh1r1NcfAfHp2J2oyv6o8EtPLnwRv/ELvUA=="],
+    "@tursodatabase/sync-react-native": ["@tursodatabase/sync-react-native@0.8.4", "", { "dependencies": { "@babel/runtime": "^7.25.0" }, "peerDependencies": { "react": ">=18.0.0", "react-native": ">=0.76.0" } }, "sha512-zamE6rslVvu4CqsEtyld/slayGc2mh4Fx8yYvw/SGn8X9jE+W0Mijh07c8PaxlPEn/gy3mwIaOGsX7/DR6D6vw=="],
 
-    "@tursodatabase/sync-win32-x64-msvc": ["@tursodatabase/sync-win32-x64-msvc@0.8.3", "", { "os": "win32", "cpu": "x64" }, "sha512-2AJ5uLke0OY1shxtCp7UZebCgNR51aW33J1HvjUwmszd6Z7e1FApwNX9RK1Hj6yEJBlz9j8NdUtGCgGS4s3JNQ=="],
+    "@tursodatabase/sync-win32-x64-msvc": ["@tursodatabase/sync-win32-x64-msvc@0.8.4", "", { "os": "win32", "cpu": "x64" }, "sha512-FSCeABIISKA8usL8JoKi8JvgjP7rVc6Brb9ab29aUKC+ukilFqh90R/HiolRLXDZ5Woi/Yz2ecnXSquL1YkJqQ=="],
 
     "@types/babel__core": ["@types/babel__core@7.20.5", "", { "dependencies": { "@babel/parser": "^7.20.7", "@babel/types": "^7.20.7", "@types/babel__generator": "*", "@types/babel__template": "*", "@types/babel__traverse": "*" } }, "sha512-qoQprZvz5wQFJwMDqeseRXWv3rqMvhgpbXFfVyWhbx9X47POIA6i/+dXefEmZKoAgOaTdaIgNSMqMIU61yRyzA=="],
 
@@ -794,48 +794,6 @@
     "@typescript-eslint/utils": ["@typescript-eslint/utils@8.79.0", "", { "dependencies": { "@eslint-community/eslint-utils": "^4.9.1", "@typescript-eslint/scope-manager": "8.79.0", "@typescript-eslint/types": "8.79.0", "@typescript-eslint/typescript-estree": "8.79.0" }, "peerDependencies": { "@typescript/native": "npm:typescript@>=7.1.2 <7.2.0", "eslint": "^8.57.0 || ^9.0.0 || ^10.0.0", "typescript": ">=4.8.4 <6.1.0" }, "optionalPeers": ["@typescript/native"] }, "sha512-wzuvFET5siwu9QqhkViM0MXWHcgJEsha363jqrVqb01xhMaLho77Oxe0bM3ZoIic82s1qnE3mXkGnK3dEVyHmw=="],
 
     "@typescript-eslint/visitor-keys": ["@typescript-eslint/visitor-keys@8.79.0", "", { "dependencies": { "@typescript-eslint/types": "8.79.0", "eslint-visitor-keys": "^5.0.0" } }, "sha512-rmJt+BMiZnms8Ls0gQtBnNP9C9+KRxe7AVk5lViNjLu68I6uPQxstQABSA2RbGSOXbZWJvOISfIzYq0sSly2+g=="],
-
-    "@typescript/typescript-aix-ppc64": ["@typescript/typescript-aix-ppc64@7.1.2", "", { "os": "aix", "cpu": "ppc64" }, "sha512-YsNgZa+GznqU44qLeZgixR7cwSCJO9WHuI0bf7CtPV8Z1knfzy5kIU/I+P5b4BLtNNLyz6OAbDHLzCFN+jJLpg=="],
-
-    "@typescript/typescript-android-arm64": ["@typescript/typescript-android-arm64@7.1.2", "", { "os": "android", "cpu": "arm64" }, "sha512-n2PyVOnlJtU4vqVxi2U3DknIcKjuGwGgXBiOjo3UOmF2isK3a14iZGTeNBjUZSGcmaU2t8OBuEXOtq3oPv5Iqw=="],
-
-    "@typescript/typescript-darwin-arm64": ["@typescript/typescript-darwin-arm64@7.1.2", "", { "os": "darwin", "cpu": "arm64" }, "sha512-ROVgh8dtipoZEPF/9iT0KXjmSYYqEvJkE0lZ04hCOXuJM7aaZk/cqorkjTTxTg5flNNmgTkinIMKLso7xsqQAA=="],
-
-    "@typescript/typescript-darwin-x64": ["@typescript/typescript-darwin-x64@7.1.2", "", { "os": "darwin", "cpu": "x64" }, "sha512-M6lYqP/RRk/R7qhC1/1w529Ta9j+xPmPC07VVqJffPRDcSeV6gapFu3z6kpjv8pt5D3ukjjonG7OZ+6laa4A9Q=="],
-
-    "@typescript/typescript-freebsd-arm64": ["@typescript/typescript-freebsd-arm64@7.1.2", "", { "os": "freebsd", "cpu": "arm64" }, "sha512-HwXqnoIqGZw5Tqkg6rErOfs2LSsvQDJ1+QwoPVVVlS5UI9mUIc0/h+yAO6guvSn4gg9RqfcvxP2kcIIV4CxGGw=="],
-
-    "@typescript/typescript-freebsd-x64": ["@typescript/typescript-freebsd-x64@7.1.2", "", { "os": "freebsd", "cpu": "x64" }, "sha512-rrb0b6dPAgqvLCu6/dz7+urwmnikpWlbo7f75GjZTL1yZzM0KTiDH3o+2uKorWW0U2+EoUHnzDxMKKWOFXB/0A=="],
-
-    "@typescript/typescript-linux-arm": ["@typescript/typescript-linux-arm@7.1.2", "", { "os": "linux", "cpu": "arm" }, "sha512-FyanH4+/SarhqHEKDgTEObfKxoIWAlyMCwU37gAoZY9S3Fz6IOttqXQzL4QWac2hGZglbLw8RWyNiDcU9gGO0Q=="],
-
-    "@typescript/typescript-linux-arm64": ["@typescript/typescript-linux-arm64@7.1.2", "", { "os": "linux", "cpu": "arm64" }, "sha512-zq0kYEeJC23DfgGqh8muxOJEAhNxbWpsHpjz1iSex7sO7mX5tGZsLPmIGQO7IkJPQYNLxSQRX4FHpvH094uT1w=="],
-
-    "@typescript/typescript-linux-loong64": ["@typescript/typescript-linux-loong64@7.1.2", "", { "os": "linux", "cpu": "none" }, "sha512-0KSGwfqibTsLMvWZ7Y7jqZNeGYLpi8ckcbW9Ucm9/nuyIrbo305TcQcpDw0Cr+Mq5+LNnCLyYBjAsqtOb9q13w=="],
-
-    "@typescript/typescript-linux-mips64el": ["@typescript/typescript-linux-mips64el@7.1.2", "", { "os": "linux", "cpu": "none" }, "sha512-XOOBsphHfdsTli6N7YE7NjkEVimdEABnlM1uebgI7nkmPJfJNjWcx9+y90UnKL/vY6w84XriVtClZySTb4VUTQ=="],
-
-    "@typescript/typescript-linux-ppc64": ["@typescript/typescript-linux-ppc64@7.1.2", "", { "os": "linux", "cpu": "ppc64" }, "sha512-39qp4v0NxL4XMmTpFks6IMSgsDmJnXKXCF7X/QQav3saRdETDIqd2CVN+z3zr/h9xywlwSt3/d+Wf7lmcn3Yow=="],
-
-    "@typescript/typescript-linux-riscv64": ["@typescript/typescript-linux-riscv64@7.1.2", "", { "os": "linux", "cpu": "none" }, "sha512-DLoZiLLG20x0PijSJ6dNzxrrzyTNRSzxg5tJQitP1kUp7noNuaZgVR2LGBnv0/wZQzvTNJZZ1JY5Accsu5GLXQ=="],
-
-    "@typescript/typescript-linux-s390x": ["@typescript/typescript-linux-s390x@7.1.2", "", { "os": "linux", "cpu": "s390x" }, "sha512-QM2qw0r6ipAknjGP+MAudLz8A6AWOy+Omy0MI7sFGRfP4XqcHOStZLS4IQa24wyfB6IilEo0jBnEcBpmIcRwyQ=="],
-
-    "@typescript/typescript-linux-x64": ["@typescript/typescript-linux-x64@7.1.2", "", { "os": "linux", "cpu": "x64" }, "sha512-LSv/JtN5OWFCbptROBUlqgGaYF1f7oF8jDCvrZiGIUQJZZEfCWI6QPVzV3L/o8at0PavPSzrjVhfUPdpJvg0cg=="],
-
-    "@typescript/typescript-netbsd-arm64": ["@typescript/typescript-netbsd-arm64@7.1.2", "", { "os": "none", "cpu": "arm64" }, "sha512-SIdelBM3Ez7gnKRKX7E+G3amRZxOfFOXNBG1+ctQ2o1WwXu1xv9vFUJZMNtEphmAA+X/kn1qMICra3Ere6xnBw=="],
-
-    "@typescript/typescript-netbsd-x64": ["@typescript/typescript-netbsd-x64@7.1.2", "", { "os": "none", "cpu": "x64" }, "sha512-2ARc0RcV2C4ZMk5IGY2F7CwxQG109haDqKhW/ipjcqwcpirBA6Hsco80Fd1BEmEsEZZxRCNRsOTYDmry4hmvjg=="],
-
-    "@typescript/typescript-openbsd-arm64": ["@typescript/typescript-openbsd-arm64@7.1.2", "", { "os": "openbsd", "cpu": "arm64" }, "sha512-7jGJg4ONS55EDZ1XM9NjAh8KMzs12d8Z5D9fNmXZCENUV9w9DsbTi6+tuJkZz+duv/2qwG4DN/uAjl/Hjld/mw=="],
-
-    "@typescript/typescript-openbsd-x64": ["@typescript/typescript-openbsd-x64@7.1.2", "", { "os": "openbsd", "cpu": "x64" }, "sha512-9eVxgWWbFYKitj1QdWooGuGtkRi9/G0voRkavzDSofnCeKk66fGTRnpl77JoeQvrQURQu2NdbE6W+1giO6Mpnw=="],
-
-    "@typescript/typescript-sunos-x64": ["@typescript/typescript-sunos-x64@7.1.2", "", { "os": "sunos", "cpu": "x64" }, "sha512-o38jupUDH8Q+JE1i8CKZU4Qo54LTmpwXec0zajQ9L/hxSR/C/9NRYWa1oTM5KOBIAiPKThx5zCWNs0UNEfIeLg=="],
-
-    "@typescript/typescript-win32-arm64": ["@typescript/typescript-win32-arm64@7.1.2", "", { "os": "win32", "cpu": "arm64" }, "sha512-rX04yghyJ/j+MHeTZ4tF+UEGxJd5ou3vN8/MhEP1HyiGwxDx+di6AWv7jfQppBW5L31d9eIraIgkI64SDwYiFA=="],
-
-    "@typescript/typescript-win32-x64": ["@typescript/typescript-win32-x64@7.1.2", "", { "os": "win32", "cpu": "x64" }, "sha512-SNVdGaIOq1Ju3DwgbFp6ZgO3mLjR2Glav8VZkTVcfl3yrVVnU5XXKHLHzSNuuQzh/eB72A/+ekqeJ3vr8ofvgQ=="],
 
     "@vitest/mocker": ["@vitest/mocker@5.1.2", "", { "dependencies": { "@jridgewell/trace-mapping": "0.3.31", "@vitest/spy": "5.1.2", "estree-walker": "^3.0.3", "magic-string": "^1.4.5" }, "peerDependencies": { "msw": "^2.4.9 || ^3.0.0", "vite": "^6.0.0 || ^7.0.0 || ^8.0.0" }, "optionalPeers": ["msw", "vite"] }, "sha512-UGc97wUIy0Ji2+9GxzHEJiOhiwkaukgE7VYcUNnjpX3sWnwQ8XogmNXX4WyOukxYgKb8Nh2XFa7KId0ZjpmVhQ=="],
 
@@ -1529,7 +1487,7 @@
 
     "type-fest": ["type-fest@0.7.1", "", {}, "sha512-Ne2YiiGN8bmrmJJEuTWTLJR32nh/JdL1+PSicowtNb0WFpn59GK8/lfD61bVtzguz7b3PBt74nxpv/Pw5po5Rg=="],
 
-    "typescript": ["typescript@7.1.2", "", { "optionalDependencies": { "@typescript/typescript-aix-ppc64": "7.1.2", "@typescript/typescript-android-arm64": "7.1.2", "@typescript/typescript-darwin-arm64": "7.1.2", "@typescript/typescript-darwin-x64": "7.1.2", "@typescript/typescript-freebsd-arm64": "7.1.2", "@typescript/typescript-freebsd-x64": "7.1.2", "@typescript/typescript-linux-arm": "7.1.2", "@typescript/typescript-linux-arm64": "7.1.2", "@typescript/typescript-linux-loong64": "7.1.2", "@typescript/typescript-linux-mips64el": "7.1.2", "@typescript/typescript-linux-ppc64": "7.1.2", "@typescript/typescript-linux-riscv64": "7.1.2", "@typescript/typescript-linux-s390x": "7.1.2", "@typescript/typescript-linux-x64": "7.1.2", "@typescript/typescript-netbsd-arm64": "7.1.2", "@typescript/typescript-netbsd-x64": "7.1.2", "@typescript/typescript-openbsd-arm64": "7.1.2", "@typescript/typescript-openbsd-x64": "7.1.2", "@typescript/typescript-sunos-x64": "7.1.2", "@typescript/typescript-win32-arm64": "7.1.2", "@typescript/typescript-win32-x64": "7.1.2" }, "bin": { "tsc": "bin/tsc" } }, "sha512-cdQgy9zeZD9/O33DgeCRmRCC2Krndfwy28I/iE3smiIe94nXIxVHOHTWDa/uVFOXVjsUlc6IWAgtn7cGAVIEog=="],
+    "typescript": ["typescript@6.0.3", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw=="],
 
     "undici-types": ["undici-types@8.9.0", "", {}, "sha512-KTDyRTYX8sWmKXAikPHHSyc63CRPETMctyjKFupcC6OBLXT3xsN0e9aF7m+mIXutFWpUXuedtowG7iLOzp0kQg=="],
 
@@ -1622,8 +1580,6 @@
     "@react-native/community-cli-plugin/commander": ["commander@12.1.0", "", {}, "sha512-Vw8qHK3bZM9y/P10u3Vib8o/DdkvA2OtPtZvD871QKjy74Wj1WSKFILMPRPSdUSx5RFK1arlJzEtA4PkFgnbuA=="],
 
     "@react-native/dev-middleware/ws": ["ws@7.5.16", "", { "peerDependencies": { "bufferutil": "^4.0.1", "utf-8-validate": "^5.0.2" }, "optionalPeers": ["bufferutil", "utf-8-validate"] }, "sha512-8CbXTtQSYrAg8TnuSFQ6ZDRN/hNd5hgzFIaB5M+qintUkMQdDJZ0tfKFUP7J4ZMpv4QKhSohzr+DJvxOJx75PQ=="],
-
-    "@tursodatabase/sync-common/@tursodatabase/database-common": ["@tursodatabase/database-common@0.8.4", "", {}, "sha512-7GguqHmnZjnEzflnstsyT9boWOEi3huyeFusBS/xHnQ6OV1kYyA6ONamL9Xqsz9qQlNO9WaMmtxMiYvMiLoqeA=="],
 
     "ansi-escapes/type-fest": ["type-fest@0.21.3", "", {}, "sha512-t0rzBq87m3fVcduHDUFhKmyyX+9eo6WQjZvf51Ea/M0Q7+T374Jp1aUiyUl0GKxp8M/OETVHSDvmkyPgvX+X2w=="],
 
