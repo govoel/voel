@@ -10,10 +10,14 @@ export default {
   android: {
     package: 'app.voel.client',
     predictiveBackGestureEnabled: true,
+    permissions: ['android.permission.ACCESS_LOCAL_NETWORK'],
   },
   ios: {
     bundleIdentifier: 'app.voel.client',
     supportsTablet: true,
+    infoPlist: {
+      NSLocalNetworkUsageDescription: 'Voel connects to your media server on your local network.',
+    },
   },
   plugins: [
     [
@@ -30,7 +34,9 @@ export default {
         },
       },
     ],
+    ['expo-secure-store', { faceIDPermission: false }],
     './plugins/with-material.ts',
     './plugins/with-native-back.ts',
+    './plugins/with-plain-http.ts',
   ],
 } satisfies ExpoConfig;

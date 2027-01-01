@@ -25,10 +25,13 @@
       "dependencies": {
         "@effect/ui-native": "4.2.3",
         "@expo/ui": "59.0.6",
+        "@repo/effect-turso-sync-rn": "workspace:*",
+        "@tursodatabase/sync-react-native": "0.8.4",
         "effect": "4.2.3",
         "expo": "59.0.7",
         "expo-dev-client": "59.0.4",
         "expo-font": "59.0.1",
+        "expo-secure-store": "59.0.1",
         "react": "19.3.0",
         "react-native": "0.89.1",
         "react-native-screens": "5.0.0-beta.2",
@@ -1016,6 +1019,8 @@
     "expo-modules-jsi": ["expo-modules-jsi@59.0.4", "", { "peerDependencies": { "react-native": "*" } }, "sha512-sDbpAbeSHMKg5/5uThdITwBpdyCYeLBoz+cUIYUELeranePGOoxhYSs1qojJMu9aCcJUIpcQ9wnL011X9KbOhg=="],
 
     "expo-modules-macros": ["expo-modules-macros@0.50.0", "", { "optionalDependencies": { "@expo/modules-macros-linux-arm64": "0.50.0", "@expo/modules-macros-linux-x64": "0.50.0", "@expo/modules-macros-win32-arm64": "0.50.0", "@expo/modules-macros-win32-x64": "0.50.0" }, "bin": { "expo-modules-macros": "build/cli.js" } }, "sha512-snewcFhAtz/EoyvCOdDU216AKC/Xs5R86iDG29E57G0pmVzWf20MOC77grSCilKsq6Ea8m63hsJYjdHKuwSjyQ=="],
+
+    "expo-secure-store": ["expo-secure-store@59.0.1", "", { "peerDependencies": { "expo": "*" } }, "sha512-iIre7qpIjP12BqCCR9nZZPWVYCHn3Pe3GoqSBrW0+ebyv5EagFATiENodVZTxo3XACjb0x8KTtzpL84v9ck0Aw=="],
 
     "expo-server": ["expo-server@59.0.1", "", {}, "sha512-Bzc+aam/IQW1sCVJ7IOO532Wgknr38EFWOnh4jlaZizu7Mfzc1ynkAs/UMYy6VrTCdZ141hCCwPSV+d6275DTA=="],
 
