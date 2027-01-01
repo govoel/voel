@@ -1,24 +1,35 @@
-import { expo } from '@better-auth/expo';
 import { betterAuth } from 'better-auth';
 import type { BetterAuthOptions } from 'better-auth';
-import { APIError, createAuthMiddleware } from 'better-auth/api';
+import { isAPIError } from 'better-auth/api';
 import { testUtils } from 'better-auth/plugins';
 import { admin } from 'better-auth/plugins/admin';
 import { bearer } from 'better-auth/plugins/bearer';
 import { username } from 'better-auth/plugins/username';
-import { Context, Duration, Effect, Option, Predicate, Schema } from 'effect';
+import { Context, Duration, Effect, Option, Redacted, Schema, Struct } from 'effect';
+import { SecureRandom } from 'effect/crypto';
 
 import { authRoles } from '#src/roles.ts';
 import {
-  AuthError,
+  AuthRequestError,
   AuthSession,
-  AuthTransportError,
-  InvalidAuthResponseError,
+  AuthUser,
+  AuthUserResponse,
+  AuthUsersPage,
+  InvalidSetupCodeError,
+  SignUpClosedError,
+} from '#src/shared.ts';
+import type {
+  AuthCreateUserInput,
+  AuthListUsersInput,
+  AuthSetRoleInput,
+  AuthSignInInput,
+  AuthSignUpInput,
+  AuthUpdateUserInput,
 } from '#src/shared.ts';
 
 const signUpClosed = {
-  error: 'EMAIL_PASSWORD_SIGN_UP_DISABLED',
-  errorDescription: 'Email and password sign up is not enabled',
+  error: 'SIGN_UP_CLOSED',
+  errorDescription: 'Only the first user can sign up',
 };
 
 const createServerAuthClient = (config: {
@@ -40,18 +51,8 @@ const createServerAuthClient = (config: {
 }) =>
   betterAuth({
     appName: 'Voel',
-    basePath: '/api/auth',
-    disabledPaths: [
-      '/admin/ban-user',
-      '/admin/unban-user',
-      '/change-email',
-      '/request-password-reset',
-      '/send-verification-email',
-      '/sign-in/email',
-      '/verify-email',
-    ],
     secret: config.secret,
-    advanced: { cookiePrefix: 'auth', database: { joins: true } },
+    advanced: { database: { joins: true } },
     emailAndPassword: { enabled: true, autoSignIn: true },
     user: {
       validateUserInfo: async ({ source }, { context }) => {
@@ -66,17 +67,13 @@ const createServerAuthClient = (config: {
       },
     },
     telemetry: { enabled: false },
-    trustedOrigins: ['voel://', 'voel-preview://', 'voel-dev://'],
     logger: config.logger,
     session: {
-      cookieCache: {
-        enabled: true,
-        maxAge: Duration.fromInputUnsafe('5 minutes').pipe(Duration.toSeconds),
-      },
+      expiresIn: Duration.toSeconds(Duration.days(90)),
+      updateAge: Duration.toSeconds(Duration.days(1)),
     },
     database: config.database,
     plugins: [
-      expo(),
       bearer(),
       username({ displayUsername: false }),
       admin({ roles: authRoles, defaultRole: 'under18' as const, adminRoles: ['admin' as const] }),
@@ -104,30 +101,7 @@ const createServerAuthClient = (config: {
       },
       testUtils(),
     ],
-    hooks: {
-      before: createAuthMiddleware(async (ctx) => {
-        if (ctx.path !== '/sign-up/email') {
-          return;
-        }
-
-        if (!Predicate.hasProperty(ctx.body, 'username')) {
-          throw new APIError('BAD_REQUEST', {
-            code: 'MUST_SIGN_UP_WITH_USERNAME',
-            message: 'Email sign-up is disabled. Please sign up with a username.',
-          });
-        }
-
-        if ((await ctx.context.internalAdapter.countTotalUsers()) > 0) {
-          throw new APIError('FORBIDDEN', {
-            code: signUpClosed.error,
-            message: signUpClosed.errorDescription,
-          });
-        }
-      }),
-    },
   });
-
-export type BetterAuthInstance = ReturnType<typeof createServerAuthClient>;
 
 class BetterAuthServerClientInitializationError extends Schema.TaggedError<
   BetterAuthServerClientInitializationError,
@@ -136,6 +110,61 @@ class BetterAuthServerClientInitializationError extends Schema.TaggedError<
   'BetterAuthServerClientInitializationError',
   { error: Schema.Unknown }
 ) {}
+
+const generateSetupCode = Effect.gen(function* () {
+  const random = yield* SecureRandom.SecureRandom;
+  const value = yield* random.intBetween(1_000_000_000, 9_999_999_999);
+  const code = String(value);
+
+  yield* Effect.logInfo(`Setup code for creating the first Voel admin: ${code}`);
+
+  return Redacted.make(code);
+});
+
+type SessionToken = (typeof AuthSession.Type)['session']['token'];
+
+const bearerHeaders = (token: SessionToken) => ({ authorization: `Bearer ${token}` });
+
+const userAgentHeaders = Option.match({
+  onNone: () => ({}),
+  onSome: (userAgent: string) => ({ 'user-agent': userAgent }),
+});
+
+const decodeSession = Schema.decodeUnknownEffect(Schema.OptionFromNullOr(AuthSession));
+
+const decodeRefusal = Schema.decodeUnknownEffect(
+  Schema.Struct(Struct.pick(AuthRequestError.fields, ['code', 'message']))
+);
+
+class BetterAuthCallError extends Schema.TaggedError<
+  BetterAuthCallError,
+  { readonly brand: unique symbol }
+>('@repo/auth-api/server/BetterAuthCallError')('BetterAuthCallError', {
+  cause: Schema.Defect(),
+}) {}
+
+const request = <Result extends Schema.Constraint>({
+  Result,
+  execute,
+}: {
+  readonly Result: Result;
+  readonly execute: () => Promise<unknown>;
+}) =>
+  Effect.tryPromise({
+    try: execute,
+    catch: (cause) => BetterAuthCallError.make({ cause }),
+  }).pipe(
+    Effect.flatMap(Schema.decodeUnknownEffect(Result)),
+    Effect.catchTags({
+      SchemaError: Effect.die,
+      BetterAuthCallError: ({ cause }) =>
+        isAPIError(cause) && cause.statusCode < 500
+          ? Effect.flatMap(Effect.orDie(decodeRefusal(cause.body)), (refusal) =>
+              AuthRequestError.make(refusal)
+            )
+          : Effect.die(cause),
+    })
+  );
 
 export class AuthServerClient extends Context.Service<AuthServerClient>()(
   '@repo/auth-api/server/AuthServerClient',
@@ -146,26 +175,151 @@ export class AuthServerClient extends Context.Service<AuthServerClient>()(
         catch: (error) => BetterAuthServerClientInitializationError.make({ error }),
       });
 
-      return {
-        $context: Effect.promise(async () => client.$context),
-        handler: client.handler,
+      const context = Effect.promise(async () => client.$context);
 
-        api: {
-          getSession: (input: Parameters<typeof client.api.getSession>[0]) =>
-            Effect.tryPromise({
-              try: async () => client.api.getSession(input),
-              catch: (cause) => AuthTransportError.make({ cause }),
-            }).pipe(
-              Effect.map(Option.fromNullishOr),
-              Effect.map(Option.map(AuthSession.decodeUnknownEffect)),
-              Effect.flatMap(Effect.transposeOption),
-              Effect.catchTag('SchemaError', () => InvalidAuthResponseError.make()),
-              Effect.catchTags({
-                AuthTransportError: (reason) => AuthError.make({ reason }),
-                InvalidAuthResponseError: (reason) => AuthError.make({ reason }),
-              })
-            ),
-        },
+      const hasUsers = context.pipe(
+        Effect.flatMap(({ internalAdapter }) =>
+          Effect.promise(async () => internalAdapter.countTotalUsers())
+        ),
+        Effect.map((count) => count > 0)
+      );
+
+      const setupCode = yield* Effect.when(
+        generateSetupCode,
+        Effect.map(hasUsers, (isSetUp) => !isSetUp)
+      );
+
+      return {
+        $context: context,
+        hasUsers,
+
+        signUp: Effect.fnUntraced(function* ({
+          input: { setupCode: enteredCode, ...body },
+          userAgent,
+        }: {
+          readonly input: typeof AuthSignUpInput.Type;
+          readonly userAgent: Option.Option<string>;
+        }) {
+          const isSetUp = yield* hasUsers;
+
+          if (Option.isNone(setupCode) || isSetUp) {
+            return yield* SignUpClosedError.make({});
+          }
+
+          if (enteredCode !== Redacted.value(setupCode.value)) {
+            return yield* InvalidSetupCodeError.make({});
+          }
+
+          return yield* request({
+            Result: AuthUserResponse,
+            execute: async () =>
+              client.api.signUpEmail({ body, headers: userAgentHeaders(userAgent) }),
+          }).pipe(
+            Effect.catchIf(
+              ({ code }) => code === signUpClosed.error,
+              () => SignUpClosedError.make({})
+            )
+          );
+        }),
+
+        signIn: ({
+          input,
+          userAgent,
+        }: {
+          readonly input: typeof AuthSignInInput.Type;
+          readonly userAgent: Option.Option<string>;
+        }) =>
+          request({
+            Result: AuthUserResponse,
+            execute: async () =>
+              client.api.signInUsername({ body: input, headers: userAgentHeaders(userAgent) }),
+          }),
+
+        getSession: (authorization: string) =>
+          Effect.tryPromise({
+            try: async () => client.api.getSession({ headers: { authorization } }),
+            catch: (cause) => BetterAuthCallError.make({ cause }),
+          }).pipe(
+            Effect.flatMap(decodeSession),
+            Effect.catchTags({
+              SchemaError: Effect.die,
+              // Better Auth throws this when the session is deleted while it's being renewed.
+              BetterAuthCallError: ({ cause }) =>
+                isAPIError(cause) && cause.statusCode === 401
+                  ? Effect.succeedNone
+                  : Effect.die(cause),
+            })
+          ),
+
+        // Better Auth's own sign-out reports success even when deleting the session fails.
+        signOut: (token: SessionToken) =>
+          request({
+            Result: Schema.Struct({ status: Schema.Literal(true) }),
+            execute: async () =>
+              client.api.revokeSession({ body: { token }, headers: bearerHeaders(token) }),
+          }).pipe(Effect.orDie, Effect.asVoid),
+
+        createUser: ({
+          token,
+          input: { username: newUsername, ...user },
+        }: {
+          readonly token: SessionToken;
+          readonly input: typeof AuthCreateUserInput.Type;
+        }) =>
+          request({
+            Result: Schema.Struct({ user: AuthUser }),
+            execute: async () =>
+              client.api.createUser({
+                body: { ...user, data: { username: newUsername } },
+                headers: bearerHeaders(token),
+              }),
+          }).pipe(Effect.map(({ user: created }) => created)),
+
+        updateUser: ({
+          token,
+          userId,
+          input,
+        }: {
+          readonly token: SessionToken;
+          readonly userId: typeof AuthUser.fields.id.Type;
+          readonly input: typeof AuthUpdateUserInput.Type;
+        }) =>
+          request({
+            Result: AuthUser,
+            execute: async () =>
+              client.api.adminUpdateUser({
+                body: { userId, data: input },
+                headers: bearerHeaders(token),
+              }),
+          }),
+
+        setRole: ({
+          token,
+          userId,
+          input,
+        }: {
+          readonly token: SessionToken;
+          readonly userId: typeof AuthUser.fields.id.Type;
+          readonly input: typeof AuthSetRoleInput.Type;
+        }) =>
+          request({
+            Result: Schema.Struct({ user: AuthUser }),
+            execute: async () =>
+              client.api.setRole({ body: { userId, ...input }, headers: bearerHeaders(token) }),
+          }).pipe(Effect.map(({ user }) => user)),
+
+        listUsers: ({
+          token,
+          input,
+        }: {
+          readonly token: SessionToken;
+          readonly input: typeof AuthListUsersInput.Type;
+        }) =>
+          request({
+            Result: AuthUsersPage,
+            execute: async () =>
+              client.api.listUsers({ query: input, headers: bearerHeaders(token) }),
+          }),
       };
     }),
   }

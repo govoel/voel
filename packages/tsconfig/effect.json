@@ -31,7 +31,8 @@
           "effect/schema/Model",
           "effect/schema/VariantSchema",
           "effect/sql",
-          "effect/testing/Assert"
+          "effect/testing/Assert",
+          "effect/testing/TestConsole"
         ],
         "barrelImportPackages": ["effect"],
         "keyPatterns": [

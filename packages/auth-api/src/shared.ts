@@ -1,49 +1,34 @@
 import { Schema } from 'effect';
 
-export class BetterAuthApiError extends Schema.Error<
-  BetterAuthApiError,
+export class InvalidSetupCodeError extends Schema.TaggedError<
+  InvalidSetupCodeError,
   { readonly brand: unique symbol }
->('@repo/auth-api/shared/BetterAuthApiError')({
-  _tag: Schema.tagDefaultOmit('BetterAuthApiError'),
-  code: Schema.String,
-  message: Schema.optional(Schema.String),
-  status: Schema.Finite,
-  statusText: Schema.String,
-}) {
-  public static readonly decodeUnknownOption = Schema.decodeUnknownOption(this);
-}
+>('@repo/auth-api/shared/InvalidSetupCodeError')(
+  'InvalidSetupCodeError',
+  {},
+  { httpApiStatus: 403 }
+) {}
 
-export class AuthTransportError extends Schema.TaggedError<
-  AuthTransportError,
+export class SignUpClosedError extends Schema.TaggedError<
+  SignUpClosedError,
   { readonly brand: unique symbol }
->('@repo/auth-api/shared/AuthTransportError')('AuthTransportError', {
-  cause: Schema.Defect(),
-}) {}
+>('@repo/auth-api/shared/SignUpClosedError')('SignUpClosedError', {}, { httpApiStatus: 403 }) {}
 
-export class InvalidAuthResponseError extends Schema.TaggedError<
-  InvalidAuthResponseError,
+/** Better Auth refused the request, for the reason in `code`. */
+export class AuthRequestError extends Schema.TaggedError<
+  AuthRequestError,
   { readonly brand: unique symbol }
->('@repo/auth-api/shared/InvalidAuthResponseError')('InvalidAuthResponseError', {}) {}
+>('@repo/auth-api/shared/AuthRequestError')(
+  'AuthRequestError',
+  { code: Schema.NonEmptyString, message: Schema.String },
+  { httpApiStatus: 400 }
+) {}
 
-export class InvalidAuthInputError extends Schema.TaggedError<
-  InvalidAuthInputError,
-  { readonly brand: unique symbol }
->('@repo/auth-api/shared/InvalidAuthInputError')('InvalidAuthInputError', {}) {}
+const AuthUserId = Schema.NonEmptyString.pipe(Schema.brand('@repo/auth-api/shared/AuthUserId'));
 
-export class AuthError extends Schema.TaggedError<AuthError, { readonly brand: unique symbol }>(
-  '@repo/auth-api/shared/AuthError'
-)('AuthError', {
-  reason: Schema.Union([
-    BetterAuthApiError,
-    AuthTransportError,
-    InvalidAuthResponseError,
-    InvalidAuthInputError,
-  ]),
-}) {}
-
-const AuthUserId = Schema.String.pipe(Schema.brand('@repo/auth-api/shared/AuthUserId'));
-
-const AuthSessionToken = Schema.String.pipe(Schema.brand('@repo/auth-api/shared/AuthSessionToken'));
+const AuthSessionToken = Schema.NonEmptyString.pipe(
+  Schema.brand('@repo/auth-api/shared/AuthSessionToken')
+);
 
 export class AuthUser extends Schema.Struct({
   id: AuthUserId,
@@ -89,11 +74,11 @@ export class AuthSession extends Schema.Struct({
       Schema.brand('@repo/auth-api/shared/AuthSession/session/updatedAt')
     ),
   }),
-}) {
-  public static readonly decodeUnknownEffect = Schema.decodeUnknownEffect(this);
-}
-
-export class AuthAdminUserResponse extends Schema.Struct({ user: AuthUser }) {}
+}).check(
+  Schema.makeFilter(({ session, user }) => session.userId === user.id, {
+    message: 'Session must belong to the returned user',
+  })
+) {}
 
 export class AuthUsersPage extends Schema.Struct({
   users: Schema.Array(AuthUser),
@@ -121,21 +106,22 @@ export class AuthSignInInput extends Schema.Struct({
   password: PasswordInput,
 }) {}
 
-export class AuthSignUpInput extends Schema.Struct({
+class NewUserInput extends Schema.Struct({
   username: UsernameInput,
   name: NameInput,
   email: EmailInput,
   password: PasswordInput,
 }) {}
 
-export class AuthCreateUserInput extends AuthSignUpInput.pipe(
+export class AuthSignUpInput extends NewUserInput.pipe(
+  Schema.fieldsAssign({ setupCode: Schema.String })
+) {}
+
+export class AuthCreateUserInput extends NewUserInput.pipe(
   Schema.fieldsAssign({ role: AuthUser.fields.role })
 ) {}
 
-export class AuthSetRoleInput extends Schema.Struct({
-  userId: AuthUserId,
-  role: AuthUser.fields.role,
-}) {}
+export class AuthSetRoleInput extends Schema.Struct({ role: AuthUser.fields.role }) {}
 
 export class AuthListUsersInput extends Schema.Struct({
   limit: Schema.Int.check(Schema.isGreaterThan(0)),
@@ -143,44 +129,7 @@ export class AuthListUsersInput extends Schema.Struct({
 }) {}
 
 export class AuthUpdateUserInput extends Schema.Struct({
-  name: Schema.optional(NameInput),
-  username: Schema.optional(UsernameInput),
-  image: Schema.optional(Schema.NullOr(Schema.String)),
-}) {}
-
-export class AuthChangePasswordInput extends Schema.Struct({
-  currentPassword: PasswordInput,
-  newPassword: PasswordInput,
-}) {}
-
-export class AuthDeviceSession extends AuthSession.fields.session {}
-
-export class AuthRevokeSessionInput extends Schema.Struct({ token: AuthSessionToken }) {}
-
-export class AuthUserIdInput extends Schema.Struct({ userId: AuthUserId }) {}
-
-export class AuthAdminUserDetails extends AuthUser.pipe(
-  Schema.fieldsAssign({
-    emailVerified: Schema.Boolean,
-  })
-) {}
-
-export class AuthAdminUpdateUserInput extends Schema.Struct({
-  userId: AuthUserId,
   name: NameInput,
   username: UsernameInput,
   email: EmailInput,
-}) {}
-
-export class AuthSetUserPasswordInput extends Schema.Struct({
-  userId: AuthUserId,
-  newPassword: PasswordInput,
-}) {}
-
-export class AuthUserSessions extends Schema.Struct({
-  sessions: Schema.Array(AuthDeviceSession),
-}) {}
-
-export class AuthAdminRevokeSessionInput extends Schema.Struct({
-  sessionToken: AuthSessionToken,
 }) {}

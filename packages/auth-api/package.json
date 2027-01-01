@@ -7,17 +7,14 @@
     "#src/*": "./src/*"
   },
   "exports": {
-    "./client.ts": "./src/client.ts",
     "./migrations/*": "./src/migrations/*",
     "./server.ts": "./src/server.ts",
     "./shared.ts": "./src/shared.ts"
   },
   "scripts": {
-    "check-types": "tsrs --noEmit",
-    "test": "bun test"
+    "check-types": "tsrs --noEmit"
   },
   "dependencies": {
-    "@better-auth/expo": "1.7.32",
     "better-auth": "1.7.32",
     "effect": "4.2.3"
   },

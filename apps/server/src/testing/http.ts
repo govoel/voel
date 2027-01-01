@@ -1,6 +1,7 @@
-import { Effect } from 'effect';
+import { Array, Effect, Option, Predicate, String, pipe } from 'effect';
 import { Headers as EffectHeaders } from 'effect/http';
 import { HttpApiMiddleware } from 'effect/http-api';
+import { TestConsole } from 'effect/testing';
 
 import { AuthServerClient } from '@repo/auth-api/server.ts';
 import { AuthMiddleware } from '@repo/spec-api/domains/auth/http.ts';
@@ -27,9 +28,8 @@ export const makeAuthedClient = Effect.fnUntraced(function* (user: {
 
   yield* Effect.addFinalizer(() => Effect.promise(async () => test.deleteUser(savedUser.id)));
 
-  const headers = yield* Effect.promise(async () =>
-    test.getAuthHeaders({ userId: savedUser.id })
-  ).pipe(Effect.map(EffectHeaders.fromInput));
+  const { token } = yield* Effect.promise(async () => test.login({ userId: savedUser.id }));
+  const headers = EffectHeaders.fromInput({ authorization: `Bearer ${token}` });
 
   return {
     headers,
@@ -38,3 +38,15 @@ export const makeAuthedClient = Effect.fnUntraced(function* (user: {
     ),
   };
 });
+
+const matchSetupCode = String.match(/Setup code for creating the first Voel admin: (?<code>\d+)/u);
+
+export const setupCodes = Effect.map(TestConsole.logLines, (lines) =>
+  pipe(
+    Array.filter(lines, Predicate.isString),
+    Array.map((line) => Option.flatMap(matchSetupCode(line), Array.get(1))),
+    Array.getSomes
+  )
+);
+
+export const setupCode = Effect.map(setupCodes, (codes) => Option.getOrThrow(Array.last(codes)));

@@ -15,7 +15,7 @@ export class ApiConfig extends Context.Service<ApiConfig>()('@repo/server/config
 
     return {
       auth: { secret: config.AUTH_SECRET },
-      server: { port: config.PORT },
+      server: { port: config.PORT, idFilename: `${config.DATA_DIRECTORY}/server-id` },
       db: {
         authFilename: `${config.DATA_DIRECTORY}/auth.db`,
         libraryFilename: `${config.DATA_DIRECTORY}/library.db`,
