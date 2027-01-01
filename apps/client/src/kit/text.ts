@@ -3,27 +3,10 @@ import type { TextProps } from '@expo/ui/jetpack-compose';
 import type { font } from '@expo/ui/swift-ui/modifiers';
 import { Match } from 'effect';
 
-import { decodeOs } from '#src/os.ts';
-
 const textProp =
-  (
-    name: 'text' | 'typography' | 'fontWeight' | 'modifiers'
-  ): NonNullable<Native.ViewKind['props']>[string] =>
+  (name: string): NonNullable<Native.ViewKind['props']>[string] =>
   ({ inner }, value, host) => {
-    if (inner === void 0) {
-      return;
-    }
-
-    const supported =
-      name === 'text' ||
-      Match.value(decodeOs(host.os)).pipe(
-        Match.literalsExhaustive({
-          android: () => name === 'typography' || name === 'fontWeight',
-          ios: () => name === 'modifiers',
-        })
-      );
-
-    if (supported) {
+    if (inner !== void 0) {
       host.set(inner, name, value);
     }
   };
