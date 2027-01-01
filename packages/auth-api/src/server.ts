@@ -54,7 +54,6 @@ const createServerAuthClient = (config: {
     advanced: { cookiePrefix: 'auth', database: { joins: true } },
     emailAndPassword: { enabled: true, autoSignIn: true },
     user: {
-      // Better Auth runs this inside the sign-up transaction, so simultaneous sign-ups can't both pass.
       validateUserInfo: async ({ source }, { context }) => {
         if (
           source.method === 'email-password' &&
