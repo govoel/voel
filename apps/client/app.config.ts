@@ -16,6 +16,8 @@ export default {
     bundleIdentifier: 'app.voel.client',
     supportsTablet: true,
     infoPlist: {
+      // iOS ignores NSAllowsArbitraryLoads beside the template's NSAllowsLocalNetworking, which this replaces.
+      NSAppTransportSecurity: { NSAllowsArbitraryLoads: true },
       NSLocalNetworkUsageDescription: 'Voel connects to your media server on your local network.',
     },
   },

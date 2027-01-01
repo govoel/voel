@@ -1,21 +1,11 @@
 import { NodeFileSystem, NodePath } from '@effect/platform-node-shared';
 import { Effect, FileSystem, Path } from 'effect';
-import {
-  AndroidConfig,
-  withAndroidManifest,
-  withDangerousMod,
-  withInfoPlist,
-} from 'expo/config-plugins';
+import { AndroidConfig, withAndroidManifest, withDangerousMod } from 'expo/config-plugins';
 import type { ConfigPlugin } from 'expo/config-plugins';
 
 const networkSecurityConfig = `<?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
-  <base-config cleartextTrafficPermitted="true">
-    <trust-anchors>
-      <certificates src="system" />
-      <certificates src="user" />
-    </trust-anchors>
-  </base-config>
+  <base-config cleartextTrafficPermitted="true" />
 </network-security-config>
 `;
 
@@ -31,7 +21,7 @@ const writeNetworkSecurityConfig = Effect.fnUntraced(function* (platformProjectR
   );
 });
 
-const withNetworkSecurityConfig = ((config) =>
+const withPlainHttp = ((config) =>
   withDangerousMod(
     withAndroidManifest(config, (mod) => {
       AndroidConfig.Manifest.getMainApplicationOrThrow(mod.modResults).$[
@@ -52,16 +42,5 @@ const withNetworkSecurityConfig = ((config) =>
       },
     ]
   )) satisfies ConfigPlugin;
-
-const withAppTransportSecurity = ((config) =>
-  withInfoPlist(config, (mod) => {
-    // iOS ignores NSAllowsArbitraryLoads beside the template's NSAllowsLocalNetworking.
-    mod.modResults['NSAppTransportSecurity'] = { NSAllowsArbitraryLoads: true };
-
-    return mod;
-  })) satisfies ConfigPlugin;
-
-const withPlainHttp = ((config) =>
-  withAppTransportSecurity(withNetworkSecurityConfig(config))) satisfies ConfigPlugin;
 
 export default withPlainHttp;

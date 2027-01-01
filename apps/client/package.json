@@ -19,7 +19,6 @@
     "@effect/ui-native": "4.2.3",
     "@expo/ui": "59.0.6",
     "@repo/effect-turso-sync-rn": "workspace:*",
-    "@tursodatabase/sync-react-native": "0.8.4",
     "effect": "4.2.3",
     "expo": "59.0.7",
     "expo-dev-client": "59.0.4",
