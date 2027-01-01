@@ -36,9 +36,9 @@ export default {
         },
       },
     ],
+    ['expo-build-properties', { android: { usesCleartextTraffic: true } }],
     ['expo-secure-store', { faceIDPermission: false }],
     './plugins/with-material.ts',
     './plugins/with-native-back.ts',
-    './plugins/with-plain-http.ts',
   ],
 } satisfies ExpoConfig;

@@ -21,6 +21,7 @@
     "@repo/effect-turso-sync-rn": "workspace:*",
     "effect": "4.2.3",
     "expo": "59.0.7",
+    "expo-build-properties": "59.0.2",
     "expo-dev-client": "59.0.4",
     "expo-font": "59.0.1",
     "expo-secure-store": "59.0.1",
