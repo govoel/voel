@@ -6,10 +6,7 @@ class ApiConfigSchema extends Schema.Struct({
   PORT: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 65_535 })).pipe(
     Schema.withDecodingDefaultType(Effect.succeed(8080))
   ),
-  AUTH_DB_FILENAME: Schema.String.pipe(Schema.withDecodingDefaultType(Effect.succeed('auth.db'))),
-  LIBRARY_DB_FILENAME: Schema.String.pipe(
-    Schema.withDecodingDefaultType(Effect.succeed('library.db'))
-  ),
+  DATA_DIRECTORY: Schema.NonEmptyString.pipe(Schema.withDecodingDefaultType(Effect.succeed('.'))),
 }) {}
 
 export class ApiConfig extends Context.Service<ApiConfig>()('@repo/server/config/ApiConfig', {
@@ -20,8 +17,8 @@ export class ApiConfig extends Context.Service<ApiConfig>()('@repo/server/config
       auth: { secret: config.AUTH_SECRET },
       server: { port: config.PORT },
       db: {
-        authFilename: config.AUTH_DB_FILENAME,
-        libraryFilename: config.LIBRARY_DB_FILENAME,
+        authFilename: `${config.DATA_DIRECTORY}/auth.db`,
+        libraryFilename: `${config.DATA_DIRECTORY}/library.db`,
       },
     };
   }),
@@ -33,9 +30,7 @@ export class ApiConfig extends Context.Service<ApiConfig>()('@repo/server/config
   );
 
   public static readonly layerTest = (
-    config?: Partial<
-      Omit<(typeof ApiConfigSchema)['Encoded'], 'AUTH_DB_FILENAME' | 'LIBRARY_DB_FILENAME'>
-    >
+    config?: Partial<Omit<(typeof ApiConfigSchema)['Encoded'], 'DATA_DIRECTORY'>>
   ) =>
     Layer.unwrap(
       Effect.gen(function* () {
@@ -48,8 +43,7 @@ export class ApiConfig extends Context.Service<ApiConfig>()('@repo/server/config
               ConfigProvider.fromUnknown({
                 AUTH_SECRET: 'test',
                 ...config,
-                AUTH_DB_FILENAME: `${directory}/auth.db`,
-                LIBRARY_DB_FILENAME: `${directory}/library.db`,
+                DATA_DIRECTORY: directory,
               } satisfies (typeof ApiConfigSchema)['Encoded'])
             )
           )
