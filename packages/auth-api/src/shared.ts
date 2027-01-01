@@ -74,11 +74,7 @@ export class AuthSession extends Schema.Struct({
       Schema.brand('@repo/auth-api/shared/AuthSession/session/updatedAt')
     ),
   }),
-}).check(
-  Schema.makeFilter(({ session, user }) => session.userId === user.id, {
-    message: 'Session must belong to the returned user',
-  })
-) {
+}) {
   public static readonly decodeUnknownNullable = Schema.decodeUnknownEffect(
     Schema.OptionFromNullOr(this)
   );
