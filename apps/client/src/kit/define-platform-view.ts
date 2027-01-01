@@ -1,10 +1,7 @@
 import { Native } from '@effect/ui-native';
-import { Schema } from 'effect';
 
-import { Os } from '#src/os.ts';
-
-// oxlint-disable-next-line effecttsgo/schema-sync -- defineView's callbacks are synchronous
-const decodeOs = Schema.decodeUnknownSync(Os);
+import { decodeOs } from '#src/os.ts';
+import type { Os } from '#src/os.ts';
 
 export const definePlatformView = <
   Element extends ReturnType<Parameters<typeof Native.defineView>[0]>,

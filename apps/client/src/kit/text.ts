@@ -1,26 +1,82 @@
 import { Native } from '@effect/ui-native';
+import type { TextProps } from '@expo/ui/jetpack-compose';
+import type { font } from '@expo/ui/swift-ui/modifiers';
+import { Match } from 'effect';
+
+const textProp =
+  (name: string): NonNullable<Native.ViewKind['props']>[string] =>
+  ({ inner }, value, host) => {
+    if (inner !== void 0) {
+      host.set(inner, name, value);
+    }
+  };
 
 const label = Native.defineView(
   () => new Native.Element<never, never, Pick<Native.ViewEvents, 'press'>, 'label'>('label'),
   {
     viewName: 'ViewManagerAdapter_ExpoUI_HostView',
     defaults: { matchContentsVertical: true },
-    content: {
-      viewName: 'ViewManagerAdapter_ExpoUI_TextView',
-      defaults: { typography: 'bodyLarge' },
-    },
+    content: { viewName: 'ViewManagerAdapter_ExpoUI_TextView' },
     props: {
-      text: ({ inner }, value, host) => {
-        if (inner !== void 0) {
-          host.set(inner, 'text', value);
-        }
-      },
+      text: textProp('text'),
+      typography: textProp('typography'),
+      fontWeight: textProp('fontWeight'),
+      modifiers: textProp('modifiers'),
     },
   }
 );
 
 export const Text = <Msg>(
   _h: Native.H<Msg>,
-  { text }: { readonly text: string }
-): Native.Element<Msg, never, Pick<Native.ViewEvents, 'press'>, 'label'> =>
-  label.prop('text', text);
+  {
+    text,
+    variant = 'body',
+  }: {
+    readonly text: string;
+    readonly variant?: 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6' | 'body' | 'caption';
+  }
+): Native.Element<Msg, never, Pick<Native.ViewEvents, 'press'>, 'label'> => {
+  const { android, ios } = Match.value(variant).pipe(
+    Match.withReturnType<{
+      readonly android: Required<
+        Pick<NonNullable<TextProps['style']>, 'typography' | 'fontWeight'>
+      >;
+      readonly ios: Required<Pick<Parameters<typeof font>[0], 'textStyle' | 'weight'>>;
+    }>(),
+    Match.when(Match.is('h1'), () => ({
+      android: { typography: 'headlineLarge', fontWeight: '700' },
+      ios: { textStyle: 'largeTitle', weight: 'bold' },
+    })),
+    Match.when(Match.is('h2'), () => ({
+      android: { typography: 'headlineMedium', fontWeight: '700' },
+      ios: { textStyle: 'title', weight: 'bold' },
+    })),
+    Match.when(Match.is('h3'), () => ({
+      android: { typography: 'headlineSmall', fontWeight: '600' },
+      ios: { textStyle: 'title2', weight: 'semibold' },
+    })),
+    Match.when(Match.is('h4'), () => ({
+      android: { typography: 'titleLarge', fontWeight: '600' },
+      ios: { textStyle: 'title3', weight: 'semibold' },
+    })),
+    Match.when(Match.is('h5'), () => ({
+      android: { typography: 'titleMedium', fontWeight: '500' },
+      ios: { textStyle: 'headline', weight: 'medium' },
+    })),
+    Match.when(Match.is('h6'), () => ({
+      android: { typography: 'titleSmall', fontWeight: '500' },
+      ios: { textStyle: 'subheadline', weight: 'medium' },
+    })),
+    Match.when(Match.is('body'), () => ({
+      android: { typography: 'bodyLarge', fontWeight: '400' },
+      ios: { textStyle: 'body', weight: 'regular' },
+    })),
+    Match.when(Match.is('caption'), () => ({
+      android: { typography: 'bodySmall', fontWeight: '400' },
+      ios: { textStyle: 'caption', weight: 'regular' },
+    })),
+    Match.exhaustive
+  );
+
+  return label.props({ text, ...android, modifiers: [{ $type: 'font', ...ios }] });
+};
