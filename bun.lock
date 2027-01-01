@@ -28,6 +28,7 @@
         "effect": "4.2.3",
         "expo": "59.0.7",
         "expo-dev-client": "59.0.4",
+        "expo-font": "59.0.1",
         "react": "19.3.0",
         "react-native": "0.89.1",
         "react-native-screens": "5.0.0-beta.2",
@@ -179,6 +180,7 @@
   "patchedDependencies": {
     "@effect/ui-native@4.2.3": "patches/@effect%2Fui-native@4.2.3.patch",
     "eslint-plugin-sql@3.4.1": "patches/eslint-plugin-sql@3.4.1.patch",
+    "@expo/ui@59.0.6": "patches/@expo%2Fui@59.0.6.patch",
     "react-native-screens@5.0.0-beta.2": "patches/react-native-screens@5.0.0-beta.2.patch",
     "@tursodatabase/sync-react-native@0.8.3": "patches/@tursodatabase%2Fsync-react-native@0.8.3.patch",
   },

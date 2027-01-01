@@ -15,5 +15,22 @@ export default {
     bundleIdentifier: 'app.voel.client',
     supportsTablet: true,
   },
-  plugins: ['./plugins/with-material.ts', './plugins/with-native-back.ts'],
+  plugins: [
+    [
+      'expo-font',
+      {
+        android: {
+          fonts: [
+            {
+              fontFamily: 'Google Sans',
+              path: './assets/google-sans/GoogleSans.ttf',
+              fontDefinitions: [{ weight: 400 }, { weight: 500 }, { weight: 600 }, { weight: 700 }],
+            },
+          ],
+        },
+      },
+    ],
+    './plugins/with-material.ts',
+    './plugins/with-native-back.ts',
+  ],
 } satisfies ExpoConfig;

@@ -38,6 +38,7 @@
     "eslint-plugin-sql@3.4.1": "patches/eslint-plugin-sql@3.4.1.patch",
     "@tursodatabase/sync-react-native@0.8.3": "patches/@tursodatabase%2Fsync-react-native@0.8.3.patch",
     "react-native-screens@5.0.0-beta.2": "patches/react-native-screens@5.0.0-beta.2.patch",
-    "@effect/ui-native@4.2.3": "patches/@effect%2Fui-native@4.2.3.patch"
+    "@effect/ui-native@4.2.3": "patches/@effect%2Fui-native@4.2.3.patch",
+    "@expo/ui@59.0.6": "patches/@expo%2Fui@59.0.6.patch"
   }
 }

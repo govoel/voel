@@ -431,3 +431,51 @@ index 4c4cc7ed8a24f7c906b045e02ad9628da3f91425..45559878a844f67a9b49a74e6b384860
      parent = parent.superview;
    }
  
+diff --git a/android/src/main/java/com/swmansion/rnscreens/react/common/text/ReactFontResolver.kt b/android/src/main/java/com/swmansion/rnscreens/react/common/text/ReactFontResolver.kt
+index 6c49a23258ad82406dc0b2b484dbec04499c67f8..8578ee832aafd134a8cada83d1d12f3e43dba898 100644
+--- a/android/src/main/java/com/swmansion/rnscreens/react/common/text/ReactFontResolver.kt
++++ b/android/src/main/java/com/swmansion/rnscreens/react/common/text/ReactFontResolver.kt
+@@ -10,3 +10,5 @@ import com.facebook.react.common.assets.ReactFontManager
++internal const val DEFAULT_FONT_FAMILY = "Google Sans"
++
+ /**
+  * Resolves fonts like React Native resolves `Text` fonts: custom fonts registered with
+  * [ReactFontManager], and sp sizes through [PixelUtil].
+@@ -14,15 +16,13 @@ import com.swmansion.rnscreens.core.common.text.FontResolver
+ internal class ReactFontResolver(
+     private val context: Context,
+ ) : FontResolver {
+-    // React Native's defaults: an empty family is the platform default family, an unset weight
+-    // makes ReactFontManager apply 400, and text is upright unless italic is requested.
+     override fun resolveTypeface(
+         family: String?,
+         weight: Int?,
+         isItalic: Boolean?,
+     ): Typeface =
+         ReactFontManager.getInstance().getTypeface(
+-            family ?: "",
++            family ?: DEFAULT_FONT_FAMILY,
+             weight ?: ReactConstants.UNSET,
+             isItalic ?: false,
+             context.assets,
+diff --git a/android/src/main/java/com/swmansion/rnscreens/react/common/text/ReactTextAppearance.kt b/android/src/main/java/com/swmansion/rnscreens/react/common/text/ReactTextAppearance.kt
+index a9ee5af5d717a26a50070ab8d8d0ea9107d7b7f9..27fcbf8c9273e24ccc0eea533dd6b7d79211c60c 100644
+--- a/android/src/main/java/com/swmansion/rnscreens/react/common/text/ReactTextAppearance.kt
++++ b/android/src/main/java/com/swmansion/rnscreens/react/common/text/ReactTextAppearance.kt
+@@ -32,7 +32,3 @@ internal class ReactTextAppearance(
+-        if (fontFamily == null && weight == ReactConstants.UNSET && style == ReactConstants.UNSET) {
+-            return base
+-        }
+-
+         // ReactFontManager.TypefaceStyle turns an unset weight into 400 and an unset style into
+         // "not italic" rather than deriving them from the base. This would drop default styling
+         // from base typeface. Resolve both up front so it never receives UNSET style or weight.
+@@ -40,7 +36,7 @@ internal class ReactTextAppearance(
+             base,
+             if (style != ReactConstants.UNSET) style else base.resolveStyle(),
+             if (weight != ReactConstants.UNSET) weight else base.resolveWeight(),
+-            fontFamily,
++            fontFamily ?: DEFAULT_FONT_FAMILY,
+             assets,
+         )
+     }
