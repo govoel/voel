@@ -5,7 +5,7 @@ import { Effect, Layer, Option } from 'effect';
 import { Assert } from 'effect/testing';
 import { afterEach, vi } from 'vitest';
 
-import { SecureStore } from '#src/secure-store/services/secure-store.ts';
+import { SecureStore } from '#src/native/secure-store.ts';
 
 const native = {
   getValueWithKeyAsync: vi.fn<(...args: ReadonlyArray<unknown>) => Promise<string | null>>(),

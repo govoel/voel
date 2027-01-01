@@ -1,11 +1,11 @@
 import { Context, Effect, Layer, Option, Schema } from 'effect';
 
-import { expoModules } from '#src/secure-store/services/expo-modules.ts';
+import { expoModules } from '#src/native/expo-modules.ts';
 
 class SecureStoreError extends Schema.TaggedError<
   SecureStoreError,
   { readonly brand: unique symbol }
->('@repo/client/secure-store/services/secure-store/SecureStoreError')('SecureStoreError', {
+>('@repo/client/native/secure-store/SecureStoreError')('SecureStoreError', {
   cause: Schema.Defect(),
   operation: Schema.Literals(['get', 'set', 'remove']),
 }) {}
@@ -18,7 +18,7 @@ interface ExpoSecureStore {
 }
 
 export class SecureStore extends Context.Service<SecureStore>()(
-  '@repo/client/secure-store/services/secure-store/SecureStore',
+  '@repo/client/native/secure-store/SecureStore',
   {
     make: Effect.gen(function* () {
       const modules = yield* expoModules;
