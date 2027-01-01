@@ -189,18 +189,6 @@ index 86d343789f66334def4d7faf465c3fe5929db095..bbbd84224daf70c78808db47b43c40ca
  
  // Check if native module is available
  if (!TursoNative) {
-diff --git a/lib/commonjs/internal/ioProcessor.js b/lib/commonjs/internal/ioProcessor.js
-index 232f07de1d00f38e3822cd4f1b0678646c7bda39..5fc70db775329776ab53ca4e24333ca891d3bead 100644
---- a/lib/commonjs/internal/ioProcessor.js
-+++ b/lib/commonjs/internal/ioProcessor.js
-@@ -170,6 +170,7 @@ async function processHttpRequest(item, context) {
-   // Build fetch options
-   const options = {
-     method: request.method,
-+    credentials: 'omit',
-     headers: {
-       ...request.headers
-     }
 diff --git a/lib/module/Statement.js b/lib/module/Statement.js
 index fbbee4dfbfd6cfaec8c17ef944cc8a47f658e7f7..9892bf8c4f76c2222f626c4ef551e3ac24c1726a 100644
 --- a/lib/module/Statement.js
@@ -304,18 +292,6 @@ index d0ff8a218fb64de1fcdea1399880fe1d49738872..ebd338744f3a21d38113179e6344849e
  
  // Check if native module is available
  if (!TursoNative) {
-diff --git a/lib/module/internal/ioProcessor.js b/lib/module/internal/ioProcessor.js
-index 14e49de4feb3954ce315cb1dbcfd38aa8d62ebbe..49f17dec53c6b64fd99172d7da721d25cb52391f 100644
---- a/lib/module/internal/ioProcessor.js
-+++ b/lib/module/internal/ioProcessor.js
-@@ -164,6 +164,7 @@ async function processHttpRequest(item, context) {
-   // Build fetch options
-   const options = {
-     method: request.method,
-+    credentials: 'omit',
-     headers: {
-       ...request.headers
-     }
 diff --git a/lib/typescript/Statement.d.ts b/lib/typescript/Statement.d.ts
 index d84791f8378c803747724e8296ac6278772e2f25..87a59d21087c6e83b74acf47eb0d0dabdd363e08 100644
 --- a/lib/typescript/Statement.d.ts
@@ -469,15 +445,3 @@ index 88aef00643eced0a22365325efb79428147a7f7e..96ef77b1e8453db77673566d5a1be5e6
  
  // Check if native module is available
  if (!TursoNative) {
-diff --git a/src/internal/ioProcessor.ts b/src/internal/ioProcessor.ts
-index d0dce268b303a77b0bcea169c7320f6c6890cd8f..59c1d020fca1f4259fd3ad1137f98dfe0dbdde08 100644
---- a/src/internal/ioProcessor.ts
-+++ b/src/internal/ioProcessor.ts
-@@ -181,6 +181,7 @@ async function processHttpRequest(item: NativeSyncIoItem, context: IoContext): P
-   // Build fetch options
-   const options: RequestInit = {
-     method: request.method,
-+    credentials: 'omit',
-     headers: { ...request.headers },
-   };
- 
