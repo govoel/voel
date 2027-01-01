@@ -11,7 +11,7 @@
     "./operations": "./src/operations.ts"
   },
   "scripts": {
-    "check-types": "tsc --noEmit"
+    "check-types": "tsrs --noEmit"
   },
   "dependencies": {
     "effect": "4.2.3"
@@ -19,6 +19,6 @@
   "devDependencies": {
     "@repo/tsconfig": "workspace:*",
     "bun-types": "1.5.0",
-    "typescript": "7.1.2"
+    "tsrs": "7.1.0"
   }
 }

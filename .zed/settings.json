@@ -82,8 +82,11 @@
   },
   "lsp": {
     "effect-tsgo": {
+      "binary": {
+        "path": "node_modules/.bin/effect-tsgo",
+        "arguments": ["tsrs", "--lsp", "--stdio"]
+      },
       "settings": {
-        "package_version": "0.81.1",
         "typescript": {
           "preferences": { "importModuleSpecifier": "non-relative" }
         },

@@ -22,7 +22,7 @@
     {
       "description": "Review Effect's Oxlint patcher and the lint toolchain together; verify compatibility with prepare and lint.",
       "groupName": "effect oxlint tooling",
-      "matchPackageNames": ["@effect/tsgo", "oxlint", "@oxlint/plugins", "oxlint-tsgolint"]
+      "matchPackageNames": ["@effect/tsgo", "oxlint", "@oxlint/plugins", "tsrs"]
     },
     {
       "groupName": "turso",
@@ -35,11 +35,6 @@
     {
       "groupName": "bun",
       "matchPackageNames": ["bun", "bun-types", "@types/bun"]
-    },
-    {
-      "description": "Preserve intentional TypeScript ranges instead of pinning them.",
-      "matchPackageNames": ["typescript"],
-      "rangeStrategy": "replace"
     },
     {
       "description": "Update with the Expo SDK, using expo install --fix. react-native-screens is patched.",
