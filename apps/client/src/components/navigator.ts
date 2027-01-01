@@ -2,7 +2,7 @@ import { Linking } from '@effect/ui-native/kit';
 import { Array, Match, Option, Record, Schema } from 'effect';
 import { Component, UiSchema, UiStruct } from 'effect/ui';
 
-import { Os } from '#src/os.ts';
+import { Os } from '#src/kit/os.ts';
 import { AccountPageRoute, AppRoute, TabPageRoute, linkedRoute } from '#src/routes.ts';
 
 export const TabName = Schema.Literals(['Home', 'Books', 'Shows', 'Movies', 'Search']);

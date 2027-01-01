@@ -2,9 +2,9 @@ import { Native } from '@effect/ui-native';
 import { Match } from 'effect';
 import type { SFSymbol } from 'sf-symbols-typescript';
 
+import type { TabName } from '#src/components/navigator.ts';
 import { definePlatformView } from '#src/kit/define-platform-view.ts';
 import type { AndroidSymbol } from '#src/kit/icon.ts';
-import type { TabName } from '#src/navigator.ts';
 
 interface TabsEvents {
   readonly tabSelected: {

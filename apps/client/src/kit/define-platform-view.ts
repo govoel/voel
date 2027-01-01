@@ -1,7 +1,7 @@
 import { Native } from '@effect/ui-native';
 
-import { decodeOs } from '#src/os.ts';
-import type { Os } from '#src/os.ts';
+import { decodeOs } from '#src/kit/os.ts';
+import type { Os } from '#src/kit/os.ts';
 
 export const definePlatformView = <
   Element extends ReturnType<Parameters<typeof Native.defineView>[0]>,

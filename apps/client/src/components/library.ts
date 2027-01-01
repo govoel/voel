@@ -1,10 +1,10 @@
 import { Native } from '@effect/ui-native';
 import { Array, Schema } from 'effect';
 
+import { Navigator, NavigatorMessage } from '#src/components/navigator.ts';
 import { PageScroll } from '#src/kit/page-scroll.ts';
 import { Stack, StackScreen } from '#src/kit/stack.ts';
 import { Tab, Tabs } from '#src/kit/tabs.ts';
-import { Navigator, NavigatorMessage } from '#src/navigator.ts';
 import { AppRoute } from '#src/routes.ts';
 
 const tabs = [

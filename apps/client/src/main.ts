@@ -3,7 +3,7 @@ import { Linking } from '@effect/ui-native/kit';
 import { Effect, Option, Schema } from 'effect';
 
 import { App } from '#src/app.ts';
-import { Os } from '#src/os.ts';
+import { Os } from '#src/kit/os.ts';
 import { AppRoute, linkedRoute } from '#src/routes.ts';
 
 NativeApp.register(

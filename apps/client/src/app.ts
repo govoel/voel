@@ -2,13 +2,13 @@ import { Native } from '@effect/ui-native';
 import { Array, Match, Schema } from 'effect';
 import { Component } from 'effect/ui';
 
+import { Library } from '#src/components/library.ts';
+import { Navigator, NavigatorMessage } from '#src/components/navigator.ts';
+import { Os } from '#src/kit/os.ts';
 import { PageScroll } from '#src/kit/page-scroll.ts';
 import { Sheet } from '#src/kit/sheet.ts';
 import { Stack, StackScreen } from '#src/kit/stack.ts';
 import { Text } from '#src/kit/text.ts';
-import { Library } from '#src/library.ts';
-import { Navigator, NavigatorMessage } from '#src/navigator.ts';
-import { Os } from '#src/os.ts';
 import { AppRoute } from '#src/routes.ts';
 
 const AppNoDeps = Native.component({
