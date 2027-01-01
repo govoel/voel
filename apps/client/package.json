@@ -9,7 +9,7 @@
   },
   "scripts": {
     "android": "expo run:android",
-    "check-types": "tsc --noEmit",
+    "check-types": "tsrs --noEmit",
     "dev": "EXPO_NO_TYPESCRIPT_SETUP=1 expo start --dev-client",
     "ios": "expo run:ios",
     "prebuild": "expo prebuild",
@@ -33,7 +33,7 @@
     "flow-remove-types": "2.354.0",
     "sf-symbols-typescript": "2.2.0",
     "sucrase": "3.35.1",
-    "typescript": "7.1.2",
+    "tsrs": "7.1.0",
     "vite": "8.4.6",
     "vitest": "5.1.2"
   },

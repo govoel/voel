@@ -11,7 +11,7 @@
     "./*": "./src/*"
   },
   "scripts": {
-    "check-types": "tsc --noEmit"
+    "check-types": "tsrs --noEmit"
   },
   "dependencies": {
     "@govoel/plugins": "workspace:*",
@@ -21,6 +21,6 @@
   "devDependencies": {
     "@repo/tsconfig": "workspace:*",
     "bun-types": "1.5.0",
-    "typescript": "7.1.2"
+    "tsrs": "7.1.0"
   }
 }

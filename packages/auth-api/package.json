@@ -13,7 +13,7 @@
     "./shared.ts": "./src/shared.ts"
   },
   "scripts": {
-    "check-types": "tsc --noEmit",
+    "check-types": "tsrs --noEmit",
     "test": "bun test"
   },
   "dependencies": {
@@ -24,6 +24,6 @@
   "devDependencies": {
     "@repo/tsconfig": "workspace:*",
     "bun-types": "1.5.0",
-    "typescript": "7.1.2"
+    "tsrs": "7.1.0"
   }
 }

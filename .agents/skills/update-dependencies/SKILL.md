@@ -11,7 +11,7 @@ Deliver a compatible, validated update—not just newer version numbers.
 ## Required outcomes
 
 - The requested dependencies are current on the intended release channel, compatible across workspaces, and reproducibly installed from the lockfile. Intentional pins and excluded packages remain intact.
-- Related configuration stays aligned: `.repos/effect` exactly matches the installed Effect release tag; Zed matches `@effect/tsgo`; Bun's engine, package-manager, and type versions agree; checked-in tool skills remain accurate.
+- Related configuration stays aligned: `.repos/effect` exactly matches the installed Effect release tag; `tsrs` is a version that `@effect/tsgo` ships a patched build for; Bun's engine, package-manager, and type versions agree; checked-in tool skills remain accurate.
 - The lockfile is regenerated with `rm bun.lock && bun i -f && bun dedupe && bun prune`, preserving unrelated work and reviewing incidental upgrades.
 - Patches, overrides, and workarounds are still necessary and minimal; obsolete ones are removed. Generated patch outputs, including declarations and sourcemaps, match upstream's CI build. Turso fork updates preserve its README's one-patch-on-a-release invariant.
 - General updates include concrete opportunities to adopt new functionality, improve existing code, or delete complexity. Recommendations are grounded in actual released source and our call sites—not just changelogs. Use [opensrc](../opensrc/SKILL.md); consider our custom SQL clients and other upstream-derived implementations when relevant. Distinguish automatic benefits from changes worth discussing, with limitations made explicit.

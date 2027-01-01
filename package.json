@@ -14,7 +14,7 @@
     "format:check": "oxfmt --check && oxlint --config .oxlint.sql.json",
     "build": "turbo run build",
     "clean": "find . \\( -type d -name node_modules -o -type d -name .turbo \\) -prune -exec rm -rf -- {} \\;",
-    "prepare": "effect-tsgo patch --no-typescript --oxlint"
+    "prepare": "effect-tsgo patch --no-typescript --oxlint --tsrs"
   },
   "devDependencies": {
     "@effect/tsgo": "0.81.1",
@@ -27,9 +27,8 @@
     "opensrc": "0.7.3",
     "oxfmt": "0.85.0",
     "oxlint": "1.100.0",
-    "oxlint-tsgolint": "7.1.2000",
-    "turbo": "2.11.19",
-    "typescript": "7.1.2"
+    "tsrs": "7.1.0",
+    "turbo": "2.11.19"
   },
   "engines": {
     "bun": "1.5.0"
