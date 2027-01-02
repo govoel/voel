@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import { BunHttpServer } from '@effect/platform-bun';
 import { expect, it } from '@effect/vitest';
 import { Array, Effect, Layer, Redacted } from 'effect';
@@ -202,17 +204,19 @@ it.effect(
 
     expect(Redacted.value(token)).toMatch(/^[\w-]{43}$/u);
     expect(row?.[0]).toMatch(/^\$argon2id\$/u);
-    expect(row?.[1]).toMatch(/^[\da-f]{64}$/u);
+    expect(row?.[1]).toBe(createHash('sha256').update(Redacted.value(token)).digest('hex'));
   }, Effect.provide(testLayer))
 );
 
 it.effect(
   'keeps sessions apart and rejects a signed out one at once',
   Effect.fnUntraced(function* () {
-    const { admin, guest, user } = yield* setupAdmin;
+    const { admin, guest } = yield* setupAdmin;
     const reader = yield* admin.users.create({ payload: readerInput });
     const { token } = yield* guest.auth.signIn({ payload: readerInput });
     const readerClient = yield* makeClient(`Bearer ${Redacted.value(token)}`);
+    const { token: otherToken } = yield* guest.auth.signIn({ payload: readerInput });
+    const otherDevice = yield* makeClient(`Bearer ${Redacted.value(otherToken)}`);
     const session = yield* readerClient.auth.getSession();
     expect(session.user).toEqual(reader);
 
@@ -223,22 +227,41 @@ it.effect(
       Assert.hasTag(failure, 'UnauthorizedError');
     }
 
-    const other = yield* admin.auth.getSession();
-    expect(other.user).toEqual(user);
+    const other = yield* otherDevice.auth.getSession();
+    expect(other.user).toEqual(reader);
   }, Effect.provide(testLayer))
 );
 
 it.effect(
-  'expires a session 90 days after its last use',
+  'keeps a used session alive and expires unused ones after 90 days',
   Effect.fnUntraced(function* () {
-    const { admin } = yield* setupAdmin;
+    const { admin, guest } = yield* setupAdmin;
+    const { token } = yield* guest.auth.signIn({ payload: adminInput });
+    const unused = yield* makeClient(`Bearer ${Redacted.value(token)}`);
 
-    for (const age of ['89 days', '89 days'] as const) {
-      yield* TestClock.adjust(age);
+    for (const gap of ['2 days', '89 days', '89 days'] as const) {
+      yield* TestClock.adjust(gap);
       yield* admin.auth.getSession();
     }
 
+    const expiredUnused = yield* unused.auth.getSession().pipe(Effect.flip);
+    Assert.hasTag(expiredUnused, 'UnauthorizedError');
+
     yield* TestClock.adjust('90 days');
+    const expired = yield* admin.auth.getSession().pipe(Effect.flip);
+    Assert.hasTag(expired, 'UnauthorizedError');
+  }, Effect.provide(testLayer))
+);
+
+it.effect(
+  'doesn’t extend a session again within a day',
+  Effect.fnUntraced(function* () {
+    const { admin } = yield* setupAdmin;
+
+    yield* TestClock.adjust('23 hours');
+    yield* admin.auth.getSession();
+
+    yield* TestClock.adjust('2137 hours');
     const expired = yield* admin.auth.getSession().pipe(Effect.flip);
     Assert.hasTag(expired, 'UnauthorizedError');
   }, Effect.provide(testLayer))
