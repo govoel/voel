@@ -8,14 +8,20 @@ import {
 } from 'effect/http-api';
 
 import {
+  CreateUserInput,
   ForbiddenError,
   InvalidCredentialsError,
   InvalidSetupCodeError,
+  LastAdminError,
   Session,
   SignInInput,
   SignUpInput,
   SignedIn,
   UnauthorizedError,
+  UpdateUserInput,
+  User,
+  UserNotFoundError,
+  UsernameConflictError,
 } from '#src/domains/auth/schema.ts';
 
 export class CurrentSession extends Context.Service<
@@ -56,6 +62,8 @@ export const ServerApi = HttpApiGroup.make('server').add(
   HttpApiEndpoint.get('info', '/api/server/info', { success: ServerInfo })
 );
 
+const PageLimit = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 100 }));
+
 export const AuthApi = HttpApiGroup.make('auth').add(
   HttpApiEndpoint.post('signUp', '/api/auth/sign-up', {
     payload: SignUpInput,
@@ -77,3 +85,42 @@ export const AuthApi = HttpApiGroup.make('auth').add(
     success: HttpApiSchema.NoContent,
   }).middleware(AuthMiddleware)
 );
+
+export const UsersApi = HttpApiGroup.make('users')
+  .add(
+    HttpApiEndpoint.get('list', '/api/users', {
+      query: Schema.Struct({
+        cursor: Schema.OptionFromOptionalKey(User.fields.id),
+        limit: PageLimit,
+      }),
+      success: Schema.Struct({
+        items: Schema.Array(User),
+        nextCursor: Schema.Option(User.fields.id),
+      }),
+    }),
+
+    HttpApiEndpoint.post('create', '/api/users', {
+      payload: CreateUserInput,
+      success: User,
+      error: UsernameConflictError.pipe(HttpApiSchema.status(409)),
+    }),
+
+    HttpApiEndpoint.put('update', '/api/users/:id', {
+      params: Schema.Struct({ id: User.fields.id }),
+      payload: UpdateUserInput,
+      success: User,
+      error: [
+        UserNotFoundError.pipe(HttpApiSchema.status(404)),
+        UsernameConflictError.pipe(HttpApiSchema.status(409)),
+        LastAdminError.pipe(HttpApiSchema.status(409)),
+      ],
+    }),
+
+    HttpApiEndpoint.delete('delete', '/api/users/:id', {
+      params: Schema.Struct({ id: User.fields.id }),
+      success: HttpApiSchema.NoContent,
+      error: LastAdminError.pipe(HttpApiSchema.status(409)),
+    })
+  )
+  .middleware(AdminMiddleware)
+  .middleware(AuthMiddleware);
