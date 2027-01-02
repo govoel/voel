@@ -20,6 +20,7 @@ import {
   SignInInput,
   SignUpInput,
   SignedIn,
+  TooManyAttemptsError,
   UnauthorizedError,
   UpdateUserInput,
   User,
@@ -48,6 +49,11 @@ export class AdminMiddleware extends HttpApiMiddleware.Service<
 >()('@repo/spec-api/domains/auth/http/AdminMiddleware', {
   error: ForbiddenError.pipe(HttpApiSchema.status(403)),
 }) {}
+
+export class AttemptLimitMiddleware extends HttpApiMiddleware.Service<AttemptLimitMiddleware>()(
+  '@repo/spec-api/domains/auth/http/AttemptLimitMiddleware',
+  { error: TooManyAttemptsError.pipe(HttpApiSchema.status(429)) }
+) {}
 
 export const protocolVersion = 1;
 
@@ -82,19 +88,21 @@ export const AuthApi = HttpApiGroup.make('auth').add(
     payload: SignUpInput,
     success: SignedIn,
     error: InvalidSetupCodeError.pipe(HttpApiSchema.status(403)),
-  }),
+  }).middleware(AttemptLimitMiddleware),
 
   HttpApiEndpoint.post('signIn', '/api/auth/sign-in', {
     payload: SignInInput,
     success: SignedIn,
     error: InvalidCredentialsError.pipe(HttpApiSchema.status(401)),
-  }),
+  }).middleware(AttemptLimitMiddleware),
 
   HttpApiEndpoint.put('changePassword', '/api/auth/password', {
     payload: ChangePasswordInput,
     success: HttpApiSchema.NoContent,
     error: InvalidCredentialsError.pipe(HttpApiSchema.status(403)),
-  }).middleware(AuthMiddleware),
+  })
+    .middleware(AttemptLimitMiddleware)
+    .middleware(AuthMiddleware),
 
   HttpApiEndpoint.get('listDevices', '/api/auth/devices', {
     query: DevicesQuery,

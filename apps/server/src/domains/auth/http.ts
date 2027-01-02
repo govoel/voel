@@ -1,14 +1,17 @@
-import { Effect, Layer } from 'effect';
+import { Effect, Layer, Option, flow } from 'effect';
+import { HttpMiddleware } from 'effect/http';
 import { HttpApiBuilder } from 'effect/http-api';
+import { RateLimiter } from 'effect/persistence';
 
 import { Api } from '@repo/spec-api';
 import {
   AdminMiddleware,
+  AttemptLimitMiddleware,
   AuthMiddleware,
   CurrentSession,
   protocolVersion,
 } from '@repo/spec-api/domains/auth/http.ts';
-import { ForbiddenError } from '@repo/spec-api/domains/auth/schema.ts';
+import { ForbiddenError, TooManyAttemptsError } from '@repo/spec-api/domains/auth/schema.ts';
 
 import { version } from '#package.json' with { type: 'json' };
 import { ApiConfig } from '#src/config.ts';
@@ -42,6 +45,32 @@ export const AdminMiddlewareLayer = Layer.succeed(
       return yield* httpEffect;
     })
   )
+);
+
+export const AttemptLimitMiddlewareLayerNoDeps = Layer.effect(
+  AttemptLimitMiddleware,
+  Effect.gen(function* () {
+    const { server } = yield* ApiConfig;
+    const limiter = yield* RateLimiter.make;
+
+    return AttemptLimitMiddleware.of(
+      flow(
+        HttpMiddleware.rateLimit({
+          limiter,
+          limit: 10,
+          window: '1 minute',
+          key: ({ remoteAddress }) => Option.getOrElse(remoteAddress, () => 'unknown'),
+          exceededResponse: ({ retryAfter }) => TooManyAttemptsError.make({ retryAfter }),
+        }),
+        HttpMiddleware.xForwardedHeaders({ trustedProxies: server.trustedProxies }),
+        Effect.catchTags({ RateLimiterError: Effect.die })
+      )
+    );
+  })
+).pipe(Layer.provide(RateLimiter.layerStoreMemory));
+
+export const AttemptLimitMiddlewareLayer = AttemptLimitMiddlewareLayerNoDeps.pipe(
+  Layer.provide(ApiConfig.layer)
 );
 
 const ServerHandlersLayerNoDeps = HttpApiBuilder.group(
@@ -118,5 +147,11 @@ export const AuthHandlersLayerNoDeps = Layer.mergeAll(
 );
 
 export const AuthHandlersLayer = AuthHandlersLayerNoDeps.pipe(
-  Layer.provide([AuthService.layer, AuthMiddlewareLayer, AdminMiddlewareLayer, ApiConfig.layer])
+  Layer.provide([
+    AuthService.layer,
+    AuthMiddlewareLayer,
+    AdminMiddlewareLayer,
+    AttemptLimitMiddlewareLayer,
+    ApiConfig.layer,
+  ])
 );

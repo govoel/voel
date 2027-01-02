@@ -2,18 +2,20 @@ import { BunHttpServer } from '@effect/platform-bun';
 import { expect, it } from '@effect/vitest';
 import { Array, Effect, Fiber, Latch, Layer, Option, Redacted } from 'effect';
 import { Password } from 'effect/crypto';
-import { HttpApiMiddleware, HttpApiTest } from 'effect/http-api';
+import { HttpRouter, HttpServerRequest } from 'effect/http';
+import { HttpApi, HttpApiBuilder, HttpApiMiddleware, HttpApiTest } from 'effect/http-api';
 import { Reactivity } from 'effect/reactivity';
 import { Assert, TestClock } from 'effect/testing';
 
 import { Api } from '@repo/spec-api';
-import { AuthMiddleware } from '@repo/spec-api/domains/auth/http.ts';
+import { AuthApi, AuthMiddleware } from '@repo/spec-api/domains/auth/http.ts';
 import { Device, User } from '@repo/spec-api/domains/auth/schema.ts';
 
 import { ApiConfig } from '#src/config.ts';
 import { AuthDatabase } from '#src/domains/auth/database/index.ts';
 import {
   AdminMiddlewareLayer,
+  AttemptLimitMiddlewareLayerNoDeps,
   AuthHandlersLayerNoDeps,
   AuthMiddlewareLayerNoDeps,
 } from '#src/domains/auth/http.ts';
@@ -22,7 +24,11 @@ import { AuthService } from '#src/domains/auth/service.ts';
 import { TestCryptoLayer, setupCode } from '#src/testing/http.ts';
 
 const handlersLayer = AuthHandlersLayerNoDeps.pipe(
-  Layer.provideMerge([AuthMiddlewareLayerNoDeps, AdminMiddlewareLayer]),
+  Layer.provideMerge([
+    AuthMiddlewareLayerNoDeps,
+    AdminMiddlewareLayer,
+    AttemptLimitMiddlewareLayerNoDeps,
+  ]),
   Layer.provideMerge(AuthService.layerNoDeps),
   Layer.provide(AuthRepository.layerNoDeps),
   Layer.provideMerge(AuthDatabase.layerNoDeps),
@@ -409,4 +415,71 @@ it.effect(
     const session = yield* admin.auth.getSession();
     expect(session.user).toEqual(user);
   }, Effect.provide(testLayer))
+);
+
+it.effect(
+  'limits every endpoint that checks a password or setup code for a minute',
+  Effect.fnUntraced(function* () {
+    const { admin, guest } = yield* setupAdmin;
+
+    yield* Effect.replicateEffect(guest.auth.signIn({ payload: adminInput }), 9, { discard: true });
+
+    const failures = yield* Effect.all(
+      [
+        Effect.flip(guest.auth.signIn({ payload: adminInput })),
+        Effect.flip(
+          guest.auth.signUp({ payload: { ...adminInput, setupCode: Redacted.make('') } })
+        ),
+        Effect.flip(
+          admin.auth.changePassword({
+            payload: { currentPassword: adminInput.password, newPassword: adminInput.password },
+          })
+        ),
+      ],
+      { concurrency: 1 }
+    );
+
+    for (const failure of failures) {
+      Assert.hasTag(failure, 'TooManyAttemptsError');
+    }
+
+    yield* TestClock.adjust('1 minute');
+    yield* guest.auth.signIn({ payload: adminInput });
+  }, Effect.provide(testLayer))
+);
+
+const limitedRoutesLayer = HttpApiBuilder.layer(HttpApi.make(Api.identifier).add(AuthApi)).pipe(
+  Layer.provide(serverLayer),
+  Layer.provide(ApiConfig.layerTest({ TRUSTED_PROXIES: '::1/128, 172.18.0.0/16' }))
+);
+
+it.effect.each([
+  ['limits clients behind a trusted proxy separately', '172.18.0.2', 12],
+  ['ignores addresses made up by an untrusted client', '198.51.100.1', 10],
+] as const)(
+  '%s',
+  Effect.fnUntraced(function* ([, peer, expected]) {
+    const app = yield* HttpRouter.toHttpEffect(limitedRoutesLayer);
+
+    const statuses = yield* Effect.forEach(
+      Array.flatMap(['203.0.113.1', '203.0.113.2'], Array.replicate(6)),
+      (forwardedFor) =>
+        app.pipe(
+          Effect.map(({ status }) => status),
+          Effect.provideService(
+            HttpServerRequest.HttpServerRequest,
+            HttpServerRequest.fromWeb(
+              new Request('http://localhost/api/auth/sign-in', {
+                method: 'POST',
+                headers: { 'content-type': 'application/json', 'x-forwarded-for': forwardedFor },
+                body: '{"username":"nobody","password":"wrong","deviceName":"Phone"}',
+              })
+            ).modify({ remoteAddress: Option.some(peer) })
+          )
+        ),
+      { concurrency: 1 }
+    );
+
+    expect(Array.filter(statuses, (status) => status === 401)).toHaveLength(expected);
+  }, Effect.provide(BunHttpServer.layerHttpServices))
 );
