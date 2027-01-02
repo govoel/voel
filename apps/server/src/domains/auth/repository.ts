@@ -76,6 +76,23 @@ export class AuthRepository extends Context.Service<AuthRepository>()(
           Effect.orDie
         ),
 
+        getUserById: flow(
+          SqlSchema.findOneOption({
+            Request: User.fields.id,
+            Result: UserRow,
+            execute: (id) => sql`
+              select
+                ${userSelection},
+                "passwordHash"
+              from
+                "user"
+              where
+                id = ${id}
+            `,
+          }),
+          Effect.orDie
+        ),
+
         getUserByUsername: flow(
           SqlSchema.findOneOption({
             Request: Schema.String,
@@ -127,6 +144,30 @@ export class AuthRepository extends Context.Service<AuthRepository>()(
             `,
           }),
           Effect.catchReason('SqlError', 'UniqueViolation', () => UsernameConflictError.make({})),
+          Effect.catchTags({
+            NoSuchElementError: () => UserNotFoundError.make({}),
+            SchemaError: Effect.die,
+            SqlError: Effect.die,
+          })
+        ),
+
+        updatePassword: flow(
+          SqlSchema.findOne({
+            Request: Schema.Struct({
+              id: UserRow.fields.id,
+              passwordHash: UserRow.fields.passwordHash,
+            }),
+            Result: Schema.Struct({ id: UserRow.fields.id }),
+            execute: ({ id, passwordHash }) => sql`
+              update "user"
+              set
+                "passwordHash" = ${passwordHash}
+              where
+                id = ${id}
+              returning
+                id
+            `,
+          }),
           Effect.catchTags({
             NoSuchElementError: () => UserNotFoundError.make({}),
             SchemaError: Effect.die,
@@ -215,6 +256,34 @@ export class AuthRepository extends Context.Service<AuthRepository>()(
               where
                 id = ${id}
                 and "userId" = ${userId}
+            `,
+          }),
+          Effect.orDie
+        ),
+
+        deleteSessions: flow(
+          SqlSchema.void({
+            Request: Schema.Struct({ userId: SessionRow.fields.userId }),
+            execute: ({ userId }) => sql`
+              delete from "session"
+              where
+                "userId" = ${userId}
+            `,
+          }),
+          Effect.orDie
+        ),
+
+        deleteOtherSessions: flow(
+          SqlSchema.void({
+            Request: Schema.Struct({
+              id: SessionRow.fields.id,
+              userId: SessionRow.fields.userId,
+            }),
+            execute: ({ id, userId }) => sql`
+              delete from "session"
+              where
+                "userId" = ${userId}
+                and id <> ${id}
             `,
           }),
           Effect.orDie

@@ -75,6 +75,9 @@ const SessionHandlersLayerNoDeps = HttpApiBuilder.group(
       .handle('getSession', () => CurrentSession)
       .handle('signOut', () =>
         CurrentSession.use(({ id, user }) => auth.revokeDevice({ id, userId: user.id }))
+      )
+      .handle('changePassword', ({ payload }) =>
+        CurrentSession.use((session) => auth.changePassword({ ...payload, session }))
       );
   })
 );
@@ -89,6 +92,9 @@ const UserHandlersLayerNoDeps = HttpApiBuilder.group(
       .handle('list', ({ query }) => auth.listUsers(query))
       .handle('create', ({ payload }) => auth.createUser(payload))
       .handle('update', ({ params, payload }) => auth.updateUser({ ...params, ...payload }))
+      .handle('resetPassword', ({ params, payload }) =>
+        auth.resetPassword({ ...params, ...payload })
+      )
       .handle('delete', ({ params }) => auth.deleteUser(params.id));
   })
 );
