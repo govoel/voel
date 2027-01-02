@@ -586,10 +586,6 @@ const sendAttempts = Effect.fnUntraced(function* (
 
 it.effect.each([
   ['separate clients', [{ peer: '10.0.0.1' }, { peer: '10.0.0.2' }], 12],
-  ['one client over IPv4 and mapped IPv4', [{ peer: '10.0.0.1' }, { peer: '::ffff:10.0.0.1' }], 10],
-  ['separate mapped IPv4 clients', [{ peer: '::ffff:10.0.0.1' }, { peer: '::ffff:10.0.0.2' }], 12],
-  ['separate IPv6 networks', [{ peer: '2001:db8::1' }, { peer: '2001:db8:0:1::1' }], 12],
-  ['one IPv6 network', [{ peer: '2001:db8::1' }, { peer: '2001:db8::2' }], 10],
   [
     'separate clients behind a trusted proxy',
     [

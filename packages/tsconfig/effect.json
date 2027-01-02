@@ -29,7 +29,6 @@
           "effect/Schema#IpNetworkFromString",
           "effect/http",
           "effect/http-api",
-          "effect/net",
           "effect/persistence/RateLimiter",
           "effect/process",
           "effect/reactivity",

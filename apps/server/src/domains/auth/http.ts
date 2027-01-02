@@ -1,8 +1,6 @@
-import { Effect, Layer, Option, Result, flow } from 'effect';
+import { Effect, Layer, Option, flow } from 'effect';
 import { HttpMiddleware } from 'effect/http';
-import type { HttpServerRequest } from 'effect/http';
 import { HttpApiBuilder } from 'effect/http-api';
-import { IpNetwork, NetAddress } from 'effect/net';
 import { RateLimiter } from 'effect/persistence';
 
 import { Api } from '@repo/spec-api';
@@ -49,20 +47,6 @@ export const AdminMiddlewareLayer = Layer.succeed(
   )
 );
 
-// One home or phone usually has a whole IPv6 /64 to pick addresses from.
-const clientKey = ({ remoteAddress }: HttpServerRequest.HttpServerRequest) =>
-  remoteAddress.pipe(
-    Option.flatMap((address) => Result.getSuccess(NetAddress.ipFromString(address))),
-    Option.map((address) => NetAddress.toCanonical(address)),
-    Option.match({
-      onNone: () => 'unknown',
-      onSome: (address) =>
-        NetAddress.isIpv6Address(address)
-          ? IpNetwork.format(IpNetwork.fromAddressUnsafe(address, 64))
-          : NetAddress.formatIp(address),
-    })
-  );
-
 export const AttemptLimitMiddlewareLayerNoDeps = Layer.effect(
   AttemptLimitMiddleware,
   Effect.gen(function* () {
@@ -75,7 +59,7 @@ export const AttemptLimitMiddlewareLayerNoDeps = Layer.effect(
           limiter,
           limit: 10,
           window: '1 minute',
-          key: clientKey,
+          key: ({ remoteAddress }) => Option.getOrElse(remoteAddress, () => 'unknown'),
           exceededResponse: ({ retryAfter }) => TooManyAttemptsError.make({ retryAfter }),
         }),
         HttpMiddleware.xForwardedHeaders({ trustedProxies: server.trustedProxies }),
