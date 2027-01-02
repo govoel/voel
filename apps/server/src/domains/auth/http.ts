@@ -51,7 +51,7 @@ export const AttemptLimitMiddlewareLayerNoDeps = Layer.effect(
   AttemptLimitMiddleware,
   Effect.gen(function* () {
     const { server } = yield* ApiConfig;
-    const limiter = yield* RateLimiter.RateLimiter;
+    const limiter = yield* RateLimiter.make;
 
     return AttemptLimitMiddleware.of(
       flow(
@@ -67,7 +67,7 @@ export const AttemptLimitMiddlewareLayerNoDeps = Layer.effect(
       )
     );
   })
-).pipe(Layer.provide(RateLimiter.layer), Layer.provide(RateLimiter.layerStoreMemory));
+).pipe(Layer.provide(RateLimiter.layerStoreMemory));
 
 export const AttemptLimitMiddlewareLayer = AttemptLimitMiddlewareLayerNoDeps.pipe(
   Layer.provide(ApiConfig.layer)

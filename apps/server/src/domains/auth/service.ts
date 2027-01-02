@@ -22,6 +22,7 @@ import type {
 
 import { AuthDatabase } from '#src/domains/auth/database/index.ts';
 import { AuthRepository } from '#src/domains/auth/repository.ts';
+import type { UserRow } from '#src/domains/auth/repository.ts';
 
 const expiryCutoff = DateTime.subtract({ days: 90 });
 
@@ -54,7 +55,7 @@ export class AuthService extends Context.Service<AuthService>()(
         account,
         password,
       }: {
-        readonly account: Effect.Success<ReturnType<typeof repository.getUserById>>;
+        readonly account: Option.Option<typeof UserRow.Type>;
         readonly password: Redacted.Redacted;
       }) {
         // Hashing for an unknown username takes as long as checking a wrong password.
@@ -71,7 +72,7 @@ export class AuthService extends Context.Service<AuthService>()(
         return account.value;
       });
 
-      const requireAdmin = repository.hasAdmin.pipe(
+      const ensureAdminRemains = repository.hasAdmin.pipe(
         Effect.filterOrFail(
           (hasAdmin) => hasAdmin,
           () => LastAdminError.make({})
@@ -182,7 +183,7 @@ export class AuthService extends Context.Service<AuthService>()(
             const { id } = yield* checkPassword({ account, password: currentPassword });
             const passwordHash = yield* hashPassword(newPassword);
             yield* repository.updatePassword({ id, passwordHash });
-            yield* repository.deleteSessions({ userId: id, except: Option.some(session.id) });
+            yield* repository.deleteOtherSessions({ id: session.id, userId: id });
           },
           sql.withTransaction,
           Effect.catchTags({ UserNotFoundError: Effect.die, SqlError: Effect.die })
@@ -195,7 +196,7 @@ export class AuthService extends Context.Service<AuthService>()(
           }: typeof ResetPasswordInput.Type & Pick<typeof User.Type, 'id'>) {
             const passwordHash = yield* hashPassword(password);
             yield* repository.updatePassword({ id, passwordHash });
-            yield* repository.deleteSessions({ userId: id, except: Option.none() });
+            yield* repository.deleteSessions({ userId: id });
           },
           sql.withTransaction,
           Effect.catchTags({ SqlError: Effect.die })
@@ -239,7 +240,7 @@ export class AuthService extends Context.Service<AuthService>()(
           repository
             .updateUser(user)
             .pipe(
-              Effect.tap(requireAdmin),
+              Effect.tap(ensureAdminRemains),
               sql.withTransaction,
               Effect.catchTags({ SqlError: Effect.die })
             ),
@@ -248,7 +249,7 @@ export class AuthService extends Context.Service<AuthService>()(
           repository
             .deleteUser(id)
             .pipe(
-              Effect.tap(requireAdmin),
+              Effect.tap(ensureAdminRemains),
               sql.withTransaction,
               Effect.catchTags({ SqlError: Effect.die })
             ),

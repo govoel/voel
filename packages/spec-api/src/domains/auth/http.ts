@@ -73,16 +73,15 @@ export const ServerApi = HttpApiGroup.make('server').add(
 
 const PageLimit = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 100 }));
 
-const devicesPage = {
-  query: Schema.Struct({
-    cursor: Schema.OptionFromOptionalKey(Device.fields.id),
-    limit: PageLimit,
-  }),
-  success: Schema.Struct({
-    items: Schema.Array(Device),
-    nextCursor: Schema.Option(Device.fields.id),
-  }),
-};
+class DevicesQuery extends Schema.Struct({
+  cursor: Schema.OptionFromOptionalKey(Device.fields.id),
+  limit: PageLimit,
+}) {}
+
+class DevicesPage extends Schema.Struct({
+  items: Schema.Array(Device),
+  nextCursor: Schema.Option(Device.fields.id),
+}) {}
 
 export const AuthApi = HttpApiGroup.make('auth').add(
   HttpApiEndpoint.post('signUp', '/api/auth/sign-up', {
@@ -105,7 +104,10 @@ export const AuthApi = HttpApiGroup.make('auth').add(
     .middleware(AttemptLimitMiddleware)
     .middleware(AuthMiddleware),
 
-  HttpApiEndpoint.get('listDevices', '/api/auth/devices', devicesPage).middleware(AuthMiddleware),
+  HttpApiEndpoint.get('listDevices', '/api/auth/devices', {
+    query: DevicesQuery,
+    success: DevicesPage,
+  }).middleware(AuthMiddleware),
 
   HttpApiEndpoint.delete('revokeDevice', '/api/auth/devices/:id', {
     params: Schema.Struct({ id: Device.fields.id }),
@@ -165,8 +167,9 @@ export const UsersApi = HttpApiGroup.make('users')
     }),
 
     HttpApiEndpoint.get('listDevices', '/api/users/:id/devices', {
-      ...devicesPage,
       params: Schema.Struct({ id: User.fields.id }),
+      query: DevicesQuery,
+      success: DevicesPage,
     }),
 
     HttpApiEndpoint.delete('revokeDevice', '/api/users/:id/devices/:deviceId', {

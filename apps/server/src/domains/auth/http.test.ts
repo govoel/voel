@@ -1,21 +1,14 @@
 import { BunHttpServer } from '@effect/platform-bun';
 import { expect, it } from '@effect/vitest';
-import { Array, Effect, Fiber, Layer, Option, Redacted } from 'effect';
-import { HttpClientRequest, HttpRouter, HttpServerRequest } from 'effect/http';
-import {
-  HttpApi,
-  HttpApiBuilder,
-  HttpApiEndpoint,
-  HttpApiGroup,
-  HttpApiMiddleware,
-  HttpApiSchema,
-  HttpApiTest,
-} from 'effect/http-api';
+import { Array, Effect, Fiber, Latch, Layer, Option, Redacted } from 'effect';
+import { Password } from 'effect/crypto';
+import { HttpRouter, HttpServerRequest } from 'effect/http';
+import { HttpApi, HttpApiBuilder, HttpApiMiddleware, HttpApiTest } from 'effect/http-api';
 import { Reactivity } from 'effect/reactivity';
 import { Assert, TestClock } from 'effect/testing';
 
 import { Api } from '@repo/spec-api';
-import { AttemptLimitMiddleware, AuthMiddleware } from '@repo/spec-api/domains/auth/http.ts';
+import { AuthApi, AuthMiddleware } from '@repo/spec-api/domains/auth/http.ts';
 import { Device, User } from '@repo/spec-api/domains/auth/schema.ts';
 
 import { ApiConfig } from '#src/config.ts';
@@ -30,33 +23,27 @@ import { AuthRepository } from '#src/domains/auth/repository.ts';
 import { AuthService } from '#src/domains/auth/service.ts';
 import { TestCryptoLayer, setupCode } from '#src/testing/http.ts';
 
-const serverLayer = AuthHandlersLayerNoDeps.pipe(
+const handlersLayer = AuthHandlersLayerNoDeps.pipe(
   Layer.provideMerge([
     AuthMiddlewareLayerNoDeps,
     AdminMiddlewareLayer,
     AttemptLimitMiddlewareLayerNoDeps,
   ]),
   Layer.provideMerge(AuthService.layerNoDeps),
-  Layer.provide([AuthRepository.layerNoDeps, TestCryptoLayer]),
+  Layer.provide(AuthRepository.layerNoDeps),
   Layer.provideMerge(AuthDatabase.layerNoDeps),
   Layer.provide(Reactivity.layer),
   Layer.provideMerge(BunHttpServer.layerHttpServices)
 );
 
-const serviceLayer = AuthService.layerNoDeps.pipe(
-  Layer.provide([AuthRepository.layerNoDeps, TestCryptoLayer]),
-  Layer.provideMerge(AuthDatabase.layerNoDeps),
-  Layer.provide([Reactivity.layer, ApiConfig.layerTest()])
-);
+const serverLayer = handlersLayer.pipe(Layer.provide(TestCryptoLayer));
 
 const testLayer = serverLayer.pipe(Layer.provide(ApiConfig.layerTest()));
 
 const makeClient = (token = Redacted.make('')) =>
   HttpApiTest.groups(Api, ['server', 'auth', 'users']).pipe(
     Effect.provide(
-      HttpApiMiddleware.layerClient(AuthMiddleware, ({ next, request }) =>
-        next(HttpClientRequest.bearerToken(request, token))
-      )
+      HttpApiMiddleware.layerClientSecurity(AuthMiddleware, 'bearer', Effect.succeed(token))
     )
   );
 
@@ -208,7 +195,7 @@ it.effect(
 
     const { items } = yield* auth.listDevices({ ...firstPage, userId });
     expect(Array.map(items, (device) => device.id)).toEqual([id]);
-  }, Effect.provide(serviceLayer))
+  }, Effect.provide(testLayer))
 );
 
 it.effect(
@@ -297,24 +284,39 @@ it.effect(
 );
 
 it.effect(
-  'rejects a sign-in when the password changes while it is being checked',
+  'rejects a sign-in that was being checked when the password was reset',
   Effect.fnUntraced(function* () {
-    const { guest } = yield* setupAdmin;
-    const sql = yield* AuthDatabase;
+    const checked = yield* Latch.make();
+    const resume = yield* Latch.make();
 
-    const signIn = yield* guest.auth
-      .signIn({ payload: adminInput })
-      .pipe(Effect.flip, Effect.forkChild({ startImmediately: true }));
+    const pausedLayer = handlersLayer.pipe(
+      Layer.updateService(Password.Password, (passwords) => ({
+        ...passwords,
+        verify: (...args) =>
+          passwords.verify(...args).pipe(Effect.tap(checked.open), Effect.tap(resume.await)),
+      })),
+      Layer.provide([TestCryptoLayer, ApiConfig.layerTest()])
+    );
 
-    yield* sql`
-      update "user"
-      set
-        "passwordHash" = 'changed'
-    `;
+    yield* Effect.gen(function* () {
+      const { admin, guest, user } = yield* setupAdmin;
 
-    const failure = yield* Fiber.join(signIn);
-    Assert.hasTag(failure, 'InvalidCredentialsError');
-  }, Effect.provide(testLayer))
+      const signIn = yield* guest.auth
+        .signIn({ payload: adminInput })
+        .pipe(Effect.flip, Effect.forkChild);
+
+      yield* checked.await;
+
+      yield* admin.users.resetPassword({
+        params: user,
+        payload: { password: Redacted.make('reset-password') },
+      });
+
+      yield* resume.open;
+      const failure = yield* Fiber.join(signIn);
+      Assert.hasTag(failure, 'InvalidCredentialsError');
+    }).pipe(Effect.provide(pausedLayer));
+  })
 );
 
 it.effect(
@@ -446,21 +448,8 @@ it.effect(
   }, Effect.provide(testLayer))
 );
 
-const LimitedApi = HttpApi.make('LimitedApi').add(
-  HttpApiGroup.make('limited').add(
-    HttpApiEndpoint.get('attempt', '/', { success: HttpApiSchema.NoContent }).middleware(
-      AttemptLimitMiddleware
-    )
-  )
-);
-
-const limitedRoutesLayer = HttpApiBuilder.layer(LimitedApi).pipe(
-  Layer.provide(
-    HttpApiBuilder.group(LimitedApi, 'limited', (handlers) =>
-      handlers.handle('attempt', () => Effect.void)
-    )
-  ),
-  Layer.provide(AttemptLimitMiddlewareLayerNoDeps),
+const limitedRoutesLayer = HttpApiBuilder.layer(HttpApi.make(Api.identifier).add(AuthApi)).pipe(
+  Layer.provide(serverLayer),
   Layer.provide(ApiConfig.layerTest({ TRUSTED_PROXIES: '::1/128, 172.18.0.0/16' }))
 );
 
@@ -480,13 +469,17 @@ it.effect.each([
           Effect.provideService(
             HttpServerRequest.HttpServerRequest,
             HttpServerRequest.fromWeb(
-              new Request('http://localhost/', { headers: { 'x-forwarded-for': forwardedFor } })
+              new Request('http://localhost/api/auth/sign-in', {
+                method: 'POST',
+                headers: { 'content-type': 'application/json', 'x-forwarded-for': forwardedFor },
+                body: '{"username":"nobody","password":"wrong","deviceName":"Phone"}',
+              })
             ).modify({ remoteAddress: Option.some(peer) })
           )
         ),
       { concurrency: 1 }
     );
 
-    expect(Array.filter(statuses, (status) => status === 204)).toHaveLength(expected);
+    expect(Array.filter(statuses, (status) => status === 401)).toHaveLength(expected);
   }, Effect.provide(BunHttpServer.layerHttpServices))
 );
