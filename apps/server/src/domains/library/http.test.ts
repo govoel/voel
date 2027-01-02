@@ -24,11 +24,9 @@ import { Library } from '@repo/spec-api/domains/library/schema.ts';
 
 import { ApiConfig } from '#src/config.ts';
 import { AuthDatabase } from '#src/domains/auth/database/index.ts';
-import {
-  AdminMiddlewareLayerNoDeps,
-  AuthLayerNoDeps,
-  AuthMiddlewareLayerNoDeps,
-} from '#src/domains/auth/http.ts';
+import { AdminMiddlewareLayer, AuthMiddlewareLayerNoDeps } from '#src/domains/auth/http.ts';
+import { AuthRepository } from '#src/domains/auth/repository.ts';
+import { AuthService } from '#src/domains/auth/service.ts';
 import { LibraryDatabase } from '#src/domains/library/database/index.ts';
 import { LibraryHandlersLayerNoDeps } from '#src/domains/library/http.ts';
 import { LibraryRepository } from '#src/domains/library/repository.ts';
@@ -40,11 +38,12 @@ import { makeAuthedClient } from '#src/testing/http.ts';
 
 const testDependenciesLayer = Layer.mergeAll(
   AuthMiddlewareLayerNoDeps,
-  AdminMiddlewareLayerNoDeps,
+  AdminMiddlewareLayer,
   LibraryRepository.layerNoDeps,
   pluginLayer
 ).pipe(
-  Layer.provideMerge(AuthLayerNoDeps),
+  Layer.provideMerge(AuthService.layerNoDeps),
+  Layer.provideMerge(AuthRepository.layerNoDeps),
   Layer.provideMerge(Layer.mergeAll(AuthDatabase.layerNoDeps, LibraryDatabase.layerNoDeps)),
   Layer.provideMerge([ApiConfig.layerTest(), Reactivity.layer]),
   Layer.provideMerge(BunHttpServer.layerHttpServices)

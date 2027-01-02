@@ -1,188 +1,101 @@
-import { Effect, Layer, Match, Option, Redacted } from 'effect';
-import { SecureRandom } from 'effect/crypto';
-import { Headers, HttpEffect, HttpServerRequest, HttpServerResponse } from 'effect/http';
+import { Effect, Layer } from 'effect';
 import { HttpApiBuilder } from 'effect/http-api';
 
-import { AuthServerClient } from '@repo/auth-api/server.ts';
+import { Api } from '@repo/spec-api';
 import {
   AdminMiddleware,
-  AuthApi,
   AuthMiddleware,
   CurrentSession,
-  ForbiddenError,
-  UnauthorizedError,
   protocolVersion,
 } from '@repo/spec-api/domains/auth/http.ts';
+import { ForbiddenError } from '@repo/spec-api/domains/auth/schema.ts';
 
 import { version } from '#package.json' with { type: 'json' };
 import { ApiConfig } from '#src/config.ts';
-import { AuthDatabase } from '#src/domains/auth/database/index.ts';
 import { loadServerId } from '#src/domains/auth/server-id.ts';
-
-export const AuthLayerNoDeps = Layer.effect(
-  AuthServerClient,
-  Effect.gen(function* () {
-    const config = yield* ApiConfig;
-    const database = yield* AuthDatabase;
-
-    const services = yield* Effect.context();
-    const runtime = Effect.runSyncWith(services);
-
-    return yield* AuthServerClient.make({
-      secret: Redacted.value(config.auth.secret),
-      database,
-      logger: {
-        log: (level, message, ...args) => {
-          Match.value(level).pipe(
-            Match.literalsExhaustive({
-              debug: () => {
-                runtime(Effect.logDebug(message, args));
-
-                return void 0;
-              },
-              info: () => {
-                runtime(Effect.logInfo(message, args));
-
-                return void 0;
-              },
-              warn: () => {
-                runtime(Effect.logWarning(message, args));
-
-                return void 0;
-              },
-              error: () => {
-                runtime(Effect.logError(message, args));
-
-                return void 0;
-              },
-            })
-          );
-        },
-      },
-    });
-  })
-).pipe(Layer.provide(SecureRandom.layerWebCrypto));
-
-export const AuthLayer = AuthLayerNoDeps.pipe(Layer.provide([ApiConfig.layer, AuthDatabase.layer]));
+import { AuthService } from '#src/domains/auth/service.ts';
 
 export const AuthMiddlewareLayerNoDeps = Layer.effect(
   AuthMiddleware,
   Effect.gen(function* () {
-    const auth = yield* AuthServerClient;
+    const auth = yield* AuthService;
 
-    return AuthMiddleware.of(
-      Effect.fnUntraced(function* (httpEffect) {
-        const { headers } = yield* HttpServerRequest.HttpServerRequest;
-
-        const session = yield* Option.match(Headers.get(headers, 'authorization'), {
-          onNone: () => Effect.succeedNone,
-          onSome: auth.getSession,
-        });
-
-        if (Option.isNone(session)) {
-          return yield* UnauthorizedError.make({});
-        }
-
-        return yield* Effect.provideService(httpEffect, CurrentSession, session.value);
-      })
-    );
+    return AuthMiddleware.of({
+      bearer: (httpEffect, { credential }) =>
+        Effect.provideServiceEffect(httpEffect, CurrentSession, auth.authenticate(credential)),
+    });
   })
 );
 
-export const AuthMiddlewareLayer = AuthMiddlewareLayerNoDeps.pipe(Layer.provide(AuthLayer));
+export const AuthMiddlewareLayer = AuthMiddlewareLayerNoDeps.pipe(Layer.provide(AuthService.layer));
+
+export const AdminMiddlewareLayer = Layer.succeed(
+  AdminMiddleware,
+  AdminMiddleware.of(
+    Effect.fnUntraced(function* (httpEffect) {
+      const { user } = yield* CurrentSession;
+
+      if (user.role !== 'admin') {
+        return yield* ForbiddenError.make({});
+      }
+
+      return yield* httpEffect;
+    })
+  )
+);
 
 const ServerHandlersLayerNoDeps = HttpApiBuilder.group(
-  AuthApi,
+  Api,
   'server',
   Effect.fnUntraced(function* (handlers) {
-    const auth = yield* AuthServerClient;
+    const auth = yield* AuthService;
     const serverId = yield* loadServerId;
 
     return handlers.handle('info', () =>
-      Effect.map(auth.hasUsers, (hasUsers) => ({
+      Effect.map(auth.hasAdmin, (hasAdmin) => ({
         server: 'voel' as const,
         serverId,
         version,
         protocol: protocolVersion,
-        needsSetup: !hasUsers,
+        needsSetup: !hasAdmin,
       }))
     );
   })
 );
 
-export const AdminMiddlewareLayerNoDeps = Layer.succeed(
-  AdminMiddleware,
-  AdminMiddleware.of(
-    Effect.fnUntraced(function* (effect) {
-      const session = yield* CurrentSession;
-
-      if (session.user.role !== 'admin') {
-        return yield* ForbiddenError.make({});
-      }
-
-      return yield* effect;
-    })
-  )
-);
-
-export const AdminMiddlewareLayer = AdminMiddlewareLayerNoDeps;
-
-const AuthHandlersLayerNoDeps = HttpApiBuilder.group(
-  AuthApi,
+const SessionHandlersLayerNoDeps = HttpApiBuilder.group(
+  Api,
   'auth',
   Effect.fnUntraced(function* (handlers) {
-    const auth = yield* AuthServerClient;
+    const auth = yield* AuthService;
 
     return handlers
-      .handle('signUp', ({ payload, request }) =>
-        auth.signUp({ input: payload, userAgent: Headers.get(request.headers, 'user-agent') })
-      )
-      .handle('signIn', ({ payload, request }) =>
-        auth.signIn({ input: payload, userAgent: Headers.get(request.headers, 'user-agent') })
-      )
-      .handle('getSession', () =>
-        CurrentSession.pipe(
-          Effect.tap(
-            HttpEffect.appendPreResponseHandler((_request, response) =>
-              Effect.succeed(HttpServerResponse.setHeader(response, 'cache-control', 'no-store'))
-            )
-          )
-        )
-      )
-      .handle('signOut', () => CurrentSession.use(({ session }) => auth.signOut(session.token)));
+      .handle('signUp', ({ payload }) => auth.signUp(payload))
+      .handle('signIn', ({ payload }) => auth.signIn(payload))
+      .handle('getSession', () => CurrentSession)
+      .handle('signOut', () => CurrentSession.use(auth.signOut));
   })
 );
 
 const UserHandlersLayerNoDeps = HttpApiBuilder.group(
-  AuthApi,
+  Api,
   'users',
   Effect.fnUntraced(function* (handlers) {
-    const auth = yield* AuthServerClient;
+    const auth = yield* AuthService;
 
     return handlers
-      .handle('list', ({ query }) =>
-        CurrentSession.use(({ session: { token } }) => auth.listUsers({ token, input: query }))
-      )
-      .handle('create', ({ payload }) =>
-        CurrentSession.use(({ session: { token } }) => auth.createUser({ token, input: payload }))
-      )
-      .handle('update', ({ params, payload }) =>
-        CurrentSession.use(({ session: { token } }) =>
-          auth.updateUser({ token, userId: params.id, input: payload })
-        )
-      )
-      .handle('setRole', ({ params, payload }) =>
-        CurrentSession.use(({ session: { token } }) =>
-          auth.setRole({ token, userId: params.id, input: payload })
-        )
-      );
+      .handle('list', () => auth.listUsers)
+      .handle('create', ({ payload }) => auth.createUser(payload))
+      .handle('update', ({ params, payload }) => auth.updateUser({ ...params, ...payload }));
   })
 );
 
-export const AuthRoutesLayerNoDeps = HttpApiBuilder.layer(AuthApi).pipe(
-  Layer.provide([ServerHandlersLayerNoDeps, AuthHandlersLayerNoDeps, UserHandlersLayerNoDeps])
+export const AuthHandlersLayerNoDeps = Layer.mergeAll(
+  ServerHandlersLayerNoDeps,
+  SessionHandlersLayerNoDeps,
+  UserHandlersLayerNoDeps
 );
 
-export const AuthRoutesLayer = AuthRoutesLayerNoDeps.pipe(
-  Layer.provide([AuthMiddlewareLayer, AdminMiddlewareLayer, AuthLayer, ApiConfig.layer])
+export const AuthHandlersLayer = AuthHandlersLayerNoDeps.pipe(
+  Layer.provide([AuthService.layer, AuthMiddlewareLayer, AdminMiddlewareLayer, ApiConfig.layer])
 );

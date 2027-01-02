@@ -2,7 +2,6 @@ import { BunFileSystem } from '@effect/platform-bun';
 import { Config, ConfigProvider, Context, Effect, FileSystem, Layer, Schema } from 'effect';
 
 class ApiConfigSchema extends Schema.Struct({
-  AUTH_SECRET: Schema.RedactedFromValue(Schema.String),
   PORT: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 65_535 })).pipe(
     Schema.withDecodingDefaultType(Effect.succeed(8080))
   ),
@@ -14,7 +13,6 @@ export class ApiConfig extends Context.Service<ApiConfig>()('@repo/server/config
     const config = yield* Config.schema(ApiConfigSchema);
 
     return {
-      auth: { secret: config.AUTH_SECRET },
       server: { port: config.PORT, idFilename: `${config.DATA_DIRECTORY}/server-id` },
       db: {
         authFilename: `${config.DATA_DIRECTORY}/auth.db`,
@@ -41,7 +39,6 @@ export class ApiConfig extends Context.Service<ApiConfig>()('@repo/server/config
           Layer.provide(
             ConfigProvider.layer(
               ConfigProvider.fromUnknown({
-                AUTH_SECRET: 'test',
                 ...config,
                 DATA_DIRECTORY: directory,
               } satisfies (typeof ApiConfigSchema)['Encoded'])

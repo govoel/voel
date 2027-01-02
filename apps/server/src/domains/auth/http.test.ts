@@ -1,70 +1,66 @@
 import { BunHttpServer } from '@effect/platform-bun';
 import { expect, it } from '@effect/vitest';
-import { Array, DateTime, Duration, Effect, Layer, Option } from 'effect';
-import { HttpBody, HttpClient, HttpClientRequest, HttpRouter } from 'effect/http';
-import { HttpApiClient, HttpApiMiddleware } from 'effect/http-api';
+import { Array, Effect, Layer, Redacted } from 'effect';
+import { Headers } from 'effect/http';
+import { HttpApiMiddleware, HttpApiTest } from 'effect/http-api';
 import { Reactivity } from 'effect/reactivity';
-import { Assert } from 'effect/testing';
+import { Assert, TestClock } from 'effect/testing';
 
-import { AuthServerClient } from '@repo/auth-api/server.ts';
-import { AuthUser } from '@repo/auth-api/shared.ts';
-import { AuthApi, AuthMiddleware } from '@repo/spec-api/domains/auth/http.ts';
+import { Api } from '@repo/spec-api';
+import { AuthMiddleware } from '@repo/spec-api/domains/auth/http.ts';
+import { User } from '@repo/spec-api/domains/auth/schema.ts';
 
 import { ApiConfig } from '#src/config.ts';
 import { AuthDatabase } from '#src/domains/auth/database/index.ts';
 import {
-  AdminMiddlewareLayerNoDeps,
-  AuthLayerNoDeps,
+  AdminMiddlewareLayer,
+  AuthHandlersLayerNoDeps,
   AuthMiddlewareLayerNoDeps,
-  AuthRoutesLayerNoDeps,
 } from '#src/domains/auth/http.ts';
+import { AuthRepository } from '#src/domains/auth/repository.ts';
+import { AuthService } from '#src/domains/auth/service.ts';
 import { setupCode, setupCodes } from '#src/testing/http.ts';
 
-const serverLayer = HttpRouter.serve(AuthRoutesLayerNoDeps, {
-  disableLogger: true,
-  disableListenLog: true,
-}).pipe(
-  Layer.provide([AuthMiddlewareLayerNoDeps, AdminMiddlewareLayerNoDeps]),
-  Layer.provideMerge(AuthLayerNoDeps),
+const serverLayer = AuthHandlersLayerNoDeps.pipe(
+  Layer.provideMerge([AuthMiddlewareLayerNoDeps, AdminMiddlewareLayer]),
+  Layer.provideMerge(AuthService.layerNoDeps),
+  Layer.provide(AuthRepository.layerNoDeps),
   Layer.provideMerge(AuthDatabase.layerNoDeps),
   Layer.provide(Reactivity.layer),
-  Layer.provideMerge(BunHttpServer.layerTest)
+  Layer.provideMerge(BunHttpServer.layerHttpServices)
 );
 
 const testLayer = serverLayer.pipe(Layer.provide(ApiConfig.layerTest()));
 
-const makeClient = (headers: HttpClientRequest.Options['headers'] = {}) =>
-  HttpApiClient.make(AuthApi, {
-    transformClient: HttpClient.mapRequest(HttpClientRequest.setHeaders(headers)),
-  }).pipe(
+const makeClient = (authorization = '') =>
+  HttpApiTest.groups(Api, ['server', 'auth', 'users']).pipe(
     Effect.provide(
-      HttpApiMiddleware.layerClient(AuthMiddleware, ({ next, request }) => next(request))
+      HttpApiMiddleware.layerClient(AuthMiddleware, ({ next, request }) =>
+        next({ ...request, headers: Headers.set(request.headers, 'authorization', authorization) })
+      )
     )
   );
 
 const adminInput = {
-  name: 'Admin',
-  username: 'admin',
-  email: 'admin@example.com',
-  password: 'password',
+  username: User.fields.username.make('admin'),
+  name: User.fields.name.make('Admin'),
+  password: Redacted.make('admin-password'),
 };
 
 const readerInput = {
-  name: 'Reader',
-  username: 'reader',
-  email: 'reader@example.com',
-  password: 'reader-password',
-  role: AuthUser.fields.role.make('under18'),
+  username: User.fields.username.make('reader'),
+  name: User.fields.name.make('Reader'),
+  role: User.fields.role.make('under18'),
+  password: Redacted.make('reader-password'),
 };
 
 const setupAdmin = Effect.gen(function* () {
   const guest = yield* makeClient();
   const code = yield* setupCode;
   const { token, user } = yield* guest.auth.signUp({ payload: { ...adminInput, setupCode: code } });
-  const headers = { authorization: `Bearer ${token}` };
-  const admin = yield* makeClient(headers);
+  const admin = yield* makeClient(`Bearer ${Redacted.value(token)}`);
 
-  return { guest, admin, user, token, headers };
+  return { guest, admin, user, token };
 });
 
 it.effect(
@@ -74,21 +70,21 @@ it.effect(
     const info = yield* guest.server.info();
     expect(info).toMatchObject({ server: 'voel', protocol: 1, needsSetup: true });
 
-    const { user } = yield* setupAdmin;
-    expect(user).toMatchObject({ name: 'Admin', email: 'admin@example.com', role: 'admin' });
+    const { admin, user } = yield* setupAdmin;
+    expect(user).toMatchObject({ username: 'admin', name: 'Admin', role: 'admin' });
+    const session = yield* admin.auth.getSession();
+    expect(session.user).toEqual(user);
 
     const updated = yield* guest.server.info();
     expect(updated).toEqual({ ...info, needsSetup: false });
 
-    const { username, password } = adminInput;
-    const signedIn = yield* guest.auth.signIn({ payload: { username, password } });
-    expect(signedIn.user).toEqual(user);
-
-    const code = yield* setupCode;
-
     const closed = yield* guest.auth
       .signUp({
-        payload: { ...adminInput, setupCode: code, username: 'other', email: 'other@example.com' },
+        payload: {
+          ...adminInput,
+          username: User.fields.username.make('other'),
+          setupCode: yield* setupCode,
+        },
       })
       .pipe(Effect.flip);
 
@@ -147,15 +143,18 @@ it.effect(
 it.effect(
   'only lets one of several simultaneous first sign-ups through',
   Effect.fnUntraced(function* () {
-    const auth = yield* AuthServerClient;
+    const guest = yield* makeClient();
     const code = yield* setupCode;
 
     const [created, rejected] = yield* Effect.partition(
       ['first', 'second', 'third'],
       (username) =>
-        auth.signUp({
-          input: { ...adminInput, setupCode: code, username, email: `${username}@example.com` },
-          userAgent: Option.none(),
+        guest.auth.signUp({
+          payload: {
+            ...adminInput,
+            username: User.fields.username.make(username),
+            setupCode: code,
+          },
         }),
       { concurrency: 'unbounded' }
     );
@@ -166,183 +165,164 @@ it.effect(
 );
 
 it.effect(
-  'gives the reason when Better Auth refuses a request',
+  'signs in with any username casing and rejects unknown users like wrong passwords',
   Effect.fnUntraced(function* () {
-    const { admin, guest } = yield* setupAdmin;
+    const { guest, user } = yield* setupAdmin;
 
-    const wrongPassword = yield* guest.auth
-      .signIn({ payload: { username: 'admin', password: 'wrong-password' } })
-      .pipe(Effect.flip);
-
-    expect(wrongPassword).toMatchObject({
-      _tag: 'AuthRequestError',
-      code: 'INVALID_USERNAME_OR_PASSWORD',
+    const signedIn = yield* guest.auth.signIn({
+      payload: { username: 'ADMIN', password: adminInput.password },
     });
 
-    yield* admin.users.create({ payload: readerInput });
-    const duplicate = yield* admin.users.create({ payload: readerInput }).pipe(Effect.flip);
-    expect(duplicate).toMatchObject({
-      _tag: 'AuthRequestError',
-      code: 'USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL',
-    });
+    expect(signedIn.user).toEqual(user);
+
+    for (const username of ['admin', 'nobody']) {
+      const failure = yield* guest.auth
+        .signIn({ payload: { username, password: Redacted.make('wrong-password') } })
+        .pipe(Effect.flip);
+
+      Assert.hasTag(failure, 'InvalidCredentialsError');
+    }
   }, Effect.provide(testLayer))
 );
 
 it.effect(
-  'lets admins manage other users',
+  'stores neither passwords nor session tokens',
+  Effect.fnUntraced(function* () {
+    const { token } = yield* setupAdmin;
+    const sql = yield* AuthDatabase;
+
+    const [row] = yield* sql`
+      select
+        u."passwordHash",
+        s."tokenHash"
+      from
+        "user" as u
+        inner join "session" as s on s."userId" = u.id
+    `.values;
+
+    expect(Redacted.value(token)).toMatch(/^[\w-]{43}$/u);
+    expect(row?.[0]).toMatch(/^\$argon2id\$/u);
+    expect(row?.[1]).toMatch(/^[\da-f]{64}$/u);
+  }, Effect.provide(testLayer))
+);
+
+it.effect(
+  'keeps sessions apart and rejects a signed out one at once',
   Effect.fnUntraced(function* () {
     const { admin, guest, user } = yield* setupAdmin;
     const reader = yield* admin.users.create({ payload: readerInput });
-
-    const payload = {
-      name: 'Updated Reader',
-      username: 'updatedreader',
-      email: 'updated@example.com',
-    };
-
-    const params = { id: reader.id };
-    const updated = yield* admin.users.update({ params, payload });
-    expect(updated).toMatchObject({ ...payload, id: reader.id, role: 'under18' });
-
-    const renamed = yield* admin.users.update({ params, payload: { ...payload, name: 'Renamed' } });
-    expect(renamed).toMatchObject({ name: 'Renamed', username: payload.username });
-
-    const changed = yield* admin.users.setRole({
-      params,
-      payload: { role: AuthUser.fields.role.make('user') },
-    });
-
-    expect(changed.role).toBe('user');
-    const page = yield* admin.users.list({ query: { limit: 10, offset: 0 } });
-    expect(page.total).toBe(2);
-    expect(Array.map(page.users, ({ id }) => id)).toEqual([user.id, reader.id]);
-
-    const { token } = yield* guest.auth.signIn({
-      payload: { username: payload.username, password: readerInput.password },
-    });
-
-    const readerClient = yield* makeClient({ authorization: `Bearer ${token}` });
-    const forbidden = yield* readerClient.users.update({ params, payload }).pipe(Effect.flip);
-    Assert.hasTag(forbidden, 'ForbiddenError');
-  }, Effect.provide(testLayer))
-);
-
-it.effect(
-  'ignores a role or ban sent with a profile edit',
-  Effect.fnUntraced(function* () {
-    const { admin, headers } = yield* setupAdmin;
-    const reader = yield* admin.users.create({ payload: readerInput });
-
-    const response = yield* HttpClient.put(`/api/users/${reader.id}`, {
-      headers,
-      body: HttpBody.jsonUnsafe({
-        name: 'Renamed',
-        username: 'reader',
-        email: 'reader@example.com',
-        role: 'admin',
-        banned: true,
-      }),
-    });
-
-    expect(response.status).toBe(200);
-    const database = yield* AuthDatabase;
-    const row: unknown = database.prepare('select * from "user" where id = ?').get(reader.id);
-    expect(row).toMatchObject({ name: 'Renamed', role: 'under18', banned: 0 });
-  }, Effect.provide(testLayer))
-);
-
-it.effect(
-  'ignores cookies, keeps sessions apart and rejects a signed out one at once',
-  Effect.fnUntraced(function* () {
-    const { admin, user } = yield* setupAdmin;
-    const { test } = yield* (yield* AuthServerClient).$context;
-    const login = yield* Effect.promise(async () => test.login({ userId: user.id }));
-    const cookie = login.headers.get('cookie');
-    Assert.isString(cookie);
-
-    const browser = yield* makeClient({ cookie });
-    const cookieOnly = yield* browser.auth.getSession().pipe(Effect.flip);
-    Assert.hasTag(cookieOnly, 'UnauthorizedError');
-
-    const reader = yield* admin.users.create({ payload: readerInput });
-
-    const [{ token }, response] = yield* browser.auth.signIn({
-      payload: { username: readerInput.username, password: readerInput.password },
-      responseMode: 'decoded-and-response',
-    });
-
-    expect(response.headers['set-cookie']).toBe(void 0);
-    const readerClient = yield* makeClient({ cookie, authorization: `Bearer ${token}` });
-
-    const [session, sessionResponse] = yield* readerClient.auth.getSession({
-      responseMode: 'decoded-and-response',
-    });
-
-    expect(session.user.id).toBe(reader.id);
-    expect(sessionResponse.headers['cache-control']).toBe('no-store');
+    const { token } = yield* guest.auth.signIn({ payload: readerInput });
+    const readerClient = yield* makeClient(`Bearer ${Redacted.value(token)}`);
+    const session = yield* readerClient.auth.getSession();
+    expect(session.user).toEqual(reader);
 
     yield* readerClient.auth.signOut();
-    const revoked = yield* readerClient.auth.getSession().pipe(Effect.flip);
-    Assert.hasTag(revoked, 'UnauthorizedError');
+
+    for (const client of [readerClient, guest]) {
+      const failure = yield* client.auth.getSession().pipe(Effect.flip);
+      Assert.hasTag(failure, 'UnauthorizedError');
+    }
 
     const other = yield* admin.auth.getSession();
-    expect(other.user.id).toBe(user.id);
+    expect(other.user).toEqual(user);
   }, Effect.provide(testLayer))
 );
 
 it.effect(
-  'renews a 90 day session at most once a day and keeps its token',
-  Effect.fnUntraced(function* () {
-    const { admin, token } = yield* setupAdmin;
-    const { internalAdapter } = yield* (yield* AuthServerClient).$context;
-    const { session: initial } = yield* admin.auth.getSession();
-    const lifetime = DateTime.distance(initial.createdAt, initial.expiresAt);
-    expect(Math.round(Duration.toDays(lifetime))).toBe(90);
-
-    const expireEarlier = (age: Duration.Input) =>
-      Effect.promise(async () =>
-        internalAdapter.updateSession(token, {
-          expiresAt: DateTime.toDateUtc(DateTime.subtractDuration(initial.expiresAt, age)),
-        })
-      );
-
-    yield* expireEarlier('12 hours');
-    const { session: recent } = yield* admin.auth.getSession();
-    expect(recent.expiresAt).toEqual(DateTime.subtractDuration(initial.expiresAt, '12 hours'));
-
-    yield* expireEarlier('2 days');
-    const { session: renewed } = yield* admin.auth.getSession();
-    expect(DateTime.isGreaterThanOrEqualTo(renewed.expiresAt, initial.expiresAt)).toBe(true);
-    expect(renewed.token).toBe(token);
-  }, Effect.provide(testLayer))
-);
-
-it.effect(
-  'doesn’t report a sign-out that failed as a success',
+  'expires a session 90 days after its last use',
   Effect.fnUntraced(function* () {
     const { admin } = yield* setupAdmin;
-    const database = yield* AuthDatabase;
-    database
-      .prepare(
-        `create trigger keep_sessions before delete on "session" begin select raise (abort, 'Sessions can not be deleted'); end`
-      )
-      .run();
 
-    const failure = yield* admin.auth.signOut().pipe(Effect.flip);
-    Assert.hasTag(failure, 'HttpClientError');
-    expect(failure.response?.status).toBe(500);
+    for (const age of ['89 days', '89 days'] as const) {
+      yield* TestClock.adjust(age);
+      yield* admin.auth.getSession();
+    }
+
+    yield* TestClock.adjust('90 days');
+    const expired = yield* admin.auth.getSession().pipe(Effect.flip);
+    Assert.hasTag(expired, 'UnauthorizedError');
   }, Effect.provide(testLayer))
 );
 
 it.effect(
-  'reports a broken session store as a server error, not a rejected session',
+  'lets admins manage users and applies a role change to existing sessions',
   Effect.fnUntraced(function* () {
-    const { admin } = yield* setupAdmin;
-    const database = yield* AuthDatabase;
-    database.prepare(`drop table "session"`).run();
+    const { admin, guest, user } = yield* setupAdmin;
+    const reader = yield* admin.users.create({ payload: readerInput });
+    const { token } = yield* guest.auth.signIn({ payload: readerInput });
+    const readerClient = yield* makeClient(`Bearer ${Redacted.value(token)}`);
 
-    const failure = yield* admin.auth.getSession().pipe(Effect.flip);
-    Assert.hasTag(failure, 'HttpClientError');
-    expect(failure.response?.status).toBe(500);
+    const forbidden = yield* Effect.all(
+      [
+        Effect.flip(readerClient.users.list()),
+        Effect.flip(readerClient.users.create({ payload: readerInput })),
+        Effect.flip(
+          readerClient.users.update({
+            params: reader,
+            payload: { ...reader, role: User.fields.role.make('admin') },
+          })
+        ),
+      ],
+      { concurrency: 1 }
+    );
+
+    for (const failure of forbidden) {
+      Assert.hasTag(failure, 'ForbiddenError');
+    }
+
+    const promoted = {
+      username: User.fields.username.make('librarian'),
+      name: User.fields.name.make('Librarian'),
+      role: User.fields.role.make('admin'),
+    };
+
+    const updated = yield* admin.users.update({ params: reader, payload: promoted });
+    expect(updated).toEqual({ ...promoted, id: reader.id });
+
+    const users = yield* readerClient.users.list();
+    expect(users).toEqual([user, updated]);
+  }, Effect.provide(testLayer))
+);
+
+it.effect(
+  'rejects taken usernames and unknown users',
+  Effect.fnUntraced(function* () {
+    const { admin, user } = yield* setupAdmin;
+    const reader = yield* admin.users.create({ payload: readerInput });
+    const username = User.fields.username.make('Admin');
+
+    const created = yield* admin.users
+      .create({ payload: { ...readerInput, username } })
+      .pipe(Effect.flip);
+
+    Assert.hasTag(created, 'UsernameConflictError');
+
+    const renamed = yield* admin.users
+      .update({ params: reader, payload: { ...reader, username } })
+      .pipe(Effect.flip);
+
+    Assert.hasTag(renamed, 'UsernameConflictError');
+
+    const id = User.fields.id.make('00000000-0000-4000-8000-000000000000');
+    const missing = yield* admin.users.update({ params: { id }, payload: user }).pipe(Effect.flip);
+    Assert.hasTag(missing, 'UserNotFoundError');
+
+    const users = yield* admin.users.list();
+    expect(Array.map(users, (saved) => saved.username)).toEqual(['admin', 'reader']);
+  }, Effect.provide(testLayer))
+);
+
+it.effect(
+  'keeps at least one admin',
+  Effect.fnUntraced(function* () {
+    const { admin, user } = yield* setupAdmin;
+
+    const failure = yield* admin.users
+      .update({ params: user, payload: { ...user, role: User.fields.role.make('user') } })
+      .pipe(Effect.flip);
+
+    Assert.hasTag(failure, 'LastAdminError');
+    const session = yield* admin.auth.getSession();
+    expect(session.user).toEqual(user);
   }, Effect.provide(testLayer))
 );

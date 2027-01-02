@@ -1,40 +1,44 @@
-import { Array, Effect, Option, Predicate, String, pipe } from 'effect';
-import { Headers as EffectHeaders } from 'effect/http';
+import { Array, Effect, Option, Predicate, Redacted, String, pipe } from 'effect';
+import { Headers } from 'effect/http';
 import { HttpApiMiddleware } from 'effect/http-api';
 import { TestConsole } from 'effect/testing';
 
-import { AuthServerClient } from '@repo/auth-api/server.ts';
 import { AuthMiddleware } from '@repo/spec-api/domains/auth/http.ts';
+import { CreateUserInput } from '@repo/spec-api/domains/auth/schema.ts';
 
-export const makeAuthedClient = Effect.fnUntraced(function* (user: {
-  readonly username: string;
-  readonly role: 'admin' | 'user' | 'under18';
-  readonly email?: string;
-  readonly name?: string;
-}) {
-  const auth = yield* AuthServerClient;
-  const { adapter, test } = yield* auth.$context;
+import { AuthDatabase } from '#src/domains/auth/database/index.ts';
+import { AuthService } from '#src/domains/auth/service.ts';
 
-  const savedUser = test.createUser({
-    role: user.role,
-    username: user.username,
-    email: user.email ?? `${user.username}@test.localhost`,
-    name: user.name ?? `Test User: ${user.username}`,
+export const makeAuthedClient = Effect.fnUntraced(function* (
+  input: Pick<typeof CreateUserInput.Encoded, 'username' | 'role'>
+) {
+  const auth = yield* AuthService;
+  const sql = yield* AuthDatabase;
+
+  const user = yield* CreateUserInput.decodeEffect({
+    ...input,
+    name: `Test User: ${input.username}`,
+    password: 'test-password',
   });
 
-  yield* Effect.promise(async () =>
-    adapter.create({ model: 'user', data: savedUser, forceAllowId: true })
+  const { id } = yield* auth.createUser(user);
+
+  yield* Effect.addFinalizer(() =>
+    sql`
+      delete from "user"
+      where
+        id = ${id}
+    `.pipe(Effect.orDie)
   );
 
-  yield* Effect.addFinalizer(() => Effect.promise(async () => test.deleteUser(savedUser.id)));
-
-  const { token } = yield* Effect.promise(async () => test.login({ userId: savedUser.id }));
-  const headers = EffectHeaders.fromInput({ authorization: `Bearer ${token}` });
+  const { token } = yield* auth.signIn(user);
+  const headers = Headers.fromInput({ authorization: `Bearer ${Redacted.value(token)}` });
 
   return {
+    token,
     headers,
     layer: HttpApiMiddleware.layerClient(AuthMiddleware, ({ next, request }) =>
-      next({ ...request, headers: EffectHeaders.merge(request.headers, headers) })
+      next({ ...request, headers: Headers.merge(request.headers, headers) })
     ),
   };
 });

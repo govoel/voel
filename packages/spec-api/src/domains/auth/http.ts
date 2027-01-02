@@ -1,64 +1,51 @@
 import { Context, Schema } from 'effect';
 import {
-  HttpApi,
   HttpApiEndpoint,
   HttpApiGroup,
   HttpApiMiddleware,
   HttpApiSchema,
+  HttpApiSecurity,
 } from 'effect/http-api';
 
 import {
-  AuthCreateUserInput,
-  AuthListUsersInput,
-  AuthRequestError,
-  AuthSession,
-  AuthSetRoleInput,
-  AuthSignInInput,
-  AuthSignUpInput,
-  AuthUpdateUserInput,
-  AuthUser,
-  AuthUserResponse,
-  AuthUsersPage,
+  CreateUserInput,
+  ForbiddenError,
+  InvalidCredentialsError,
   InvalidSetupCodeError,
+  LastAdminError,
+  Session,
+  SignInInput,
   SignUpClosedError,
-} from '@repo/auth-api/shared.ts';
+  SignUpInput,
+  SignedIn,
+  UnauthorizedError,
+  UpdateUserInput,
+  User,
+  UserNotFoundError,
+  UsernameConflictError,
+} from '#src/domains/auth/schema.ts';
 
 export class CurrentSession extends Context.Service<
   CurrentSession,
   // oxlint-disable-next-line effect-conventions/no-context-service-second-type-argument -- auth middleware provides the session
-  typeof AuthSession.Type
+  typeof Session.Type
 >()('@repo/spec-api/domains/auth/http/CurrentSession') {}
-
-export class UnauthorizedError extends Schema.TaggedError<
-  UnauthorizedError,
-  { readonly brand: unique symbol }
->('@repo/spec-api/domains/auth/http/UnauthorizedError')(
-  'UnauthorizedError',
-  {},
-  { httpApiStatus: 401 }
-) {}
-
-export class ForbiddenError extends Schema.TaggedError<
-  ForbiddenError,
-  { readonly brand: unique symbol }
->('@repo/spec-api/domains/auth/http/ForbiddenError')(
-  'ForbiddenError',
-  {},
-  { httpApiStatus: 403 }
-) {}
 
 export class AuthMiddleware extends HttpApiMiddleware.Service<
   AuthMiddleware,
-  { provides: CurrentSession; clientError: UnauthorizedError }
+  { provides: CurrentSession }
 >()('@repo/spec-api/domains/auth/http/AuthMiddleware', {
-  error: UnauthorizedError,
+  error: UnauthorizedError.pipe(HttpApiSchema.status(401)),
+  security: { bearer: HttpApiSecurity.bearer },
   requiredForClient: true,
 }) {}
 
 export class AdminMiddleware extends HttpApiMiddleware.Service<
   AdminMiddleware,
   { requires: CurrentSession }
->()('@repo/spec-api/domains/auth/http/AdminMiddleware', { error: ForbiddenError }) {}
+>()('@repo/spec-api/domains/auth/http/AdminMiddleware', {
+  error: ForbiddenError.pipe(HttpApiSchema.status(403)),
+}) {}
 
 export const protocolVersion = 1;
 
@@ -72,61 +59,55 @@ export class ServerInfo extends Schema.Struct({
   needsSetup: Schema.Boolean,
 }) {}
 
-export const AuthApi = HttpApi.make('AuthApi').add(
-  HttpApiGroup.make('server').add(
-    HttpApiEndpoint.get('info', '/api/server/info', { success: ServerInfo })
-  ),
-
-  HttpApiGroup.make('auth').add(
-    HttpApiEndpoint.post('signUp', '/api/auth/sign-up', {
-      payload: AuthSignUpInput,
-      success: AuthUserResponse,
-      error: [InvalidSetupCodeError, SignUpClosedError, AuthRequestError],
-    }),
-
-    HttpApiEndpoint.post('signIn', '/api/auth/sign-in', {
-      payload: AuthSignInInput,
-      success: AuthUserResponse,
-      error: AuthRequestError,
-    }),
-
-    HttpApiEndpoint.get('getSession', '/api/auth/session', {
-      success: AuthSession,
-    }).middleware(AuthMiddleware),
-
-    HttpApiEndpoint.post('signOut', '/api/auth/sign-out', {
-      success: HttpApiSchema.NoContent,
-    }).middleware(AuthMiddleware)
-  ),
-
-  HttpApiGroup.make('users')
-    .add(
-      HttpApiEndpoint.get('list', '/api/users', {
-        query: AuthListUsersInput,
-        success: AuthUsersPage,
-        error: AuthRequestError,
-      }),
-
-      HttpApiEndpoint.post('create', '/api/users', {
-        payload: AuthCreateUserInput,
-        success: AuthUser,
-        error: AuthRequestError,
-      }),
-
-      HttpApiEndpoint.put('update', '/api/users/:id', {
-        params: Schema.Struct({ id: AuthUser.fields.id }),
-        payload: AuthUpdateUserInput,
-        success: AuthUser,
-        error: AuthRequestError,
-      }),
-
-      HttpApiEndpoint.put('setRole', '/api/users/:id/role', {
-        params: Schema.Struct({ id: AuthUser.fields.id }),
-        payload: AuthSetRoleInput,
-        success: AuthUser,
-        error: AuthRequestError,
-      })
-    )
-    .middleware(AdminMiddleware)
-    .middleware(AuthMiddleware)
+export const ServerApi = HttpApiGroup.make('server').add(
+  HttpApiEndpoint.get('info', '/api/server/info', { success: ServerInfo })
 );
+
+export const AuthApi = HttpApiGroup.make('auth').add(
+  HttpApiEndpoint.post('signUp', '/api/auth/sign-up', {
+    payload: SignUpInput,
+    success: SignedIn,
+    error: [
+      InvalidSetupCodeError.pipe(HttpApiSchema.status(403)),
+      SignUpClosedError.pipe(HttpApiSchema.status(403)),
+    ],
+  }),
+
+  HttpApiEndpoint.post('signIn', '/api/auth/sign-in', {
+    payload: SignInInput,
+    success: SignedIn,
+    error: InvalidCredentialsError.pipe(HttpApiSchema.status(401)),
+  }),
+
+  HttpApiEndpoint.get('getSession', '/api/auth/session', {
+    success: Session,
+  }).middleware(AuthMiddleware),
+
+  HttpApiEndpoint.post('signOut', '/api/auth/sign-out', {
+    success: HttpApiSchema.NoContent,
+  }).middleware(AuthMiddleware)
+);
+
+export const UsersApi = HttpApiGroup.make('users')
+  .add(
+    HttpApiEndpoint.get('list', '/api/users', { success: Schema.Array(User) }),
+
+    HttpApiEndpoint.post('create', '/api/users', {
+      payload: CreateUserInput,
+      success: User,
+      error: UsernameConflictError.pipe(HttpApiSchema.status(409)),
+    }),
+
+    HttpApiEndpoint.put('update', '/api/users/:id', {
+      params: Schema.Struct({ id: User.fields.id }),
+      payload: UpdateUserInput,
+      success: User,
+      error: [
+        UserNotFoundError.pipe(HttpApiSchema.status(404)),
+        UsernameConflictError.pipe(HttpApiSchema.status(409)),
+        LastAdminError.pipe(HttpApiSchema.status(409)),
+      ],
+    })
+  )
+  .middleware(AdminMiddleware)
+  .middleware(AuthMiddleware);

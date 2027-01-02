@@ -1,0 +1,211 @@
+import { Context, Effect, Layer, Schema } from 'effect';
+import { SqlSchema } from 'effect/sql';
+
+import {
+  Session,
+  User,
+  UserNotFoundError,
+  UsernameConflictError,
+} from '@repo/spec-api/domains/auth/schema.ts';
+
+import { AuthDatabase } from '#src/domains/auth/database/index.ts';
+
+class SessionRow extends Schema.Struct({
+  id: Session.fields.id,
+  userId: User.fields.id,
+  tokenHash: Schema.NonEmptyString,
+  expiresAt: Schema.DateTimeUtcFromMillis,
+}) {}
+
+export class AuthRepository extends Context.Service<AuthRepository>()(
+  '@repo/server/domains/auth/repository/AuthRepository',
+  {
+    make: Effect.gen(function* () {
+      const sql = yield* AuthDatabase;
+
+      const queries = {
+        hasAdmin: SqlSchema.findOne({
+          Request: Schema.Void,
+          Result: Schema.Struct({ exists: Schema.BooleanFromBit }),
+          execute: () => sql`
+            select
+              exists (
+                select
+                  1
+                from
+                  "user"
+                where
+                  role = 'admin'
+              ) as "exists"
+          `,
+        }),
+
+        listUsers: SqlSchema.findAll({
+          Request: Schema.Void,
+          Result: User,
+          execute: () => sql`
+            select
+              id,
+              username,
+              name,
+              role
+            from
+              "user"
+            order by
+              id
+          `,
+        }),
+
+        getUserByUsername: SqlSchema.findOneOption({
+          Request: Schema.Struct({ username: Schema.String }),
+          Result: Schema.Struct({ ...User.fields, passwordHash: Schema.NonEmptyString }),
+          execute: ({ username }) => sql`
+            select
+              id,
+              username,
+              name,
+              role,
+              "passwordHash"
+            from
+              "user"
+            where
+              username = ${username}
+          `,
+        }),
+
+        createUser: SqlSchema.findOne({
+          Request: Schema.Struct({ ...User.fields, passwordHash: Schema.NonEmptyString }),
+          Result: User,
+          execute: (user) => sql`
+            insert into
+              "user" ${sql.insert(user)}
+            returning
+              id,
+              username,
+              name,
+              role
+          `,
+        }),
+
+        updateUser: SqlSchema.findOne({
+          Request: User,
+          Result: User,
+          execute: ({ id, ...user }) => sql`
+            update "user"
+            set
+              ${sql.update(user)}
+            where
+              id = ${id}
+            returning
+              id,
+              username,
+              name,
+              role
+          `,
+        }),
+
+        getSession: SqlSchema.findOneOption({
+          Request: Schema.Struct({
+            tokenHash: SessionRow.fields.tokenHash,
+            now: Schema.DateTimeUtcFromMillis,
+          }),
+          Result: Schema.Struct({
+            ...User.fields,
+            sessionId: SessionRow.fields.id,
+            expiresAt: SessionRow.fields.expiresAt,
+          }),
+          execute: ({ tokenHash, now }) => sql`
+            select
+              s.id as "sessionId",
+              s."expiresAt",
+              u.id,
+              u.username,
+              u.name,
+              u.role
+            from
+              "session" as s
+              inner join "user" as u on u.id = s."userId"
+            where
+              s."tokenHash" = ${tokenHash}
+              and s."expiresAt" > ${now}
+          `,
+        }),
+
+        createSession: SqlSchema.void({
+          Request: SessionRow,
+          execute: (session) => sql`
+            insert into
+              "session" ${sql.insert(session)}
+          `,
+        }),
+
+        renewSession: SqlSchema.void({
+          Request: Schema.Struct({
+            id: SessionRow.fields.id,
+            expiresAt: SessionRow.fields.expiresAt,
+          }),
+          execute: ({ id, expiresAt }) => sql`
+            update "session"
+            set
+              "expiresAt" = ${expiresAt}
+            where
+              id = ${id}
+          `,
+        }),
+
+        deleteSession: SqlSchema.void({
+          Request: Schema.Struct({ id: SessionRow.fields.id }),
+          execute: ({ id }) => sql`
+            delete from "session"
+            where
+              id = ${id}
+          `,
+        }),
+      };
+
+      return {
+        hasAdmin: queries.hasAdmin().pipe(
+          Effect.map(({ exists }) => exists),
+          Effect.orDie
+        ),
+        listUsers: Effect.orDie(queries.listUsers()),
+        getUserByUsername: (request: Parameters<typeof queries.getUserByUsername>[0]) =>
+          queries.getUserByUsername(request).pipe(Effect.orDie),
+        createUser: (request: Parameters<typeof queries.createUser>[0]) =>
+          queries.createUser(request).pipe(
+            Effect.catchReason('SqlError', 'UniqueViolation', () =>
+              UsernameConflictError.make({ username: request.username })
+            ),
+            Effect.catchTags({
+              NoSuchElementError: Effect.die,
+              SchemaError: Effect.die,
+              SqlError: Effect.die,
+            })
+          ),
+        updateUser: (request: Parameters<typeof queries.updateUser>[0]) =>
+          queries.updateUser(request).pipe(
+            Effect.catchReason('SqlError', 'UniqueViolation', () =>
+              UsernameConflictError.make({ username: request.username })
+            ),
+            Effect.catchTags({
+              NoSuchElementError: () => UserNotFoundError.make({ id: request.id }),
+              SchemaError: Effect.die,
+              SqlError: Effect.die,
+            })
+          ),
+        getSession: (request: Parameters<typeof queries.getSession>[0]) =>
+          queries.getSession(request).pipe(Effect.orDie),
+        createSession: (request: Parameters<typeof queries.createSession>[0]) =>
+          queries.createSession(request).pipe(Effect.orDie),
+        renewSession: (request: Parameters<typeof queries.renewSession>[0]) =>
+          queries.renewSession(request).pipe(Effect.orDie),
+        deleteSession: (request: Parameters<typeof queries.deleteSession>[0]) =>
+          queries.deleteSession(request).pipe(Effect.orDie),
+      };
+    }),
+  }
+) {
+  public static readonly layerNoDeps = Layer.effect(this, this.make);
+
+  public static readonly layer = this.layerNoDeps.pipe(Layer.provide(AuthDatabase.layer));
+}

@@ -9,6 +9,7 @@
         "allowedUnstableApis": [
           "@effect/platform-bun",
           "@effect/platform-node-shared/NodeChildProcessSpawner#layer",
+          "@effect/platform-node-shared/NodeCrypto#layer",
           "@effect/platform-node-shared/NodeFileSystem#layer",
           "@effect/platform-node-shared/NodePath#layer",
           "@effect/vitest",
@@ -20,6 +21,8 @@
           "effect/crypto/Digest",
           "effect/crypto/Aead",
           "effect/crypto/CryptoError",
+          "effect/crypto/Kdf",
+          "effect/crypto/Password",
           "effect/crypto/SecureRandom",
           "effect/crypto/WebCrypto",
           "effect/Schema#AeadKeyFromBytes",

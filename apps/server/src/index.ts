@@ -3,15 +3,10 @@ import { Effect, Layer, pipe } from 'effect';
 import { HttpRouter } from 'effect/http';
 
 import { ApiConfig } from '#src/config.ts';
-import { AuthRoutesLayer } from '#src/domains/auth/http.ts';
 import { LibrarySyncRoutesLayer } from '#src/domains/library/database/sync.ts';
 import { ApiRoutesLayer } from '#src/http.ts';
 
-export const AllRoutesLayer = Layer.mergeAll(
-  AuthRoutesLayer,
-  LibrarySyncRoutesLayer,
-  ApiRoutesLayer
-);
+export const AllRoutesLayer = Layer.mergeAll(LibrarySyncRoutesLayer, ApiRoutesLayer);
 
 if (import.meta.main) {
   const HttpServerLayer = pipe(
