@@ -99,6 +99,13 @@ export class InvalidCredentialsError extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >('@repo/spec-api/domains/auth/schema/InvalidCredentialsError')('InvalidCredentialsError', {}) {}
 
+export class TooManyAttemptsError extends Schema.TaggedError<
+  TooManyAttemptsError,
+  { readonly brand: unique symbol }
+>('@repo/spec-api/domains/auth/schema/TooManyAttemptsError')('TooManyAttemptsError', {
+  retryAfter: Schema.DurationFromMillis,
+}) {}
+
 export class UserNotFoundError extends Schema.TaggedError<
   UserNotFoundError,
   { readonly brand: unique symbol }

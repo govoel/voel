@@ -1,47 +1,37 @@
 import { BunFileSystem } from '@effect/platform-bun';
 import { Config, ConfigProvider, Context, Effect, FileSystem, Layer, Schema } from 'effect';
 
-class ApiConfigSchema extends Schema.Struct({
-  PORT: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 65_535 })).pipe(
-    Schema.withDecodingDefaultType(Effect.succeed(8080))
-  ),
-  DATA_DIRECTORY: Schema.NonEmptyString.pipe(Schema.withDecodingDefaultType(Effect.succeed('.'))),
-}) {}
-
 export class ApiConfig extends Context.Service<ApiConfig>()('@repo/server/config/ApiConfig', {
   make: Effect.gen(function* () {
-    const config = yield* Config.schema(ApiConfigSchema);
+    const directory = yield* Config.NonEmptyString('DATA_DIRECTORY').pipe(Config.withDefault('.'));
+    const port = yield* Config.Port('PORT').pipe(Config.withDefault(8080));
+
+    const trustedProxies = yield* Config.Array(
+      Schema.Trim.pipe(Schema.decodeTo(Schema.IpNetworkFromString)),
+      'TRUSTED_PROXIES'
+    ).pipe(Config.withDefault([]));
 
     return {
-      server: { port: config.PORT, idFilename: `${config.DATA_DIRECTORY}/server-id` },
+      server: { port, idFilename: `${directory}/server-id`, trustedProxies },
       db: {
-        authFilename: `${config.DATA_DIRECTORY}/auth.db`,
-        libraryFilename: `${config.DATA_DIRECTORY}/library.db`,
+        authFilename: `${directory}/auth.db`,
+        libraryFilename: `${directory}/library.db`,
       },
     };
   }),
 }) {
-  public static readonly layerNoDeps = Layer.effect(this, this.make);
+  public static readonly layer = Layer.effect(this, this.make);
 
-  public static readonly layer = this.layerNoDeps.pipe(
-    Layer.provide(ConfigProvider.layer(ConfigProvider.fromEnv()))
-  );
-
-  public static readonly layerTest = (
-    config?: Partial<Omit<(typeof ApiConfigSchema)['Encoded'], 'DATA_DIRECTORY'>>
-  ) =>
+  public static readonly layerTest = (config?: { readonly TRUSTED_PROXIES: string }) =>
     Layer.unwrap(
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
         const directory = yield* fs.makeTempDirectoryScoped({ prefix: 'voel-server-test-' });
 
-        return ApiConfig.layerNoDeps.pipe(
+        return ApiConfig.layer.pipe(
           Layer.provide(
             ConfigProvider.layer(
-              ConfigProvider.fromUnknown({
-                ...config,
-                DATA_DIRECTORY: directory,
-              } satisfies (typeof ApiConfigSchema)['Encoded'])
+              ConfigProvider.fromUnknown({ ...config, DATA_DIRECTORY: directory })
             )
           )
         );
