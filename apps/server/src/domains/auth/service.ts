@@ -75,20 +75,6 @@ export class AuthService extends Context.Service<AuthService>()(
         return { token, user };
       });
 
-      const setPassword = Effect.fnUntraced(function* ({
-        userId,
-        password,
-        currentSession,
-      }: {
-        readonly userId: typeof User.Type.id;
-        readonly password: typeof ResetPasswordInput.Type.password;
-        readonly currentSession: typeof Session.Type;
-      }) {
-        const passwordHash = yield* Effect.orDie(passwords.hash(password));
-        yield* repository.updatePassword({ id: userId, passwordHash });
-        yield* repository.deleteOtherSessions({ id: currentSession.id, userId });
-      });
-
       return {
         hasAdmin: repository.hasAdmin,
         listUsers: repository.listUsers,
@@ -129,7 +115,7 @@ export class AuthService extends Context.Service<AuthService>()(
           }
 
           // The password can change while the old one is being checked.
-          return yield* repository.getUserByUsername({ username }).pipe(
+          return yield* repository.getUserById({ id: account.value.user.id }).pipe(
             Effect.flatMap(Effect.fromOption),
             Effect.filterOrFail(
               ({ passwordHash }) => passwordHash === account.value.passwordHash,
@@ -170,8 +156,7 @@ export class AuthService extends Context.Service<AuthService>()(
             currentPassword,
             newPassword,
           }: typeof ChangePasswordInput.Type & { readonly session: typeof Session.Type }) {
-            const { username, id: userId } = session.user;
-            const account = yield* repository.getUserByUsername({ username });
+            const account = yield* repository.getUserById({ id: session.user.id });
 
             const isValid =
               Option.isSome(account) &&
@@ -181,17 +166,32 @@ export class AuthService extends Context.Service<AuthService>()(
               return yield* InvalidCredentialsError.make({});
             }
 
-            return yield* setPassword({ userId, password: newPassword, currentSession: session });
+            const passwordHash = yield* Effect.orDie(passwords.hash(newPassword));
+            yield* repository.updatePassword({ id: session.user.id, passwordHash });
+
+            return yield* repository.deleteOtherSessions({
+              id: session.id,
+              userId: session.user.id,
+            });
           },
           sql.withTransaction,
           Effect.catchTags({ UserNotFoundError: Effect.die, SqlError: Effect.die })
         ),
 
-        resetPassword: (request: Parameters<typeof setPassword>[0]) =>
-          setPassword(request).pipe(
-            sql.withTransaction,
-            Effect.catchTags({ SqlError: Effect.die })
-          ),
+        resetPassword: Effect.fnUntraced(function* ({
+          id,
+          password,
+        }: typeof ResetPasswordInput.Type & Pick<typeof User.Type, 'id'>) {
+          const passwordHash = yield* Effect.orDie(passwords.hash(password));
+
+          return yield* repository
+            .updatePassword({ id, passwordHash })
+            .pipe(
+              Effect.andThen(repository.deleteSessions({ userId: id })),
+              sql.withTransaction,
+              Effect.catchTags({ SqlError: Effect.die })
+            );
+        }),
 
         deleteUser: Effect.fnUntraced(
           function* (request: Parameters<typeof repository.deleteUser>[0]) {

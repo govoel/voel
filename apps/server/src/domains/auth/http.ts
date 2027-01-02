@@ -136,9 +136,7 @@ const UserHandlersLayerNoDeps = HttpApiBuilder.group(
       .handle('create', ({ payload }) => auth.createUser(payload))
       .handle('update', ({ params, payload }) => auth.updateUser({ ...params, ...payload }))
       .handle('resetPassword', ({ params, payload }) =>
-        CurrentSession.use((currentSession) =>
-          auth.resetPassword({ userId: params.id, password: payload.password, currentSession })
-        )
+        auth.resetPassword({ ...params, ...payload })
       )
       .handle('delete', ({ params }) => auth.deleteUser(params));
   })

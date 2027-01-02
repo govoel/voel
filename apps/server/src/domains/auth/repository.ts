@@ -73,6 +73,23 @@ export class AuthRepository extends Context.Service<AuthRepository>()(
           `,
         }),
 
+        getUserById: SqlSchema.findOneOption({
+          Request: Schema.Struct({ id: User.fields.id }),
+          Result: Schema.Struct({ ...User.fields, passwordHash: Schema.NonEmptyString }),
+          execute: ({ id }) => sql`
+            select
+              id,
+              username,
+              name,
+              role,
+              "passwordHash"
+            from
+              "user"
+            where
+              id = ${id}
+          `,
+        }),
+
         createUser: SqlSchema.findOne({
           Request: Schema.Struct({ ...User.fields, passwordHash: Schema.NonEmptyString }),
           Result: User,
@@ -185,6 +202,15 @@ export class AuthRepository extends Context.Service<AuthRepository>()(
           `,
         }),
 
+        deleteSessions: SqlSchema.void({
+          Request: Schema.Struct({ userId: SessionRow.fields.userId }),
+          execute: ({ userId }) => sql`
+            delete from "session"
+            where
+              "userId" = ${userId}
+          `,
+        }),
+
         deleteOtherSessions: SqlSchema.void({
           Request: Schema.Struct({
             id: SessionRow.fields.id,
@@ -208,6 +234,13 @@ export class AuthRepository extends Context.Service<AuthRepository>()(
         getUserByUsername: (request: Parameters<typeof queries.getUserByUsername>[0]) =>
           queries
             .getUserByUsername(request)
+            .pipe(
+              Effect.map(Option.map(({ passwordHash, ...user }) => ({ passwordHash, user }))),
+              Effect.orDie
+            ),
+        getUserById: (request: Parameters<typeof queries.getUserById>[0]) =>
+          queries
+            .getUserById(request)
             .pipe(
               Effect.map(Option.map(({ passwordHash, ...user }) => ({ passwordHash, user }))),
               Effect.orDie
@@ -252,6 +285,8 @@ export class AuthRepository extends Context.Service<AuthRepository>()(
           queries.renewSession(request).pipe(Effect.orDie),
         deleteSession: (request: Parameters<typeof queries.deleteSession>[0]) =>
           queries.deleteSession(request).pipe(Effect.orDie),
+        deleteSessions: (request: Parameters<typeof queries.deleteSessions>[0]) =>
+          queries.deleteSessions(request).pipe(Effect.orDie),
         deleteOtherSessions: (request: Parameters<typeof queries.deleteOtherSessions>[0]) =>
           queries.deleteOtherSessions(request).pipe(Effect.orDie),
       };

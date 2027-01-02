@@ -403,9 +403,31 @@ it.effect(
 );
 
 it.effect(
-  'lets admins reset a password, which signs out that user only',
+  'checks the signed-in user’s own password after their old username is reused',
   Effect.fnUntraced(function* () {
     const { admin, guest } = yield* setupAdmin;
+    const auth = yield* AuthService;
+    const reader = yield* admin.users.create({ payload: readerInput });
+    const { token } = yield* guest.auth.signIn({ payload: readerInput });
+    const session = yield* auth.authenticate(token);
+    const username = User.fields.username.make('renamed');
+    yield* admin.users.update({ params: reader, payload: { ...reader, username } });
+
+    const currentPassword = Redacted.make('other-password');
+    yield* admin.users.create({ payload: { ...readerInput, password: currentPassword } });
+
+    const failure = yield* auth
+      .changePassword({ session, currentPassword, newPassword: currentPassword })
+      .pipe(Effect.flip);
+
+    Assert.hasTag(failure, 'InvalidCredentialsError');
+  }, Effect.provide(testLayer))
+);
+
+it.effect(
+  'lets admins reset a password, which signs out that user only',
+  Effect.fnUntraced(function* () {
+    const { admin, guest, user } = yield* setupAdmin;
     const reader = yield* admin.users.create({ payload: readerInput });
     const { token } = yield* guest.auth.signIn({ payload: readerInput });
     const readerClient = yield* makeClient(`Bearer ${Redacted.value(token)}`);
@@ -427,6 +449,10 @@ it.effect(
     const missing = yield* admin.users.resetPassword({ params: { id }, payload }).pipe(Effect.flip);
 
     Assert.hasTag(missing, 'UserNotFoundError');
+
+    yield* admin.users.resetPassword({ params: user, payload });
+    const self = yield* admin.auth.getSession().pipe(Effect.flip);
+    Assert.hasTag(self, 'UnauthorizedError');
   }, Effect.provide(testLayer))
 );
 
@@ -471,6 +497,17 @@ it.effect(
     Assert.hasTag(lastAdmin, 'LastAdminError');
     const users = yield* admin.users.list();
     expect(users).toEqual([user]);
+
+    const sql = yield* AuthDatabase;
+
+    const sessions = yield* sql`
+      select
+        "userId"
+      from
+        "session"
+    `;
+
+    expect(sessions).toEqual([{ userId: user.id }]);
   }, Effect.provide(testLayer))
 );
 
@@ -523,7 +560,7 @@ const limitedRoutesLayer = HttpApiBuilder.layer(LimitedApi).pipe(
     )
   ),
   Layer.provide(AttemptLimitMiddlewareLayerNoDeps),
-  Layer.provide(ApiConfig.layerTest({ TRUSTED_PROXIES: '172.18.0.0/16,::1/128' }))
+  Layer.provide(ApiConfig.layerTest({ TRUSTED_PROXIES: '::1/128, 172.18.0.0/16' }))
 );
 
 const sendAttempts = Effect.fnUntraced(function* (
@@ -551,6 +588,7 @@ it.effect.each([
   ['separate clients', [{ peer: '10.0.0.1' }, { peer: '10.0.0.2' }], 12],
   ['one client over IPv4 and mapped IPv4', [{ peer: '10.0.0.1' }, { peer: '::ffff:10.0.0.1' }], 10],
   ['separate mapped IPv4 clients', [{ peer: '::ffff:10.0.0.1' }, { peer: '::ffff:10.0.0.2' }], 12],
+  ['separate IPv6 networks', [{ peer: '2001:db8::1' }, { peer: '2001:db8:0:1::1' }], 12],
   ['one IPv6 network', [{ peer: '2001:db8::1' }, { peer: '2001:db8::2' }], 10],
   [
     'separate clients behind a trusted proxy',

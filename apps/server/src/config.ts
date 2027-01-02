@@ -16,7 +16,7 @@ class ApiConfigSchema extends Schema.Struct({
     Schema.withDecodingDefaultType(Effect.succeed(8080))
   ),
   TRUSTED_PROXIES: Schema.String.pipe(
-    Schema.decodeTo(Schema.Array(Schema.IpNetworkFromString), {
+    Schema.decodeTo(Schema.Array(Schema.Trim.pipe(Schema.decodeTo(Schema.IpNetworkFromString))), {
       decode: SchemaGetter.split(),
       encode: SchemaGetter.transform(Array.join(',')),
     }),
