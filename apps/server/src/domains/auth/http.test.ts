@@ -1,6 +1,6 @@
 import { BunHttpServer } from '@effect/platform-bun';
 import { expect, it } from '@effect/vitest';
-import { Effect, Layer, Redacted } from 'effect';
+import { Effect, Layer, Option, Redacted } from 'effect';
 import { HttpApiMiddleware, HttpApiTest } from 'effect/http-api';
 import { Reactivity } from 'effect/reactivity';
 import { Assert, TestClock } from 'effect/testing';
@@ -32,7 +32,7 @@ const serverLayer = AuthHandlersLayerNoDeps.pipe(
 const testLayer = serverLayer.pipe(Layer.provide(ApiConfig.layerTest()));
 
 const makeClient = (token = Redacted.make('')) =>
-  HttpApiTest.groups(Api, ['server', 'auth']).pipe(
+  HttpApiTest.groups(Api, ['server', 'auth', 'users']).pipe(
     Effect.provide(
       HttpApiMiddleware.layerClientSecurity(AuthMiddleware, 'bearer', Effect.succeed(token))
     )
@@ -53,6 +53,8 @@ const readerInput = {
   deviceName: Device.fields.name.make('Reader phone'),
 };
 
+const firstPage = { cursor: Option.none(), limit: 10 };
+
 const setupAdmin = Effect.gen(function* () {
   const guest = yield* makeClient();
   const code = yield* setupCode;
@@ -60,6 +62,15 @@ const setupAdmin = Effect.gen(function* () {
   const admin = yield* makeClient(token);
 
   return { guest, admin, user };
+});
+
+const setupReader = Effect.gen(function* () {
+  const { admin, guest, user } = yield* setupAdmin;
+  const reader = yield* admin.users.create({ payload: readerInput });
+  const { token } = yield* guest.auth.signIn({ payload: readerInput });
+  const readerClient = yield* makeClient(token);
+
+  return { guest, admin, adminUser: user, reader, readerClient };
 });
 
 it.effect(
@@ -172,5 +183,104 @@ it.effect(
     const expired = yield* auth.authenticate(unused.token).pipe(Effect.flip);
     Assert.hasTag(expired, 'UnauthorizedError');
     yield* auth.authenticate(used.token);
+  }, Effect.provide(testLayer))
+);
+
+it.effect(
+  'signs out only the device that asked',
+  Effect.fnUntraced(function* () {
+    const { guest, reader, readerClient } = yield* setupReader;
+    const { token } = yield* guest.auth.signIn({ payload: readerInput });
+    const tablet = yield* makeClient(token);
+
+    yield* readerClient.auth.signOut();
+    const signedOut = yield* readerClient.auth.getSession().pipe(Effect.flip);
+    Assert.hasTag(signedOut, 'UnauthorizedError');
+    const { user } = yield* tablet.auth.getSession();
+    expect(user).toEqual(reader);
+  }, Effect.provide(testLayer))
+);
+
+it.effect(
+  'only lets admins manage users, and applies a role change at once',
+  Effect.fnUntraced(function* () {
+    const { admin, adminUser, reader, readerClient } = yield* setupReader;
+    const forbidden = yield* readerClient.users.list({ query: firstPage }).pipe(Effect.flip);
+    Assert.hasTag(forbidden, 'ForbiddenError');
+
+    const librarian = {
+      username: User.fields.username.make('librarian'),
+      name: User.fields.name.make('Librarian'),
+      role: User.fields.role.make('admin'),
+    };
+
+    yield* admin.users.update({ params: reader, payload: librarian });
+    const first = yield* readerClient.users.list({ query: { ...firstPage, limit: 1 } });
+    expect(first.items).toEqual([adminUser]);
+
+    const last = yield* readerClient.users.list({ query: { cursor: first.nextCursor, limit: 1 } });
+    expect(last.items).toEqual([{ ...librarian, id: reader.id }]);
+    Assert.isNone(last.nextCursor);
+  }, Effect.provide(testLayer))
+);
+
+it.effect(
+  'rejects a taken username, whatever its casing',
+  Effect.fnUntraced(function* () {
+    const { admin, reader } = yield* setupReader;
+    const username = User.fields.username.make('Admin');
+
+    const failures = yield* Effect.all(
+      [
+        Effect.flip(admin.users.create({ payload: { ...readerInput, username } })),
+        Effect.flip(admin.users.update({ params: reader, payload: { ...reader, username } })),
+      ],
+      { concurrency: 1 }
+    );
+
+    for (const failure of failures) {
+      Assert.hasTag(failure, 'UsernameConflictError');
+    }
+  }, Effect.provide(testLayer))
+);
+
+it.effect(
+  'deletes a user and ends their sessions',
+  Effect.fnUntraced(function* () {
+    const { admin, adminUser, guest, reader, readerClient } = yield* setupReader;
+    yield* admin.users.delete({ params: reader });
+    const signedOut = yield* readerClient.auth.getSession().pipe(Effect.flip);
+    Assert.hasTag(signedOut, 'UnauthorizedError');
+    const signIn = yield* guest.auth.signIn({ payload: readerInput }).pipe(Effect.flip);
+    Assert.hasTag(signIn, 'InvalidCredentialsError');
+    const { items } = yield* admin.users.list({ query: firstPage });
+    expect(items).toEqual([adminUser]);
+  }, Effect.provide(testLayer))
+);
+
+it.effect(
+  'never demotes or deletes the last admin',
+  Effect.fnUntraced(function* () {
+    const { admin, user } = yield* setupAdmin;
+
+    const failures = yield* Effect.all(
+      [
+        Effect.flip(
+          admin.users.update({
+            params: user,
+            payload: { ...user, role: User.fields.role.make('user') },
+          })
+        ),
+        Effect.flip(admin.users.delete({ params: user })),
+      ],
+      { concurrency: 1 }
+    );
+
+    for (const failure of failures) {
+      Assert.hasTag(failure, 'LastAdminError');
+    }
+
+    const session = yield* admin.auth.getSession();
+    expect(session.user).toEqual(user);
   }, Effect.provide(testLayer))
 );

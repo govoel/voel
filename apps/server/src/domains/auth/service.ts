@@ -1,5 +1,5 @@
 import { BunCrypto } from '@effect/platform-bun';
-import { Context, DateTime, Effect, Layer, Option, Redacted, flow } from 'effect';
+import { Array, Context, DateTime, Effect, Layer, Option, Redacted, flow } from 'effect';
 import { Digest, Kdf, Password, SecureRandom } from 'effect/crypto';
 import { Base64Url } from 'effect/encoding';
 
@@ -7,6 +7,7 @@ import {
   Device,
   InvalidCredentialsError,
   InvalidSetupCodeError,
+  LastAdminError,
   UnauthorizedError,
   User,
 } from '@repo/spec-api/domains/auth/schema.ts';
@@ -67,6 +68,13 @@ export class AuthService extends Context.Service<AuthService>()(
 
         return account.value;
       });
+
+      const ensureAdminRemains = repository.hasAdmin.pipe(
+        Effect.filterOrFail(
+          (hasAdmin) => hasAdmin,
+          () => LastAdminError.make({})
+        )
+      );
 
       const createUser = Effect.fnUntraced(function* ({
         password,
@@ -155,7 +163,37 @@ export class AuthService extends Context.Service<AuthService>()(
 
         revokeDevice: repository.deleteSession,
 
+        listUsers: Effect.fnUntraced(function* ({
+          cursor,
+          limit,
+        }: Parameters<typeof repository.listUsers>[0]) {
+          const users = yield* repository.listUsers({ cursor, limit: limit + 1 });
+
+          return {
+            items: Array.take(users, limit),
+            nextCursor: Option.map(Array.get(users, limit), ({ id }) => id),
+          };
+        }),
+
         createUser,
+
+        updateUser: (user: typeof User.Type) =>
+          repository
+            .updateUser(user)
+            .pipe(
+              Effect.tap(ensureAdminRemains),
+              sql.withTransaction,
+              Effect.catchTags({ SqlError: Effect.die })
+            ),
+
+        deleteUser: (id: typeof User.Type.id) =>
+          repository
+            .deleteUser(id)
+            .pipe(
+              Effect.tap(ensureAdminRemains),
+              sql.withTransaction,
+              Effect.catchTags({ SqlError: Effect.die })
+            ),
       };
     }),
   }

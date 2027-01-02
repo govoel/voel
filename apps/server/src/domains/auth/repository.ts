@@ -1,7 +1,12 @@
-import { Array, Context, Effect, Layer, Schema, flow } from 'effect';
+import { Array, Context, Effect, Layer, Option, Schema, flow } from 'effect';
 import { SqlSchema } from 'effect/sql';
 
-import { Device, User, UsernameConflictError } from '@repo/spec-api/domains/auth/schema.ts';
+import {
+  Device,
+  User,
+  UserNotFoundError,
+  UsernameConflictError,
+} from '@repo/spec-api/domains/auth/schema.ts';
 
 import { AuthDatabase } from '#src/domains/auth/database/index.ts';
 
@@ -44,6 +49,33 @@ export class AuthRepository extends Context.Service<AuthRepository>()(
             1
         `.pipe(Effect.map(Array.isReadonlyArrayNonEmpty), Effect.orDie),
 
+        listUsers: flow(
+          SqlSchema.findAll({
+            Request: Schema.Struct({
+              cursor: Schema.Option(User.fields.id),
+              limit: Schema.Natural,
+            }),
+            Result: User,
+            execute: ({ cursor, limit }) => sql`
+              select
+                ${userSelection}
+              from
+                "user" ${Option.match(cursor, {
+                  onNone: () => sql.literal(''),
+                  onSome: (id) => sql`
+                    where
+                      id >= ${id}
+                  `,
+                })}
+              order by
+                id
+              limit
+                ${limit}
+            `,
+          }),
+          Effect.orDie
+        ),
+
         getUserByUsername: flow(
           SqlSchema.findOneOption({
             Request: Schema.String,
@@ -78,6 +110,40 @@ export class AuthRepository extends Context.Service<AuthRepository>()(
             SchemaError: Effect.die,
             SqlError: Effect.die,
           })
+        ),
+
+        updateUser: flow(
+          SqlSchema.findOne({
+            Request: User,
+            Result: User,
+            execute: ({ id, ...user }) => sql`
+              update "user"
+              set
+                ${sql.update(user)}
+              where
+                id = ${id}
+              returning
+                ${userSelection}
+            `,
+          }),
+          Effect.catchReason('SqlError', 'UniqueViolation', () => UsernameConflictError.make({})),
+          Effect.catchTags({
+            NoSuchElementError: () => UserNotFoundError.make({}),
+            SchemaError: Effect.die,
+            SqlError: Effect.die,
+          })
+        ),
+
+        deleteUser: flow(
+          SqlSchema.void({
+            Request: User.fields.id,
+            execute: (id) => sql`
+              delete from "user"
+              where
+                id = ${id}
+            `,
+          }),
+          Effect.orDie
         ),
 
         getSession: flow(

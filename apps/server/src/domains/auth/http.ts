@@ -79,9 +79,24 @@ const SessionHandlersLayerNoDeps = HttpApiBuilder.group(
   })
 );
 
+const UserHandlersLayerNoDeps = HttpApiBuilder.group(
+  Api,
+  'users',
+  Effect.fnUntraced(function* (handlers) {
+    const auth = yield* AuthService;
+
+    return handlers
+      .handle('list', ({ query }) => auth.listUsers(query))
+      .handle('create', ({ payload }) => auth.createUser(payload))
+      .handle('update', ({ params, payload }) => auth.updateUser({ ...params, ...payload }))
+      .handle('delete', ({ params }) => auth.deleteUser(params.id));
+  })
+);
+
 export const AuthHandlersLayerNoDeps = Layer.mergeAll(
   ServerHandlersLayerNoDeps,
-  SessionHandlersLayerNoDeps
+  SessionHandlersLayerNoDeps,
+  UserHandlersLayerNoDeps
 );
 
 export const AuthHandlersLayer = AuthHandlersLayerNoDeps.pipe(

@@ -66,6 +66,12 @@ export class CreateUserInput extends Schema.Struct({
   password: NewPassword,
 }) {}
 
+export class UpdateUserInput extends Schema.Struct({
+  username: User.fields.username,
+  name: User.fields.name,
+  role: User.fields.role,
+}) {}
+
 export class UnauthorizedError extends Schema.TaggedError<
   UnauthorizedError,
   { readonly brand: unique symbol }
@@ -86,7 +92,17 @@ export class InvalidCredentialsError extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >('@repo/spec-api/domains/auth/schema/InvalidCredentialsError')('InvalidCredentialsError', {}) {}
 
+export class UserNotFoundError extends Schema.TaggedError<
+  UserNotFoundError,
+  { readonly brand: unique symbol }
+>('@repo/spec-api/domains/auth/schema/UserNotFoundError')('UserNotFoundError', {}) {}
+
 export class UsernameConflictError extends Schema.TaggedError<
   UsernameConflictError,
   { readonly brand: unique symbol }
 >('@repo/spec-api/domains/auth/schema/UsernameConflictError')('UsernameConflictError', {}) {}
+
+export class LastAdminError extends Schema.TaggedError<
+  LastAdminError,
+  { readonly brand: unique symbol }
+>('@repo/spec-api/domains/auth/schema/LastAdminError')('LastAdminError', {}) {}
