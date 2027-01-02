@@ -1,6 +1,6 @@
 import { BunHttpServer } from '@effect/platform-bun';
 import { expect, it } from '@effect/vitest';
-import { Effect, FileSystem, Layer } from 'effect';
+import { Effect, FileSystem, Layer, Redacted } from 'effect';
 import { HttpBody, HttpClient, HttpRouter, HttpServer } from 'effect/http';
 import { Reactivity } from 'effect/reactivity';
 
@@ -69,7 +69,7 @@ it.effect(
       const replica = yield* TursoSyncClient.make({
         path: `${directory}/replica.db`,
         url: `${baseURL}/api/sync/library`,
-        authToken: Effect.succeed(token),
+        authToken: Effect.succeed(Redacted.make(token)),
         longPollTimeoutMs: 10,
       });
 

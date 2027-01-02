@@ -1,7 +1,7 @@
 import { Native } from '@effect/ui-native';
 import { TestDevice } from '@effect/ui-native/testing';
 import { expect, it } from '@effect/vitest';
-import { Effect, Layer, Option } from 'effect';
+import { Effect, Layer, Option, Redacted } from 'effect';
 import { Assert } from 'effect/testing';
 import { afterEach, vi } from 'vitest';
 
@@ -51,7 +51,7 @@ it.effect('tells a missing value from a failed read', () => {
     Assert.isNone(missing);
 
     const saved = yield* store.get('account');
-    expect(saved).toEqual(Option.some('token'));
+    expect(saved).toEqual(Option.some(Redacted.make('token')));
 
     const error = yield* Effect.flip(store.get('account'));
     expect(error).toMatchObject({ _tag: 'SecureStoreError', operation: 'get' });
@@ -66,7 +66,7 @@ it.effect('keeps values on this iOS device, readable after the first unlock', ()
 
   return Effect.gen(function* () {
     const store = yield* SecureStore;
-    yield* store.set({ key: 'account', value: 'token' });
+    yield* store.set({ key: 'account', value: Redacted.make('token') });
     yield* store.remove('account');
     expect(native.setValueWithKeyAsync).toHaveBeenCalledWith('token', 'account', options);
     expect(native.deleteValueWithKeyAsync).toHaveBeenCalledWith('account', options);
