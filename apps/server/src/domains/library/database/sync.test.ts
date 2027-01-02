@@ -9,14 +9,19 @@ import { TursoSyncClient } from '@repo/effect-turso-sync-bun';
 
 import { ApiConfig } from '#src/config.ts';
 import { AuthDatabase } from '#src/domains/auth/database/index.ts';
-import { AuthLayerNoDeps, AuthRouterLayerNoDeps } from '#src/domains/auth/http.ts';
+import {
+  AuthLayerNoDeps,
+  AuthMiddlewareLayerNoDeps,
+  AuthRouterLayerNoDeps,
+} from '#src/domains/auth/http.ts';
 import { LibraryDatabase } from '#src/domains/library/database/index.ts';
-import { LibrarySyncRouterLayerNoDeps } from '#src/domains/library/database/sync.ts';
+import { LibrarySyncRoutesLayerNoDeps } from '#src/domains/library/database/sync.ts';
 
 const TestServerLayer = HttpRouter.serve(
-  Layer.mergeAll(AuthRouterLayerNoDeps, LibrarySyncRouterLayerNoDeps),
+  Layer.mergeAll(AuthRouterLayerNoDeps, LibrarySyncRoutesLayerNoDeps),
   { disableLogger: true, disableListenLog: true }
 ).pipe(
+  Layer.provide(AuthMiddlewareLayerNoDeps),
   Layer.provide(AuthLayerNoDeps),
   Layer.provideMerge(Layer.mergeAll(AuthDatabase.layerNoDeps, LibraryDatabase.layerNoDeps)),
   Layer.provide(ApiConfig.layerTest()),
@@ -36,6 +41,17 @@ it.effect(
 
       const unauthorized = yield* HttpClient.post('/api/sync/library/pull-updates');
       expect(unauthorized.status).toBe(401);
+
+      const unauthorizedBody = yield* unauthorized.json;
+      expect(unauthorizedBody).toEqual({ _tag: 'UnauthorizedError' });
+
+      const invalid = yield* HttpClient.options('/api/sync/library/pull-updates', {
+        headers: { authorization: 'Bearer rejected' },
+      });
+
+      expect(invalid.status).toBe(401);
+      const invalidBody = yield* invalid.json;
+      expect(invalidBody).toEqual({ _tag: 'UnauthorizedError' });
 
       const auth = yield* AuthClient.make({
         createClient: () => createAuthClient({ baseURL, plugins: [] }),

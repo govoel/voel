@@ -4,12 +4,12 @@ import { HttpRouter } from 'effect/http';
 
 import { ApiConfig } from '#src/config.ts';
 import { AuthRouterLayer } from '#src/domains/auth/http.ts';
-import { LibrarySyncRouterLayer } from '#src/domains/library/database/sync.ts';
+import { LibrarySyncRoutesLayer } from '#src/domains/library/database/sync.ts';
 import { ApiRoutesLayer } from '#src/http.ts';
 
 export const AllRoutesLayer = Layer.mergeAll(
   AuthRouterLayer,
-  LibrarySyncRouterLayer,
+  LibrarySyncRoutesLayer,
   ApiRoutesLayer
 );
 
