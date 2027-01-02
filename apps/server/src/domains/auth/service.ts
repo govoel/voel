@@ -202,6 +202,24 @@ export class AuthService extends Context.Service<AuthService>()(
           Effect.catchTags({ SqlError: Effect.die })
         ),
 
+        listDevices: Effect.fnUntraced(function* ({
+          limit,
+          ...request
+        }: Omit<Parameters<typeof repository.listSessions>[0], 'usedAfter'>) {
+          const now = yield* DateTime.now;
+
+          const devices = yield* repository.listSessions({
+            ...request,
+            usedAfter: expiryCutoff(now),
+            limit: limit + 1,
+          });
+
+          return {
+            items: Array.take(devices, limit),
+            nextCursor: Option.map(Array.get(devices, limit), ({ id }) => id),
+          };
+        }),
+
         revokeDevice: repository.deleteSession,
 
         listUsers: Effect.fnUntraced(function* ({
