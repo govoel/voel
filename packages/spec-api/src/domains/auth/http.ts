@@ -1,4 +1,4 @@
-import { Context } from 'effect';
+import { Context, Schema } from 'effect';
 import {
   HttpApiEndpoint,
   HttpApiGroup,
@@ -39,6 +39,22 @@ export class AdminMiddleware extends HttpApiMiddleware.Service<
 >()('@repo/spec-api/domains/auth/http/AdminMiddleware', {
   error: ForbiddenError.pipe(HttpApiSchema.status(403)),
 }) {}
+
+export const protocolVersion = 1;
+
+export class ServerInfo extends Schema.Struct({
+  server: Schema.Literal('voel'),
+  serverId: Schema.String.check(Schema.isUUID()).pipe(
+    Schema.brand('@repo/spec-api/domains/auth/http/ServerId')
+  ),
+  version: Schema.NonEmptyString,
+  protocol: Schema.Int.check(Schema.isGreaterThan(0)),
+  needsSetup: Schema.Boolean,
+}) {}
+
+export const ServerApi = HttpApiGroup.make('server').add(
+  HttpApiEndpoint.get('info', '/api/server/info', { success: ServerInfo })
+);
 
 export const AuthApi = HttpApiGroup.make('auth').add(
   HttpApiEndpoint.post('signUp', '/api/auth/sign-up', {
