@@ -1,8 +1,7 @@
-import { createHash } from 'node:crypto';
-
 import { BunHttpServer } from '@effect/platform-bun';
 import { expect, it } from '@effect/vitest';
 import { Array, Effect, Layer, Redacted } from 'effect';
+import { Digest } from 'effect/crypto';
 import { Headers } from 'effect/http';
 import { HttpApiMiddleware, HttpApiTest } from 'effect/http-api';
 import { Reactivity } from 'effect/reactivity';
@@ -189,23 +188,34 @@ it.effect(
 
 it.effect(
   'stores neither passwords nor session tokens',
-  Effect.fnUntraced(function* () {
-    const { token } = yield* setupAdmin;
-    const sql = yield* AuthDatabase;
+  Effect.fnUntraced(
+    function* () {
+      const { token } = yield* setupAdmin;
+      const sql = yield* AuthDatabase;
 
-    const [row] = yield* sql`
-      select
-        u."passwordHash",
-        s."tokenHash"
-      from
-        "user" as u
-        inner join "session" as s on s."userId" = u.id
-    `.values;
+      const [row] = yield* sql`
+        select
+          u."passwordHash",
+          s."tokenHash"
+        from
+          "user" as u
+          inner join "session" as s on s."userId" = u.id
+      `.values;
 
-    expect(Redacted.value(token)).toMatch(/^[\w-]{43}$/u);
-    expect(row?.[0]).toMatch(/^\$argon2id\$/u);
-    expect(row?.[1]).toBe(createHash('sha256').update(Redacted.value(token)).digest('hex'));
-  }, Effect.provide(testLayer))
+      expect(Redacted.value(token)).toMatch(/^[\w-]{43}$/u);
+      expect(row?.[0]).toMatch(/^\$argon2id\$/u);
+
+      const digest = yield* Digest.Digest;
+
+      const tokenHash = yield* digest.digestHex(
+        Digest.sha256,
+        new TextEncoder().encode(Redacted.value(token))
+      );
+
+      expect(row?.[1]).toBe(tokenHash);
+    },
+    Effect.provide([testLayer, Digest.layerWebCrypto])
+  )
 );
 
 it.effect(
