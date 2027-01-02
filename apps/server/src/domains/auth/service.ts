@@ -1,5 +1,5 @@
 import { BunCrypto } from '@effect/platform-bun';
-import { Context, DateTime, Effect, Layer, Option, Redacted } from 'effect';
+import { Array, Context, DateTime, Effect, Layer, Option, Redacted } from 'effect';
 import { Digest, Kdf, Password, SecureRandom } from 'effect/crypto';
 import { Base64Url } from 'effect/encoding';
 
@@ -15,6 +15,7 @@ import {
 import type {
   ChangePasswordInput,
   CreateUserInput,
+  Device,
   ResetPasswordInput,
   SignInInput,
   SignUpInput,
@@ -24,6 +25,26 @@ import { AuthDatabase } from '#src/domains/auth/database/index.ts';
 import { AuthRepository } from '#src/domains/auth/repository.ts';
 
 const PasswordLayer = Password.layer({ algorithm: Kdf.argon2id() });
+
+const expiryCutoff = DateTime.subtract({ days: 90 });
+
+const toPage = <Row extends { readonly id: unknown }>({
+  rows,
+  limit,
+}: {
+  readonly rows: ReadonlyArray<Row>;
+  readonly limit: number;
+}) => {
+  const items = Array.take(rows, limit);
+
+  return {
+    items,
+    nextCursor:
+      rows.length > limit
+        ? Option.map(Array.last(items), ({ id }): Row['id'] => id)
+        : Option.none<Row['id']>(),
+  };
+};
 
 export class AuthService extends Context.Service<AuthService>()(
   '@repo/server/domains/auth/service/AuthService',
@@ -58,7 +79,13 @@ export class AuthService extends Context.Service<AuthService>()(
         return yield* repository.createUser({ ...user, id, passwordHash });
       });
 
-      const createSession = Effect.fnUntraced(function* (user: typeof User.Type) {
+      const createSession = Effect.fnUntraced(function* ({
+        user,
+        deviceName,
+      }: {
+        readonly user: typeof User.Type;
+        readonly deviceName: typeof Device.Type.name;
+      }) {
         const id = yield* Effect.map(random.uuidV7(), (uuid) => Session.fields.id.make(uuid));
         const secret = yield* random.randomBytes(32);
         const token = Redacted.make(Base64Url.encode(secret));
@@ -69,7 +96,9 @@ export class AuthService extends Context.Service<AuthService>()(
           id,
           userId: user.id,
           tokenHash,
-          expiresAt: DateTime.add(now, { days: 90 }),
+          deviceName,
+          createdAt: now,
+          lastUsedAt: now,
         });
 
         return { token, user };
@@ -77,11 +106,14 @@ export class AuthService extends Context.Service<AuthService>()(
 
       return {
         hasAdmin: repository.hasAdmin,
-        listUsers: repository.listUsers,
+        listUsers: ({ cursor, limit }: Parameters<typeof repository.listUsers>[0]) =>
+          repository
+            .listUsers({ cursor, limit: limit + 1 })
+            .pipe(Effect.map((rows) => toPage({ rows, limit }))),
         createUser,
 
         signUp: Effect.fnUntraced(
-          function* ({ setupCode: enteredCode, ...input }: typeof SignUpInput.Type) {
+          function* ({ setupCode: enteredCode, deviceName, ...input }: typeof SignUpInput.Type) {
             if (Option.isNone(setupCode) || (yield* repository.hasAdmin)) {
               return yield* SignUpClosedError.make({});
             }
@@ -95,13 +127,17 @@ export class AuthService extends Context.Service<AuthService>()(
               role: User.fields.role.make('admin'),
             }).pipe(Effect.catchTags({ UsernameConflictError: Effect.die }));
 
-            return yield* createSession(admin);
+            return yield* createSession({ user: admin, deviceName });
           },
           sql.withTransaction,
           Effect.catchTags({ SqlError: Effect.die })
         ),
 
-        signIn: Effect.fnUntraced(function* ({ username, password }: typeof SignInInput.Type) {
+        signIn: Effect.fnUntraced(function* ({
+          username,
+          password,
+          deviceName,
+        }: typeof SignInInput.Type) {
           const account = yield* repository.getUserByUsername({ username });
 
           // Hashing for an unknown username takes as long as checking a wrong password.
@@ -121,7 +157,7 @@ export class AuthService extends Context.Service<AuthService>()(
               ({ passwordHash }) => passwordHash === account.value.passwordHash,
               () => InvalidCredentialsError.make({})
             ),
-            Effect.flatMap(({ user }) => createSession(user)),
+            Effect.flatMap(({ user }) => createSession({ user, deviceName })),
             sql.withTransaction,
             Effect.catchTags({
               NoSuchElementError: () => InvalidCredentialsError.make({}),
@@ -133,22 +169,46 @@ export class AuthService extends Context.Service<AuthService>()(
         authenticate: Effect.fnUntraced(function* (token: Redacted.Redacted) {
           const now = yield* DateTime.now;
           const tokenHash = yield* hashToken(token);
-          const session = yield* repository.getSession({ tokenHash, now });
+
+          const session = yield* repository.getSession({
+            tokenHash,
+            usedAfter: expiryCutoff(now),
+          });
 
           if (Option.isNone(session)) {
             return yield* UnauthorizedError.make({});
           }
 
-          const { sessionId: id, expiresAt, ...user } = session.value;
+          const { sessionId: id, lastUsedAt, ...user } = session.value;
 
-          if (DateTime.isLessThan(expiresAt, DateTime.add(now, { days: 89 }))) {
-            yield* repository.renewSession({ id, expiresAt: DateTime.add(now, { days: 90 }) });
+          if (DateTime.isLessThan(lastUsedAt, DateTime.subtract(now, { hours: 1 }))) {
+            yield* repository.touchSession({
+              id,
+              lastUsedAt: now,
+            });
           }
 
           return { id, user };
         }),
 
-        signOut: ({ id }: typeof Session.Type) => repository.deleteSession({ id }),
+        listDevices: Effect.fnUntraced(function* ({
+          userId,
+          cursor,
+          limit,
+        }: Omit<Parameters<typeof repository.listSessions>[0], 'usedAfter'>) {
+          const now = yield* DateTime.now;
+
+          const rows = yield* repository.listSessions({
+            userId,
+            usedAfter: expiryCutoff(now),
+            cursor,
+            limit: limit + 1,
+          });
+
+          return toPage({ rows, limit });
+        }),
+
+        revokeDevice: repository.deleteSession,
 
         changePassword: Effect.fnUntraced(
           function* ({

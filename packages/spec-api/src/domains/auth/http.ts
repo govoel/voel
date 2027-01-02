@@ -10,6 +10,7 @@ import {
 import {
   ChangePasswordInput,
   CreateUserInput,
+  Device,
   ForbiddenError,
   InvalidCredentialsError,
   InvalidSetupCodeError,
@@ -71,6 +72,19 @@ export const ServerApi = HttpApiGroup.make('server').add(
   HttpApiEndpoint.get('info', '/api/server/info', { success: ServerInfo })
 );
 
+const PageLimit = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 100 }));
+
+const devicesPage = {
+  query: Schema.Struct({
+    cursor: Schema.OptionFromOptionalKey(Device.fields.id),
+    limit: PageLimit,
+  }),
+  success: Schema.Struct({
+    items: Schema.Array(Device),
+    nextCursor: Schema.Option(Device.fields.id),
+  }),
+};
+
 export const AuthApi = HttpApiGroup.make('auth').add(
   HttpApiEndpoint.post('signUp', '/api/auth/sign-up', {
     payload: SignUpInput,
@@ -95,6 +109,13 @@ export const AuthApi = HttpApiGroup.make('auth').add(
     .middleware(AttemptLimitMiddleware)
     .middleware(AuthMiddleware),
 
+  HttpApiEndpoint.get('listDevices', '/api/auth/devices', devicesPage).middleware(AuthMiddleware),
+
+  HttpApiEndpoint.delete('revokeDevice', '/api/auth/devices/:id', {
+    params: Schema.Struct({ id: Device.fields.id }),
+    success: HttpApiSchema.NoContent,
+  }).middleware(AuthMiddleware),
+
   HttpApiEndpoint.get('getSession', '/api/auth/session', {
     success: Session,
   }).middleware(AuthMiddleware),
@@ -106,7 +127,16 @@ export const AuthApi = HttpApiGroup.make('auth').add(
 
 export const UsersApi = HttpApiGroup.make('users')
   .add(
-    HttpApiEndpoint.get('list', '/api/users', { success: Schema.Array(User) }),
+    HttpApiEndpoint.get('list', '/api/users', {
+      query: Schema.Struct({
+        cursor: Schema.OptionFromOptionalKey(User.fields.id),
+        limit: PageLimit,
+      }),
+      success: Schema.Struct({
+        items: Schema.Array(User),
+        nextCursor: Schema.Option(User.fields.id),
+      }),
+    }),
 
     HttpApiEndpoint.post('create', '/api/users', {
       payload: CreateUserInput,
@@ -136,6 +166,16 @@ export const UsersApi = HttpApiGroup.make('users')
       params: Schema.Struct({ id: User.fields.id }),
       success: HttpApiSchema.NoContent,
       error: LastAdminError.pipe(HttpApiSchema.status(409)),
+    }),
+
+    HttpApiEndpoint.get('listDevices', '/api/users/:id/devices', {
+      ...devicesPage,
+      params: Schema.Struct({ id: User.fields.id }),
+    }),
+
+    HttpApiEndpoint.delete('revokeDevice', '/api/users/:id/devices/:deviceId', {
+      params: Schema.Struct({ id: User.fields.id, deviceId: Device.fields.id }),
+      success: HttpApiSchema.NoContent,
     })
   )
   .middleware(AdminMiddleware)

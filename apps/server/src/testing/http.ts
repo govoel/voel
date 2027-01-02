@@ -4,7 +4,7 @@ import { HttpApiMiddleware } from 'effect/http-api';
 import { TestConsole } from 'effect/testing';
 
 import { AuthMiddleware } from '@repo/spec-api/domains/auth/http.ts';
-import { CreateUserInput } from '@repo/spec-api/domains/auth/schema.ts';
+import { CreateUserInput, Device } from '@repo/spec-api/domains/auth/schema.ts';
 
 import { AuthDatabase } from '#src/domains/auth/database/index.ts';
 import { AuthService } from '#src/domains/auth/service.ts';
@@ -31,7 +31,11 @@ export const makeAuthedClient = Effect.fnUntraced(function* (
     `.pipe(Effect.orDie)
   );
 
-  const { token } = yield* auth.signIn(user);
+  const { token } = yield* auth.signIn({
+    ...user,
+    deviceName: Device.fields.name.make('Test device'),
+  });
+
   const headers = Headers.fromInput({ authorization: `Bearer ${Redacted.value(token)}` });
 
   return {

@@ -19,7 +19,9 @@ export default Effect.gen(function* () {
       "id" text not null primary key,
       "userId" text not null references "user" ("id") on delete cascade,
       "tokenHash" text not null unique,
-      "expiresAt" integer not null
+      "deviceName" text not null,
+      "createdAt" integer not null,
+      "lastUsedAt" integer not null
     ) strict
   `;
 

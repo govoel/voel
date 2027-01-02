@@ -2,6 +2,7 @@ import { Context, Effect, Layer, Option, Schema } from 'effect';
 import { SqlSchema } from 'effect/sql';
 
 import {
+  Device,
   Session,
   User,
   UserNotFoundError,
@@ -14,7 +15,9 @@ class SessionRow extends Schema.Struct({
   id: Session.fields.id,
   userId: User.fields.id,
   tokenHash: Schema.NonEmptyString,
-  expiresAt: Schema.DateTimeUtcFromMillis,
+  deviceName: Device.fields.name,
+  createdAt: Device.fields.createdAt,
+  lastUsedAt: Device.fields.lastUsedAt,
 }) {}
 
 export class AuthRepository extends Context.Service<AuthRepository>()(
@@ -41,18 +44,29 @@ export class AuthRepository extends Context.Service<AuthRepository>()(
         }),
 
         listUsers: SqlSchema.findAll({
-          Request: Schema.Void,
+          Request: Schema.Struct({
+            cursor: Schema.Option(User.fields.id),
+            limit: Schema.Natural,
+          }),
           Result: User,
-          execute: () => sql`
+          execute: ({ cursor, limit }) => sql`
             select
               id,
               username,
               name,
               role
             from
-              "user"
+              "user" ${Option.match(cursor, {
+                onNone: () => sql.literal(''),
+                onSome: (id) => sql`
+                  where
+                    id > ${id}
+                `,
+              })}
             order by
               id
+            limit
+              ${limit}
           `,
         }),
 
@@ -147,17 +161,17 @@ export class AuthRepository extends Context.Service<AuthRepository>()(
         getSession: SqlSchema.findOneOption({
           Request: Schema.Struct({
             tokenHash: SessionRow.fields.tokenHash,
-            now: Schema.DateTimeUtcFromMillis,
+            usedAfter: SessionRow.fields.lastUsedAt,
           }),
           Result: Schema.Struct({
             ...User.fields,
             sessionId: SessionRow.fields.id,
-            expiresAt: SessionRow.fields.expiresAt,
+            lastUsedAt: SessionRow.fields.lastUsedAt,
           }),
-          execute: ({ tokenHash, now }) => sql`
+          execute: ({ tokenHash, usedAfter }) => sql`
             select
               s.id as "sessionId",
-              s."expiresAt",
+              s."lastUsedAt",
               u.id,
               u.username,
               u.name,
@@ -167,7 +181,38 @@ export class AuthRepository extends Context.Service<AuthRepository>()(
               inner join "user" as u on u.id = s."userId"
             where
               s."tokenHash" = ${tokenHash}
-              and s."expiresAt" > ${now}
+              and s."lastUsedAt" > ${usedAfter}
+          `,
+        }),
+
+        listSessions: SqlSchema.findAll({
+          Request: Schema.Struct({
+            userId: SessionRow.fields.userId,
+            usedAfter: SessionRow.fields.lastUsedAt,
+            cursor: Schema.Option(SessionRow.fields.id),
+            limit: Schema.Natural,
+          }),
+          Result: Device,
+          execute: ({ userId, usedAfter, cursor, limit }) => sql`
+            select
+              id,
+              "deviceName" as name,
+              "createdAt",
+              "lastUsedAt"
+            from
+              "session"
+            where
+              "userId" = ${userId}
+              and "lastUsedAt" > ${usedAfter} ${Option.match(cursor, {
+                onNone: () => sql.literal(''),
+                onSome: (id) => sql`
+                  and id < ${id}
+                `,
+              })}
+            order by
+              id desc
+            limit
+              ${limit}
           `,
         }),
 
@@ -179,26 +224,30 @@ export class AuthRepository extends Context.Service<AuthRepository>()(
           `,
         }),
 
-        renewSession: SqlSchema.void({
+        touchSession: SqlSchema.void({
           Request: Schema.Struct({
             id: SessionRow.fields.id,
-            expiresAt: SessionRow.fields.expiresAt,
+            lastUsedAt: SessionRow.fields.lastUsedAt,
           }),
-          execute: ({ id, expiresAt }) => sql`
+          execute: ({ id, lastUsedAt }) => sql`
             update "session"
             set
-              "expiresAt" = ${expiresAt}
+              "lastUsedAt" = ${lastUsedAt}
             where
               id = ${id}
           `,
         }),
 
         deleteSession: SqlSchema.void({
-          Request: Schema.Struct({ id: SessionRow.fields.id }),
-          execute: ({ id }) => sql`
+          Request: Schema.Struct({
+            id: SessionRow.fields.id,
+            userId: SessionRow.fields.userId,
+          }),
+          execute: ({ id, userId }) => sql`
             delete from "session"
             where
               id = ${id}
+              and "userId" = ${userId}
           `,
         }),
 
@@ -230,7 +279,8 @@ export class AuthRepository extends Context.Service<AuthRepository>()(
           Effect.map(({ exists }) => exists),
           Effect.orDie
         ),
-        listUsers: Effect.orDie(queries.listUsers()),
+        listUsers: (request: Parameters<typeof queries.listUsers>[0]) =>
+          queries.listUsers(request).pipe(Effect.orDie),
         getUserByUsername: (request: Parameters<typeof queries.getUserByUsername>[0]) =>
           queries
             .getUserByUsername(request)
@@ -279,10 +329,12 @@ export class AuthRepository extends Context.Service<AuthRepository>()(
           queries.deleteUser(request).pipe(Effect.orDie),
         getSession: (request: Parameters<typeof queries.getSession>[0]) =>
           queries.getSession(request).pipe(Effect.orDie),
+        listSessions: (request: Parameters<typeof queries.listSessions>[0]) =>
+          queries.listSessions(request).pipe(Effect.orDie),
         createSession: (request: Parameters<typeof queries.createSession>[0]) =>
           queries.createSession(request).pipe(Effect.orDie),
-        renewSession: (request: Parameters<typeof queries.renewSession>[0]) =>
-          queries.renewSession(request).pipe(Effect.orDie),
+        touchSession: (request: Parameters<typeof queries.touchSession>[0]) =>
+          queries.touchSession(request).pipe(Effect.orDie),
         deleteSession: (request: Parameters<typeof queries.deleteSession>[0]) =>
           queries.deleteSession(request).pipe(Effect.orDie),
         deleteSessions: (request: Parameters<typeof queries.deleteSessions>[0]) =>

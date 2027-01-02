@@ -24,6 +24,15 @@ export class Session extends Schema.Struct({
   user: User,
 }) {}
 
+export class Device extends Schema.Struct({
+  id: Session.fields.id,
+  name: Schema.NonEmptyString.check(Schema.isMaxLength(64)).pipe(
+    Schema.brand('@repo/spec-api/domains/auth/schema/Device/name')
+  ),
+  createdAt: Schema.DateTimeUtcFromMillis,
+  lastUsedAt: Schema.DateTimeUtcFromMillis,
+}) {}
+
 const NewPassword = Schema.RedactedFromValue(
   Schema.String.check(
     Schema.isMinLength(8, { message: 'Use at least 8 characters' }),
@@ -36,11 +45,13 @@ export class SignUpInput extends Schema.Struct({
   username: User.fields.username,
   name: User.fields.name,
   password: NewPassword,
+  deviceName: Device.fields.name,
 }) {}
 
 export class SignInInput extends Schema.Struct({
   username: Schema.String,
   password: Schema.RedactedFromValue(Schema.String),
+  deviceName: Device.fields.name,
 }) {}
 
 export class ChangePasswordInput extends Schema.Struct({

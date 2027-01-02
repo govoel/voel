@@ -102,9 +102,17 @@ const SessionHandlersLayerNoDeps = HttpApiBuilder.group(
       .handle('signUp', ({ payload }) => auth.signUp(payload))
       .handle('signIn', ({ payload }) => auth.signIn(payload))
       .handle('getSession', () => CurrentSession)
-      .handle('signOut', () => CurrentSession.use(auth.signOut))
+      .handle('signOut', () =>
+        CurrentSession.use(({ id, user }) => auth.revokeDevice({ id, userId: user.id }))
+      )
       .handle('changePassword', ({ payload }) =>
         CurrentSession.use((session) => auth.changePassword({ ...payload, session }))
+      )
+      .handle('listDevices', ({ query }) =>
+        CurrentSession.use(({ user }) => auth.listDevices({ ...query, userId: user.id }))
+      )
+      .handle('revokeDevice', ({ params }) =>
+        CurrentSession.use(({ user }) => auth.revokeDevice({ ...params, userId: user.id }))
       );
   })
 );
@@ -116,13 +124,19 @@ const UserHandlersLayerNoDeps = HttpApiBuilder.group(
     const auth = yield* AuthService;
 
     return handlers
-      .handle('list', () => auth.listUsers)
+      .handle('list', ({ query }) => auth.listUsers(query))
       .handle('create', ({ payload }) => auth.createUser(payload))
       .handle('update', ({ params, payload }) => auth.updateUser({ ...params, ...payload }))
       .handle('resetPassword', ({ params, payload }) =>
         auth.resetPassword({ ...params, ...payload })
       )
-      .handle('delete', ({ params }) => auth.deleteUser(params));
+      .handle('delete', ({ params }) => auth.deleteUser(params))
+      .handle('listDevices', ({ params, query }) =>
+        auth.listDevices({ ...query, userId: params.id })
+      )
+      .handle('revokeDevice', ({ params }) =>
+        auth.revokeDevice({ id: params.deviceId, userId: params.id })
+      );
   })
 );
 

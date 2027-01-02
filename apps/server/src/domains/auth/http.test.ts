@@ -1,6 +1,6 @@
 import { BunHttpServer } from '@effect/platform-bun';
 import { expect, it } from '@effect/vitest';
-import { Array, Duration, Effect, Fiber, Layer, Option, Redacted } from 'effect';
+import { Array, DateTime, Duration, Effect, Fiber, Layer, Option, Redacted } from 'effect';
 import { Digest } from 'effect/crypto';
 import { Headers, HttpRouter, HttpServerRequest } from 'effect/http';
 import {
@@ -17,7 +17,7 @@ import { Assert, TestClock } from 'effect/testing';
 
 import { Api } from '@repo/spec-api';
 import { AttemptLimitMiddleware, AuthMiddleware } from '@repo/spec-api/domains/auth/http.ts';
-import { User } from '@repo/spec-api/domains/auth/schema.ts';
+import { Device, User } from '@repo/spec-api/domains/auth/schema.ts';
 
 import { ApiConfig } from '#src/config.ts';
 import { AuthDatabase } from '#src/domains/auth/database/index.ts';
@@ -59,6 +59,7 @@ const adminInput = {
   username: User.fields.username.make('admin'),
   name: User.fields.name.make('Admin'),
   password: Redacted.make('admin-password'),
+  deviceName: Device.fields.name.make('Admin phone'),
 };
 
 const readerInput = {
@@ -66,7 +67,10 @@ const readerInput = {
   name: User.fields.name.make('Reader'),
   role: User.fields.role.make('under18'),
   password: Redacted.make('reader-password'),
+  deviceName: Device.fields.name.make('Reader phone'),
 };
+
+const firstPage = { cursor: Option.none(), limit: 10 };
 
 const setupAdmin = Effect.gen(function* () {
   const guest = yield* makeClient();
@@ -184,14 +188,14 @@ it.effect(
     const { guest, user } = yield* setupAdmin;
 
     const signedIn = yield* guest.auth.signIn({
-      payload: { username: 'ADMIN', password: adminInput.password },
+      payload: { ...adminInput, username: 'ADMIN' },
     });
 
     expect(signedIn.user).toEqual(user);
 
     for (const username of ['admin', 'nobody']) {
       const failure = yield* guest.auth
-        .signIn({ payload: { username, password: Redacted.make('wrong-password') } })
+        .signIn({ payload: { ...adminInput, username, password: Redacted.make('wrong-password') } })
         .pipe(Effect.flip);
 
       Assert.hasTag(failure, 'InvalidCredentialsError');
@@ -277,14 +281,14 @@ it.effect(
 );
 
 it.effect(
-  'doesn’t extend a session again within a day',
+  'doesn’t extend a session again within an hour',
   Effect.fnUntraced(function* () {
     const { admin } = yield* setupAdmin;
 
-    yield* TestClock.adjust('23 hours');
+    yield* TestClock.adjust('30 minutes');
     yield* admin.auth.getSession();
 
-    yield* TestClock.adjust('2137 hours');
+    yield* TestClock.adjust('129570 minutes');
     const expired = yield* admin.auth.getSession().pipe(Effect.flip);
     Assert.hasTag(expired, 'UnauthorizedError');
   }, Effect.provide(testLayer))
@@ -300,7 +304,7 @@ it.effect(
 
     const forbidden = yield* Effect.all(
       [
-        Effect.flip(readerClient.users.list()),
+        Effect.flip(readerClient.users.list({ query: firstPage })),
         Effect.flip(readerClient.users.create({ payload: readerInput })),
         Effect.flip(
           readerClient.users.update({
@@ -325,8 +329,8 @@ it.effect(
     const updated = yield* admin.users.update({ params: reader, payload: promoted });
     expect(updated).toEqual({ ...promoted, id: reader.id });
 
-    const users = yield* readerClient.users.list();
-    expect(users).toEqual([user, updated]);
+    const users = yield* readerClient.users.list({ query: firstPage });
+    expect(users.items).toEqual([user, updated]);
   }, Effect.provide(testLayer))
 );
 
@@ -353,8 +357,8 @@ it.effect(
     const missing = yield* admin.users.update({ params: { id }, payload: user }).pipe(Effect.flip);
     Assert.hasTag(missing, 'UserNotFoundError');
 
-    const users = yield* admin.users.list();
-    expect(Array.map(users, (saved) => saved.username)).toEqual(['admin', 'reader']);
+    const users = yield* admin.users.list({ query: firstPage });
+    expect(Array.map(users.items, (saved) => saved.username)).toEqual(['admin', 'reader']);
   }, Effect.provide(testLayer))
 );
 
@@ -495,8 +499,8 @@ it.effect(
 
     const lastAdmin = yield* admin.users.delete({ params: user }).pipe(Effect.flip);
     Assert.hasTag(lastAdmin, 'LastAdminError');
-    const users = yield* admin.users.list();
-    expect(users).toEqual([user]);
+    const users = yield* admin.users.list({ query: firstPage });
+    expect(users.items).toEqual([user]);
 
     const sql = yield* AuthDatabase;
 
@@ -542,6 +546,125 @@ it.effect(
 
     yield* TestClock.adjust('1 minute');
     yield* guest.auth.signIn({ payload: adminInput });
+  }, Effect.provide(testLayer))
+);
+
+it.effect(
+  'lists and revokes your own devices, newest first',
+  Effect.fnUntraced(function* () {
+    const { admin, guest, user } = yield* setupAdmin;
+    const reader = yield* admin.users.create({ payload: readerInput });
+    const { token } = yield* guest.auth.signIn({ payload: readerInput });
+    const phone = yield* makeClient(`Bearer ${Redacted.value(token)}`);
+    yield* TestClock.adjust('2 hours');
+
+    const { token: tabletToken } = yield* guest.auth.signIn({
+      payload: { ...readerInput, deviceName: Device.fields.name.make('Reader tablet') },
+    });
+
+    const tablet = yield* makeClient(`Bearer ${Redacted.value(tabletToken)}`);
+
+    const first = yield* tablet.auth.listDevices({ query: { ...firstPage, limit: 1 } });
+    expect(Array.map(first.items, ({ name }) => name)).toEqual(['Reader tablet']);
+
+    const last = yield* tablet.auth.listDevices({
+      query: { cursor: first.nextCursor, limit: 1 },
+    });
+
+    Assert.isNone(last.nextCursor);
+    const session = yield* phone.auth.getSession();
+    const all = yield* phone.auth.listDevices({ query: firstPage });
+
+    expect(
+      Array.map(last.items, ({ id, name, createdAt, lastUsedAt }) => ({
+        id,
+        name,
+        usedFor: DateTime.distance(createdAt, lastUsedAt),
+      }))
+    ).toEqual([{ id: session.id, name: 'Reader phone', usedFor: Duration.zero }]);
+
+    expect(
+      Array.map(all.items, ({ name, createdAt, lastUsedAt }) => ({
+        name,
+        usedFor: DateTime.distance(createdAt, lastUsedAt),
+      }))
+    ).toEqual([
+      { name: 'Reader tablet', usedFor: Duration.zero },
+      { name: 'Reader phone', usedFor: Duration.hours(2) },
+    ]);
+
+    const own = yield* admin.auth.getSession();
+    yield* tablet.auth.revokeDevice({ params: own });
+    yield* admin.auth.getSession();
+
+    yield* tablet.auth.revokeDevice({ params: session });
+    const revoked = yield* phone.auth.getSession().pipe(Effect.flip);
+    Assert.hasTag(revoked, 'UnauthorizedError');
+
+    const forbidden = yield* Effect.all(
+      [
+        Effect.flip(tablet.users.listDevices({ params: user, query: firstPage })),
+        Effect.flip(tablet.users.revokeDevice({ params: { id: reader.id, deviceId: session.id } })),
+      ],
+      { concurrency: 1 }
+    );
+
+    for (const failure of forbidden) {
+      Assert.hasTag(failure, 'ForbiddenError');
+    }
+  }, Effect.provide(testLayer))
+);
+
+it.effect(
+  'lets admins list and revoke any user’s devices',
+  Effect.fnUntraced(function* () {
+    const { admin, guest } = yield* setupAdmin;
+    const reader = yield* admin.users.create({ payload: readerInput });
+    const { token } = yield* guest.auth.signIn({ payload: readerInput });
+    const readerClient = yield* makeClient(`Bearer ${Redacted.value(token)}`);
+
+    const { items } = yield* admin.users.listDevices({ params: reader, query: firstPage });
+    expect(Array.map(items, ({ name }) => name)).toEqual(['Reader phone']);
+
+    yield* Effect.forEach(
+      items,
+      ({ id }) => admin.users.revokeDevice({ params: { id: reader.id, deviceId: id } }),
+      { concurrency: 1 }
+    );
+
+    const revoked = yield* readerClient.auth.getSession().pipe(Effect.flip);
+    Assert.hasTag(revoked, 'UnauthorizedError');
+    const remaining = yield* admin.users.listDevices({ params: reader, query: firstPage });
+    expect(remaining.items).toEqual([]);
+  }, Effect.provide(testLayer))
+);
+
+it.effect(
+  'leaves expired devices out of the list',
+  Effect.fnUntraced(function* () {
+    const { admin, guest } = yield* setupAdmin;
+    yield* guest.auth.signIn({ payload: adminInput });
+    yield* TestClock.adjust('89 days');
+    yield* admin.auth.getSession();
+    yield* TestClock.adjust('1 day');
+
+    const { items } = yield* admin.auth.listDevices({ query: firstPage });
+    const session = yield* admin.auth.getSession();
+    expect(Array.map(items, ({ id }) => id)).toEqual([session.id]);
+  }, Effect.provide(testLayer))
+);
+
+it.effect(
+  'pages through users',
+  Effect.fnUntraced(function* () {
+    const { admin, user } = yield* setupAdmin;
+    const reader = yield* admin.users.create({ payload: readerInput });
+    const first = yield* admin.users.list({ query: { ...firstPage, limit: 1 } });
+    expect(first.items).toEqual([user]);
+
+    const last = yield* admin.users.list({ query: { cursor: first.nextCursor, limit: 1 } });
+    expect(last.items).toEqual([reader]);
+    Assert.isNone(last.nextCursor);
   }, Effect.provide(testLayer))
 );
 
