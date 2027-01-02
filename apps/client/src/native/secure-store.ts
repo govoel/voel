@@ -1,4 +1,4 @@
-import { Context, Effect, Layer, Option, Schema } from 'effect';
+import { Context, Effect, Layer, Option, Redacted, Schema, flow } from 'effect';
 
 import { expoModules } from '#src/native/expo-modules.ts';
 
@@ -39,10 +39,10 @@ export class SecureStore extends Context.Service<SecureStore>()(
           Effect.tryPromise({
             try: async () => native.getValueWithKeyAsync(key, options),
             catch: (cause) => SecureStoreError.make({ cause, operation: 'get' }),
-          }).pipe(Effect.map(Option.fromNullOr)),
-        set: ({ key, value }: { readonly key: string; readonly value: string }) =>
+          }).pipe(Effect.map(flow(Option.fromNullOr, Option.map(Redacted.make)))),
+        set: ({ key, value }: { readonly key: string; readonly value: Redacted.Redacted }) =>
           Effect.tryPromise({
-            try: async () => native.setValueWithKeyAsync(value, key, options),
+            try: async () => native.setValueWithKeyAsync(Redacted.value(value), key, options),
             catch: (cause) => SecureStoreError.make({ cause, operation: 'set' }),
           }).pipe(Effect.asVoid),
         remove: (key: string) =>

@@ -1,5 +1,5 @@
 import { Context, Schema } from 'effect';
-import type { Effect } from 'effect';
+import type { Effect, Redacted } from 'effect';
 import type { SqlClient, SqlError } from 'effect/sql';
 
 export class TursoSyncError extends Schema.TaggedError<
@@ -21,7 +21,7 @@ export class TursoSyncClient extends Context.Service<
 export interface TursoSyncClientOptions<R = never> {
   readonly path: string;
   readonly url?: string | (() => string | null);
-  readonly authToken?: Effect.Effect<string, never, R>;
+  readonly authToken?: Effect.Effect<Redacted.Redacted, never, R>;
   readonly longPollTimeoutMs?: number;
   readonly bootstrapIfEmpty?: boolean;
   readonly fetch?: typeof globalThis.fetch;
