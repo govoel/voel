@@ -1,7 +1,7 @@
 import { Layer, Schema } from 'effect';
 import { Migrator } from 'effect/sql';
 
-import authTablesMigration from '@repo/auth-api/migrations/000001-auth-tables.ts';
+import authTablesMigration from '#src/domains/auth/database/migrations/000001-auth-tables.ts';
 
 class DatabaseMigrationError extends Schema.TaggedError<
   DatabaseMigrationError,

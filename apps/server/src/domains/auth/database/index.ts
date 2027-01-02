@@ -1,4 +1,3 @@
-import { Database as TursoCompatDatabase } from '@govoel/turso-database/compat';
 import { Context, Effect, Layer, Schema } from 'effect';
 import { Reactivity } from 'effect/reactivity';
 import { SqlClient } from 'effect/sql';
@@ -27,57 +26,30 @@ export class AuthDatabase extends Context.Service<AuthDatabase>()(
         });
       }
 
-      const database = yield* Effect.acquireRelease(
-        Effect.try({
-          try: () => new TursoCompatDatabase(filename, { timeout: 5000 }),
-          catch: (cause) => DatabaseInitializationError.make({ cause, database: 'auth' }),
-        }),
-        (db) =>
-          Effect.sync(() => {
-            db.close();
-          })
-      );
-
-      yield* Effect.try({
-        try: () => {
-          database.exec('PRAGMA foreign_keys = ON');
-        },
-        catch: (cause) => DatabaseInitializationError.make({ cause, database: 'auth' }),
-      });
-
-      // Better Auth mistakes any object with a `db` property for its `{ db: Kysely }` form,
-      // and detects SQLite by the presence of `aggregate`.
-      return {
-        aggregate: database.aggregate.bind(database),
-        prepare: database.prepare.bind(database),
-        close: database.close.bind(database),
-      };
-    }),
-  }
-) {
-  public static readonly layerNoDeps = AuthMigrations.layer.pipe(
-    Layer.provideMerge(
-      ApiConfig.pipe(
-        Effect.service,
-        Effect.flatMap((config) => this.make({ filename: config.db.authFilename })),
-        Layer.effect(this)
-      )
-    ),
-    Layer.provide(
-      ApiConfig.pipe(
-        Effect.service,
-        Effect.flatMap((config) => TursoClient.make({ filename: config.db.authFilename })),
+      return yield* TursoClient.make({
+        filename,
+        onConnect: ({ exec }) => exec('PRAGMA foreign_keys = ON'),
+      }).pipe(
         Effect.catchTags({
           SqlError: (cause) => DatabaseInitializationError.make({ cause, database: 'auth' }),
           TursoConfigError: (cause) =>
             DatabaseInitializationError.make({ cause, database: 'auth' }),
-        }),
-        Layer.effect(SqlClient.SqlClient)
+        })
+      );
+    }),
+  }
+) {
+  public static readonly layerNoDeps = AuthMigrations.layer.pipe(
+    Layer.provide(Layer.effect(SqlClient.SqlClient, this)),
+    Layer.provideMerge(
+      Effect.service(ApiConfig).pipe(
+        Effect.flatMap((config) => this.make({ filename: config.db.authFilename })),
+        Layer.effect(this)
       )
     )
   );
 
   public static readonly layer = AuthDatabase.layerNoDeps.pipe(
-    Layer.provide([Reactivity.layer, ApiConfig.layer])
+    Layer.provide([ApiConfig.layer, Reactivity.layer])
   );
 }

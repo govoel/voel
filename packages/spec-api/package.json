@@ -15,7 +15,6 @@
   },
   "dependencies": {
     "@govoel/plugins": "workspace:*",
-    "@repo/auth-api": "workspace:*",
     "effect": "4.2.3"
   },
   "devDependencies": {

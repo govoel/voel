@@ -1,28 +1,27 @@
 import { BunHttpServer } from '@effect/platform-bun';
 import { expect, it } from '@effect/vitest';
-import { Effect, FileSystem, Layer, Redacted } from 'effect';
+import { Effect, FileSystem, Layer } from 'effect';
 import { HttpBody, HttpClient, HttpRouter, HttpServer } from 'effect/http';
 import { Reactivity } from 'effect/reactivity';
 
-import { AuthClient, createAuthClient } from '@repo/auth-api/client.ts';
 import { TursoSyncClient } from '@repo/effect-turso-sync-bun';
 
 import { ApiConfig } from '#src/config.ts';
 import { AuthDatabase } from '#src/domains/auth/database/index.ts';
-import {
-  AuthLayerNoDeps,
-  AuthMiddlewareLayerNoDeps,
-  AuthRouterLayerNoDeps,
-} from '#src/domains/auth/http.ts';
+import { AuthMiddlewareLayerNoDeps } from '#src/domains/auth/http.ts';
+import { AuthRepository } from '#src/domains/auth/repository.ts';
+import { AuthService } from '#src/domains/auth/service.ts';
 import { LibraryDatabase } from '#src/domains/library/database/index.ts';
 import { LibrarySyncRoutesLayerNoDeps } from '#src/domains/library/database/sync.ts';
+import { TestCryptoLayer, makeAuthedClient } from '#src/testing/http.ts';
 
-const TestServerLayer = HttpRouter.serve(
-  Layer.mergeAll(AuthRouterLayerNoDeps, LibrarySyncRoutesLayerNoDeps),
-  { disableLogger: true, disableListenLog: true }
-).pipe(
+const TestServerLayer = HttpRouter.serve(LibrarySyncRoutesLayerNoDeps, {
+  disableLogger: true,
+  disableListenLog: true,
+}).pipe(
   Layer.provide(AuthMiddlewareLayerNoDeps),
-  Layer.provide(AuthLayerNoDeps),
+  Layer.provideMerge(AuthService.layerNoDeps),
+  Layer.provide([AuthRepository.layerNoDeps, TestCryptoLayer]),
   Layer.provideMerge(Layer.mergeAll(AuthDatabase.layerNoDeps, LibraryDatabase.layerNoDeps)),
   Layer.provide(ApiConfig.layerTest()),
   Layer.provideMerge(Reactivity.layer),
@@ -53,18 +52,11 @@ it.effect(
       const invalidBody = yield* invalid.json;
       expect(invalidBody).toEqual({ _tag: 'UnauthorizedError' });
 
-      const auth = yield* AuthClient.make({
-        createClient: () => createAuthClient({ baseURL, plugins: [] }),
-      });
-
-      const { token } = yield* auth.signUp.email({
-        name: 'Sync User',
+      const { headers, token } = yield* makeAuthedClient({
         username: 'syncuser',
-        email: 'sync@example.com',
-        password: 'password',
+        role: 'under18',
       });
 
-      const headers = { authorization: `Bearer ${token}` };
       yield* source`
         insert into
           library (
@@ -85,7 +77,7 @@ it.effect(
       const replica = yield* TursoSyncClient.make({
         path: `${directory}/replica.db`,
         url: `${baseURL}/api/sync/library`,
-        authToken: Effect.succeed(Redacted.make(token)),
+        authToken: Effect.succeed(token),
         longPollTimeoutMs: 10,
       });
 
@@ -257,6 +249,6 @@ it.effect(
 
       expect(rows9).toEqual([{ location: '/shared-book' }]);
     },
-    (effect) => effect.pipe(Effect.provide(TestServerLayer))
+    (effect) => effect.pipe(Effect.scoped, Effect.provide(TestServerLayer))
   )
 );

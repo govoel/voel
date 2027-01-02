@@ -1,0 +1,163 @@
+import { Array, Context, Effect, Layer, Schema, flow } from 'effect';
+import { SqlSchema } from 'effect/sql';
+
+import { Device, User, UsernameConflictError } from '@repo/spec-api/domains/auth/schema.ts';
+
+import { AuthDatabase } from '#src/domains/auth/database/index.ts';
+
+export class UserRow extends Schema.Struct({
+  ...User.fields,
+  passwordHash: Schema.RedactedFromValue(Schema.NonEmptyString),
+}) {}
+
+class SessionRow extends Schema.Struct({
+  id: Device.fields.id,
+  userId: User.fields.id,
+  tokenHash: Schema.NonEmptyString,
+  deviceName: Device.fields.name,
+  createdAt: Device.fields.createdAt,
+  lastUsedAt: Device.fields.lastUsedAt,
+}) {}
+
+export class AuthRepository extends Context.Service<AuthRepository>()(
+  '@repo/server/domains/auth/repository/AuthRepository',
+  {
+    make: Effect.gen(function* () {
+      const sql = yield* AuthDatabase;
+
+      const userSelection = sql`
+        id,
+        username,
+        name,
+        role
+      `;
+
+      return {
+        hasAdmin: sql`
+          select
+            1
+          from
+            "user"
+          where
+            role = 'admin'
+          limit
+            1
+        `.pipe(Effect.map(Array.isReadonlyArrayNonEmpty), Effect.orDie),
+
+        getUserByUsername: flow(
+          SqlSchema.findOneOption({
+            Request: Schema.String,
+            Result: UserRow,
+            execute: (username) => sql`
+              select
+                ${userSelection},
+                "passwordHash"
+              from
+                "user"
+              where
+                username = ${username}
+            `,
+          }),
+          Effect.orDie
+        ),
+
+        createUser: flow(
+          SqlSchema.findOne({
+            Request: UserRow,
+            Result: User,
+            execute: (user) => sql`
+              insert into
+                "user" ${sql.insert(user)}
+              returning
+                ${userSelection}
+            `,
+          }),
+          Effect.catchReason('SqlError', 'UniqueViolation', () => UsernameConflictError.make({})),
+          Effect.catchTags({
+            NoSuchElementError: Effect.die,
+            SchemaError: Effect.die,
+            SqlError: Effect.die,
+          })
+        ),
+
+        getSession: flow(
+          SqlSchema.findOneOption({
+            Request: Schema.Struct({
+              tokenHash: SessionRow.fields.tokenHash,
+              usedAfter: SessionRow.fields.lastUsedAt,
+            }),
+            Result: Schema.Struct({
+              ...User.fields,
+              sessionId: SessionRow.fields.id,
+              lastUsedAt: SessionRow.fields.lastUsedAt,
+            }),
+            execute: ({ tokenHash, usedAfter }) => sql`
+              select
+                s.id as "sessionId",
+                s."lastUsedAt",
+                u.id,
+                u.username,
+                u.name,
+                u.role
+              from
+                "session" as s
+                inner join "user" as u on u.id = s."userId"
+              where
+                s."tokenHash" = ${tokenHash}
+                and s."lastUsedAt" > ${usedAfter}
+            `,
+          }),
+          Effect.orDie
+        ),
+
+        createSession: flow(
+          SqlSchema.void({
+            Request: SessionRow,
+            execute: (session) => sql`
+              insert into
+                "session" ${sql.insert(session)}
+            `,
+          }),
+          Effect.orDie
+        ),
+
+        touchSession: flow(
+          SqlSchema.void({
+            Request: Schema.Struct({
+              id: SessionRow.fields.id,
+              lastUsedAt: SessionRow.fields.lastUsedAt,
+            }),
+            execute: ({ id, lastUsedAt }) => sql`
+              update "session"
+              set
+                "lastUsedAt" = ${lastUsedAt}
+              where
+                id = ${id}
+            `,
+          }),
+          Effect.orDie
+        ),
+
+        deleteSession: flow(
+          SqlSchema.void({
+            Request: Schema.Struct({
+              id: SessionRow.fields.id,
+              userId: SessionRow.fields.userId,
+            }),
+            execute: ({ id, userId }) => sql`
+              delete from "session"
+              where
+                id = ${id}
+                and "userId" = ${userId}
+            `,
+          }),
+          Effect.orDie
+        ),
+      };
+    }),
+  }
+) {
+  public static readonly layerNoDeps = Layer.effect(this, this.make);
+
+  public static readonly layer = this.layerNoDeps.pipe(Layer.provide(AuthDatabase.layer));
+}
