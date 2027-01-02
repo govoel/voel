@@ -54,6 +54,13 @@ export class SignInInput extends Schema.Struct({
   deviceName: Device.fields.name,
 }) {}
 
+export class ChangePasswordInput extends Schema.Struct({
+  currentPassword: Schema.RedactedFromValue(Schema.String),
+  newPassword: NewPassword,
+}) {}
+
+export class ResetPasswordInput extends Schema.Struct({ password: NewPassword }) {}
+
 export class SignedIn extends Schema.Struct({
   token: Schema.RedactedFromValue(Schema.NonEmptyString),
   user: User,

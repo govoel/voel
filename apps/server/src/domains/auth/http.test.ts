@@ -1,6 +1,7 @@
 import { BunHttpServer } from '@effect/platform-bun';
 import { expect, it } from '@effect/vitest';
-import { Effect, Layer, Option, Redacted } from 'effect';
+import { Effect, Fiber, Latch, Layer, Option, Redacted } from 'effect';
+import { Password } from 'effect/crypto';
 import { HttpApiMiddleware, HttpApiTest } from 'effect/http-api';
 import { Reactivity } from 'effect/reactivity';
 import { Assert, TestClock } from 'effect/testing';
@@ -20,14 +21,16 @@ import { AuthRepository } from '#src/domains/auth/repository.ts';
 import { AuthService } from '#src/domains/auth/service.ts';
 import { TestCryptoLayer, setupCode } from '#src/testing/http.ts';
 
-const serverLayer = AuthHandlersLayerNoDeps.pipe(
+const handlersLayer = AuthHandlersLayerNoDeps.pipe(
   Layer.provideMerge([AuthMiddlewareLayerNoDeps, AdminMiddlewareLayer]),
   Layer.provideMerge(AuthService.layerNoDeps),
-  Layer.provide([AuthRepository.layerNoDeps, TestCryptoLayer]),
+  Layer.provide(AuthRepository.layerNoDeps),
   Layer.provideMerge(AuthDatabase.layerNoDeps),
   Layer.provide(Reactivity.layer),
   Layer.provideMerge(BunHttpServer.layerHttpServices)
 );
+
+const serverLayer = handlersLayer.pipe(Layer.provide(TestCryptoLayer));
 
 const testLayer = serverLayer.pipe(Layer.provide(ApiConfig.layerTest()));
 
@@ -198,6 +201,83 @@ it.effect(
     Assert.hasTag(signedOut, 'UnauthorizedError');
     const { user } = yield* tablet.auth.getSession();
     expect(user).toEqual(reader);
+  }, Effect.provide(testLayer))
+);
+
+it.effect(
+  'changes a password and signs out the user’s other devices',
+  Effect.fnUntraced(function* () {
+    const { admin, guest } = yield* setupAdmin;
+    const { token } = yield* guest.auth.signIn({ payload: adminInput });
+    const otherDevice = yield* makeClient(token);
+    const newPassword = Redacted.make('changed-password');
+
+    const wrong = yield* admin.auth
+      .changePassword({ payload: { currentPassword: newPassword, newPassword } })
+      .pipe(Effect.flip);
+
+    Assert.hasTag(wrong, 'InvalidCredentialsError');
+
+    yield* admin.auth.changePassword({
+      payload: { currentPassword: adminInput.password, newPassword },
+    });
+
+    yield* admin.auth.getSession();
+    const signedOut = yield* otherDevice.auth.getSession().pipe(Effect.flip);
+    Assert.hasTag(signedOut, 'UnauthorizedError');
+    const oldPassword = yield* guest.auth.signIn({ payload: adminInput }).pipe(Effect.flip);
+    Assert.hasTag(oldPassword, 'InvalidCredentialsError');
+    yield* guest.auth.signIn({ payload: { ...adminInput, password: newPassword } });
+  }, Effect.provide(testLayer))
+);
+
+it.effect(
+  'rejects a sign-in that was being checked when the password was reset',
+  Effect.fnUntraced(function* () {
+    const checked = yield* Latch.make();
+    const resume = yield* Latch.make();
+
+    const pausedLayer = handlersLayer.pipe(
+      Layer.updateService(Password.Password, (passwords) => ({
+        ...passwords,
+        verify: (...args) =>
+          passwords.verify(...args).pipe(Effect.tap(checked.open), Effect.tap(resume.await)),
+      })),
+      Layer.provide([TestCryptoLayer, ApiConfig.layerTest()])
+    );
+
+    yield* Effect.gen(function* () {
+      const { admin, guest, user } = yield* setupAdmin;
+
+      const signIn = yield* guest.auth
+        .signIn({ payload: adminInput })
+        .pipe(Effect.flip, Effect.forkChild);
+
+      yield* checked.await;
+
+      yield* admin.users.resetPassword({
+        params: user,
+        payload: { password: Redacted.make('reset-password') },
+      });
+
+      yield* resume.open;
+      const failure = yield* Fiber.join(signIn);
+      Assert.hasTag(failure, 'InvalidCredentialsError');
+    }).pipe(Effect.provide(pausedLayer));
+  })
+);
+
+it.effect(
+  'lets admins reset a password, which signs that user out',
+  Effect.fnUntraced(function* () {
+    const { admin, guest, reader, readerClient } = yield* setupReader;
+    const payload = { password: Redacted.make('reset-password') };
+
+    yield* admin.users.resetPassword({ params: reader, payload });
+    const signedOut = yield* readerClient.auth.getSession().pipe(Effect.flip);
+    Assert.hasTag(signedOut, 'UnauthorizedError');
+    yield* guest.auth.signIn({ payload: { ...readerInput, ...payload } });
+    yield* admin.auth.getSession();
   }, Effect.provide(testLayer))
 );
 

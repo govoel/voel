@@ -8,11 +8,13 @@ import {
 } from 'effect/http-api';
 
 import {
+  ChangePasswordInput,
   CreateUserInput,
   ForbiddenError,
   InvalidCredentialsError,
   InvalidSetupCodeError,
   LastAdminError,
+  ResetPasswordInput,
   Session,
   SignInInput,
   SignUpInput,
@@ -77,6 +79,12 @@ export const AuthApi = HttpApiGroup.make('auth').add(
     error: InvalidCredentialsError.pipe(HttpApiSchema.status(401)),
   }),
 
+  HttpApiEndpoint.put('changePassword', '/api/auth/password', {
+    payload: ChangePasswordInput,
+    success: HttpApiSchema.NoContent,
+    error: InvalidCredentialsError.pipe(HttpApiSchema.status(403)),
+  }).middleware(AuthMiddleware),
+
   HttpApiEndpoint.get('getSession', '/api/auth/session', {
     success: Session,
   }).middleware(AuthMiddleware),
@@ -114,6 +122,13 @@ export const UsersApi = HttpApiGroup.make('users')
         UsernameConflictError.pipe(HttpApiSchema.status(409)),
         LastAdminError.pipe(HttpApiSchema.status(409)),
       ],
+    }),
+
+    HttpApiEndpoint.put('resetPassword', '/api/users/:id/password', {
+      params: Schema.Struct({ id: User.fields.id }),
+      payload: ResetPasswordInput,
+      success: HttpApiSchema.NoContent,
+      error: UserNotFoundError.pipe(HttpApiSchema.status(404)),
     }),
 
     HttpApiEndpoint.delete('delete', '/api/users/:id', {

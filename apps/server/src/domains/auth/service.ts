@@ -1,5 +1,5 @@
 import { BunCrypto } from '@effect/platform-bun';
-import { Array, Context, DateTime, Effect, Layer, Option, Redacted, flow } from 'effect';
+import { Array, Context, DateTime, Effect, Equal, Layer, Option, Redacted, flow } from 'effect';
 import { Digest, Kdf, Password, SecureRandom } from 'effect/crypto';
 import { Base64Url } from 'effect/encoding';
 
@@ -12,7 +12,10 @@ import {
   User,
 } from '@repo/spec-api/domains/auth/schema.ts';
 import type {
+  ChangePasswordInput,
   CreateUserInput,
+  ResetPasswordInput,
+  Session,
   SignInInput,
   SignUpInput,
 } from '@repo/spec-api/domains/auth/schema.ts';
@@ -134,9 +137,18 @@ export class AuthService extends Context.Service<AuthService>()(
           deviceName,
         }: typeof SignInInput.Type) {
           const account = yield* repository.getUserByUsername(username);
-          const { passwordHash: _, ...user } = yield* checkPassword({ account, password });
+          const { passwordHash, ...user } = yield* checkPassword({ account, password });
 
-          return yield* createSession({ user, deviceName });
+          // The password can change while the old one is being checked.
+          return yield* repository.getUserById(user.id).pipe(
+            Effect.filterOrFail(
+              Option.exists((current) => Equal.equals(current.passwordHash, passwordHash)),
+              () => InvalidCredentialsError.make({})
+            ),
+            Effect.andThen(createSession({ user, deviceName })),
+            sql.withTransaction,
+            Effect.catchTags({ SqlError: Effect.die })
+          );
         }),
 
         authenticate: Effect.fnUntraced(function* (token: Redacted.Redacted) {
@@ -160,6 +172,35 @@ export class AuthService extends Context.Service<AuthService>()(
 
           return { id, user };
         }),
+
+        changePassword: Effect.fnUntraced(
+          function* ({
+            session,
+            currentPassword,
+            newPassword,
+          }: typeof ChangePasswordInput.Type & { readonly session: typeof Session.Type }) {
+            const account = yield* repository.getUserById(session.user.id);
+            const { id } = yield* checkPassword({ account, password: currentPassword });
+            const passwordHash = yield* hashPassword(newPassword);
+            yield* repository.updatePassword({ id, passwordHash });
+            yield* repository.deleteOtherSessions({ id: session.id, userId: id });
+          },
+          sql.withTransaction,
+          Effect.catchTags({ UserNotFoundError: Effect.die, SqlError: Effect.die })
+        ),
+
+        resetPassword: Effect.fnUntraced(
+          function* ({
+            id,
+            password,
+          }: typeof ResetPasswordInput.Type & Pick<typeof User.Type, 'id'>) {
+            const passwordHash = yield* hashPassword(password);
+            yield* repository.updatePassword({ id, passwordHash });
+            yield* repository.deleteSessions({ userId: id });
+          },
+          sql.withTransaction,
+          Effect.catchTags({ SqlError: Effect.die })
+        ),
 
         revokeDevice: repository.deleteSession,
 
