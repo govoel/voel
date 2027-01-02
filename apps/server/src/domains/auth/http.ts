@@ -130,7 +130,7 @@ const UserHandlersLayerNoDeps = HttpApiBuilder.group(
       .handle('resetPassword', ({ params, payload }) =>
         auth.resetPassword({ ...params, ...payload })
       )
-      .handle('delete', ({ params }) => auth.deleteUser(params))
+      .handle('delete', ({ params }) => auth.deleteUser(params.id))
       .handle('listDevices', ({ params, query }) =>
         auth.listDevices({ ...query, userId: params.id })
       )

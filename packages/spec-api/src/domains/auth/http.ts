@@ -18,7 +18,6 @@ import {
   ResetPasswordInput,
   Session,
   SignInInput,
-  SignUpClosedError,
   SignUpInput,
   SignedIn,
   TooManyAttemptsError,
@@ -89,10 +88,7 @@ export const AuthApi = HttpApiGroup.make('auth').add(
   HttpApiEndpoint.post('signUp', '/api/auth/sign-up', {
     payload: SignUpInput,
     success: SignedIn,
-    error: [
-      InvalidSetupCodeError.pipe(HttpApiSchema.status(403)),
-      SignUpClosedError.pipe(HttpApiSchema.status(403)),
-    ],
+    error: InvalidSetupCodeError.pipe(HttpApiSchema.status(403)),
   }).middleware(AttemptLimitMiddleware),
 
   HttpApiEndpoint.post('signIn', '/api/auth/sign-in', {

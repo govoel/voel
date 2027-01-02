@@ -1,22 +1,21 @@
 import { BunCrypto } from '@effect/platform-bun';
-import { Array, Context, DateTime, Effect, Equal, Layer, Option, Redacted } from 'effect';
+import { Array, Context, DateTime, Effect, Equal, Layer, Option, Redacted, flow } from 'effect';
 import { Digest, Kdf, Password, SecureRandom } from 'effect/crypto';
 import { Base64Url } from 'effect/encoding';
 
 import {
+  Device,
   InvalidCredentialsError,
   InvalidSetupCodeError,
   LastAdminError,
-  Session,
-  SignUpClosedError,
   UnauthorizedError,
   User,
 } from '@repo/spec-api/domains/auth/schema.ts';
 import type {
   ChangePasswordInput,
   CreateUserInput,
-  Device,
   ResetPasswordInput,
+  Session,
   SignInInput,
   SignUpInput,
 } from '@repo/spec-api/domains/auth/schema.ts';
@@ -25,24 +24,6 @@ import { AuthDatabase } from '#src/domains/auth/database/index.ts';
 import { AuthRepository } from '#src/domains/auth/repository.ts';
 
 const expiryCutoff = DateTime.subtract({ days: 90 });
-
-const toPage = <Row extends { readonly id: unknown }>({
-  rows,
-  limit,
-}: {
-  readonly rows: ReadonlyArray<Row>;
-  readonly limit: number;
-}) => {
-  const items = Array.take(rows, limit);
-
-  return {
-    items,
-    nextCursor:
-      rows.length > limit
-        ? Option.map(Array.last(items), ({ id }): Row['id'] => id)
-        : Option.none<Row['id']>(),
-  };
-};
 
 export class AuthService extends Context.Service<AuthService>()(
   '@repo/server/domains/auth/service/AuthService',
@@ -67,20 +48,44 @@ export class AuthService extends Context.Service<AuthService>()(
       const hashToken = (token: Redacted.Redacted) =>
         digest.digestHex(Digest.sha256, new TextEncoder().encode(Redacted.value(token)));
 
-      const hashPassword = (password: Redacted.Redacted) =>
-        passwords.hash(password).pipe(Effect.map(Redacted.make), Effect.orDie);
+      const hashPassword = flow(passwords.hash, Effect.map(Redacted.make), Effect.orDie);
 
-      const verifyPassword = (password: Redacted.Redacted, hash: Redacted.Redacted) =>
-        Effect.orDie(passwords.verify(password, Redacted.value(hash)));
+      const checkPassword = Effect.fnUntraced(function* ({
+        account,
+        password,
+      }: {
+        readonly account: Effect.Success<ReturnType<typeof repository.getUserById>>;
+        readonly password: Redacted.Redacted;
+      }) {
+        // Hashing for an unknown username takes as long as checking a wrong password.
+        const isValid = yield* Option.match(account, {
+          onNone: () => Effect.as(hashPassword(password), false),
+          onSome: ({ passwordHash }) =>
+            Effect.orDie(passwords.verify(password, Redacted.value(passwordHash))),
+        });
+
+        if (Option.isNone(account) || !isValid) {
+          return yield* InvalidCredentialsError.make({});
+        }
+
+        return account.value;
+      });
+
+      const requireAdmin = repository.hasAdmin.pipe(
+        Effect.filterOrFail(
+          (hasAdmin) => hasAdmin,
+          () => LastAdminError.make({})
+        )
+      );
 
       const createUser = Effect.fnUntraced(function* ({
         password,
         ...user
       }: typeof CreateUserInput.Type) {
-        const id = yield* Effect.map(random.uuidV7(), (uuid) => User.fields.id.make(uuid));
+        const id = yield* random.uuidV7();
         const passwordHash = yield* hashPassword(password);
 
-        return yield* repository.createUser({ ...user, id, passwordHash });
+        return yield* repository.createUser({ ...user, id: User.fields.id.make(id), passwordHash });
       });
 
       const createSession = Effect.fnUntraced(function* ({
@@ -90,14 +95,14 @@ export class AuthService extends Context.Service<AuthService>()(
         readonly user: typeof User.Type;
         readonly deviceName: typeof Device.Type.name;
       }) {
-        const id = yield* Effect.map(random.uuidV7(), (uuid) => Session.fields.id.make(uuid));
+        const id = yield* random.uuidV7();
         const secret = yield* random.randomBytes(32);
         const token = Redacted.make(Base64Url.encode(secret));
         const tokenHash = yield* hashToken(token);
         const now = yield* DateTime.now;
 
         yield* repository.createSession({
-          id,
+          id: Device.fields.id.make(id),
           userId: user.id,
           tokenHash,
           deviceName,
@@ -110,31 +115,19 @@ export class AuthService extends Context.Service<AuthService>()(
 
       return {
         hasAdmin: repository.hasAdmin,
-        listUsers: ({ cursor, limit }: Parameters<typeof repository.listUsers>[0]) =>
-          repository
-            .listUsers({ cursor, limit: limit + 1 })
-            .pipe(Effect.map((rows) => toPage({ rows, limit }))),
-        createUser,
 
         signUp: Effect.fnUntraced(
           function* ({ setupCode: enteredCode, deviceName, ...input }: typeof SignUpInput.Type) {
-            if (Option.isNone(setupCode) || (yield* repository.hasAdmin)) {
-              return yield* SignUpClosedError.make({});
-            }
-
-            if (!Equal.equals(enteredCode, setupCode.value)) {
+            if (!Option.contains(setupCode, enteredCode) || (yield* repository.hasAdmin)) {
               return yield* InvalidSetupCodeError.make({});
             }
 
-            const admin = yield* createUser({
-              ...input,
-              role: User.fields.role.make('admin'),
-            }).pipe(Effect.catchTags({ UsernameConflictError: Effect.die }));
+            const user = yield* createUser({ ...input, role: User.fields.role.make('admin') });
 
-            return yield* createSession({ user: admin, deviceName });
+            return yield* createSession({ user, deviceName });
           },
           sql.withTransaction,
-          Effect.catchTags({ SqlError: Effect.die })
+          Effect.catchTags({ UsernameConflictError: Effect.die, SqlError: Effect.die })
         ),
 
         signIn: Effect.fnUntraced(function* ({
@@ -142,31 +135,18 @@ export class AuthService extends Context.Service<AuthService>()(
           password,
           deviceName,
         }: typeof SignInInput.Type) {
-          const account = yield* repository.getUserByUsername({ username });
-
-          // Hashing for an unknown username takes as long as checking a wrong password.
-          const isValid = yield* Option.match(account, {
-            onNone: () => Effect.as(hashPassword(password), false),
-            onSome: ({ passwordHash }) => verifyPassword(password, passwordHash),
-          });
-
-          if (Option.isNone(account) || !isValid) {
-            return yield* InvalidCredentialsError.make({});
-          }
+          const account = yield* repository.getUserByUsername(username);
+          const { passwordHash, ...user } = yield* checkPassword({ account, password });
 
           // The password can change while the old one is being checked.
-          return yield* repository.getUserById({ id: account.value.user.id }).pipe(
-            Effect.flatMap(Effect.fromOption),
+          return yield* repository.getUserById(user.id).pipe(
             Effect.filterOrFail(
-              ({ passwordHash }) => Equal.equals(passwordHash, account.value.passwordHash),
+              Option.exists((current) => Equal.equals(current.passwordHash, passwordHash)),
               () => InvalidCredentialsError.make({})
             ),
-            Effect.flatMap(({ user }) => createSession({ user, deviceName })),
+            Effect.andThen(createSession({ user, deviceName })),
             sql.withTransaction,
-            Effect.catchTags({
-              NoSuchElementError: () => InvalidCredentialsError.make({}),
-              SqlError: Effect.die,
-            })
+            Effect.catchTags({ SqlError: Effect.die })
           );
         }),
 
@@ -186,33 +166,11 @@ export class AuthService extends Context.Service<AuthService>()(
           const { sessionId: id, lastUsedAt, ...user } = session.value;
 
           if (DateTime.isLessThan(lastUsedAt, DateTime.subtract(now, { hours: 1 }))) {
-            yield* repository.touchSession({
-              id,
-              lastUsedAt: now,
-            });
+            yield* repository.touchSession({ id, lastUsedAt: now });
           }
 
           return { id, user };
         }),
-
-        listDevices: Effect.fnUntraced(function* ({
-          userId,
-          cursor,
-          limit,
-        }: Omit<Parameters<typeof repository.listSessions>[0], 'usedAfter'>) {
-          const now = yield* DateTime.now;
-
-          const rows = yield* repository.listSessions({
-            userId,
-            usedAfter: expiryCutoff(now),
-            cursor,
-            limit: limit + 1,
-          });
-
-          return toPage({ rows, limit });
-        }),
-
-        revokeDevice: repository.deleteSession,
 
         changePassword: Effect.fnUntraced(
           function* ({
@@ -220,83 +178,91 @@ export class AuthService extends Context.Service<AuthService>()(
             currentPassword,
             newPassword,
           }: typeof ChangePasswordInput.Type & { readonly session: typeof Session.Type }) {
-            const account = yield* repository.getUserById({ id: session.user.id });
-
-            const isValid =
-              Option.isSome(account) &&
-              (yield* verifyPassword(currentPassword, account.value.passwordHash));
-
-            if (!isValid) {
-              return yield* InvalidCredentialsError.make({});
-            }
-
+            const account = yield* repository.getUserById(session.user.id);
+            const { id } = yield* checkPassword({ account, password: currentPassword });
             const passwordHash = yield* hashPassword(newPassword);
-            yield* repository.updatePassword({ id: session.user.id, passwordHash });
-
-            return yield* repository.deleteOtherSessions({
-              id: session.id,
-              userId: session.user.id,
-            });
+            yield* repository.updatePassword({ id, passwordHash });
+            yield* repository.deleteSessions({ userId: id, except: Option.some(session.id) });
           },
           sql.withTransaction,
           Effect.catchTags({ UserNotFoundError: Effect.die, SqlError: Effect.die })
         ),
 
-        resetPassword: Effect.fnUntraced(function* ({
-          id,
-          password,
-        }: typeof ResetPasswordInput.Type & Pick<typeof User.Type, 'id'>) {
-          const passwordHash = yield* hashPassword(password);
+        resetPassword: Effect.fnUntraced(
+          function* ({
+            id,
+            password,
+          }: typeof ResetPasswordInput.Type & Pick<typeof User.Type, 'id'>) {
+            const passwordHash = yield* hashPassword(password);
+            yield* repository.updatePassword({ id, passwordHash });
+            yield* repository.deleteSessions({ userId: id, except: Option.none() });
+          },
+          sql.withTransaction,
+          Effect.catchTags({ SqlError: Effect.die })
+        ),
 
-          return yield* repository
-            .updatePassword({ id, passwordHash })
-            .pipe(
-              Effect.andThen(repository.deleteSessions({ userId: id })),
-              sql.withTransaction,
-              Effect.catchTags({ SqlError: Effect.die })
-            );
+        listDevices: Effect.fnUntraced(function* ({
+          limit,
+          ...request
+        }: Omit<Parameters<typeof repository.listSessions>[0], 'usedAfter'>) {
+          const now = yield* DateTime.now;
+
+          const devices = yield* repository.listSessions({
+            ...request,
+            usedAfter: expiryCutoff(now),
+            limit: limit + 1,
+          });
+
+          return {
+            items: Array.take(devices, limit),
+            nextCursor: Option.map(Array.get(devices, limit), ({ id }) => id),
+          };
         }),
 
-        deleteUser: Effect.fnUntraced(
-          function* (request: Parameters<typeof repository.deleteUser>[0]) {
-            yield* repository.deleteUser(request);
+        revokeDevice: repository.deleteSession,
 
-            if (!(yield* repository.hasAdmin)) {
-              return yield* LastAdminError.make({});
-            }
+        listUsers: Effect.fnUntraced(function* ({
+          cursor,
+          limit,
+        }: Parameters<typeof repository.listUsers>[0]) {
+          const users = yield* repository.listUsers({ cursor, limit: limit + 1 });
 
-            return void 0;
-          },
-          sql.withTransaction,
-          Effect.catchTags({ SqlError: Effect.die })
-        ),
+          return {
+            items: Array.take(users, limit),
+            nextCursor: Option.map(Array.get(users, limit), ({ id }) => id),
+          };
+        }),
 
-        updateUser: Effect.fnUntraced(
-          function* (user: typeof User.Type) {
-            const updated = yield* repository.updateUser(user);
+        createUser,
 
-            if (!(yield* repository.hasAdmin)) {
-              return yield* LastAdminError.make({});
-            }
+        updateUser: (user: typeof User.Type) =>
+          repository
+            .updateUser(user)
+            .pipe(
+              Effect.tap(requireAdmin),
+              sql.withTransaction,
+              Effect.catchTags({ SqlError: Effect.die })
+            ),
 
-            return updated;
-          },
-          sql.withTransaction,
-          Effect.catchTags({ SqlError: Effect.die })
-        ),
+        deleteUser: (id: typeof User.Type.id) =>
+          repository
+            .deleteUser(id)
+            .pipe(
+              Effect.tap(requireAdmin),
+              sql.withTransaction,
+              Effect.catchTags({ SqlError: Effect.die })
+            ),
       };
     }),
   }
 ) {
-  public static readonly layerNoDeps = Layer.effect(this, this.make).pipe(
-    Layer.provide(BunCrypto.layer)
-  );
+  public static readonly layerNoDeps = Layer.effect(this, this.make);
 
   public static readonly layer = this.layerNoDeps.pipe(
     Layer.provide([
       AuthDatabase.layer,
       AuthRepository.layer,
-      Password.layer({ algorithm: Kdf.argon2id() }).pipe(Layer.provide(BunCrypto.layer)),
+      Password.layer({ algorithm: Kdf.argon2id() }).pipe(Layer.provideMerge(BunCrypto.layer)),
     ])
   );
 }

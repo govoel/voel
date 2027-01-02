@@ -38,7 +38,7 @@ import { LibraryService } from '#src/domains/library/service.ts';
 import { PluginFixture, TestScheduler, pluginLayer } from '#src/domains/library/testing.ts';
 import { StoragePluginMap, StoragePluginSettingsMap } from '#src/domains/plugins/storage/index.ts';
 import { ApiRoutesLayerNoDeps } from '#src/http.ts';
-import { FastPasswordLayer, makeAuthedClient } from '#src/testing/http.ts';
+import { TestCryptoLayer, makeAuthedClient } from '#src/testing/http.ts';
 
 const testDependenciesLayer = Layer.mergeAll(
   AuthMiddlewareLayerNoDeps,
@@ -48,7 +48,7 @@ const testDependenciesLayer = Layer.mergeAll(
   pluginLayer
 ).pipe(
   Layer.provideMerge(AuthService.layerNoDeps),
-  Layer.provideMerge([AuthRepository.layerNoDeps, FastPasswordLayer]),
+  Layer.provideMerge([AuthRepository.layerNoDeps, TestCryptoLayer]),
   Layer.provideMerge(Layer.mergeAll(AuthDatabase.layerNoDeps, LibraryDatabase.layerNoDeps)),
   Layer.provideMerge([ApiConfig.layerTest(), Reactivity.layer]),
   Layer.provideMerge(BunHttpServer.layerHttpServices)

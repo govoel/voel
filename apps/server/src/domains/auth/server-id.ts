@@ -14,14 +14,6 @@ class ServerIdFile extends Schema.Struct({
   public static readonly encodeEffect = Schema.encodeEffect(this.fromJsonString);
 }
 
-class InvalidServerIdFileError extends Schema.TaggedError<
-  InvalidServerIdFileError,
-  { readonly brand: unique symbol }
->('@repo/server/domains/auth/server-id/InvalidServerIdFileError')('InvalidServerIdFileError', {
-  message: Schema.String,
-  cause: Schema.Defect(),
-}) {}
-
 export const loadServerId = Effect.gen(function* () {
   const { server } = yield* ApiConfig;
   const fs = yield* FileSystem.FileSystem;
@@ -38,13 +30,7 @@ export const loadServerId = Effect.gen(function* () {
   }
 
   const contents = yield* fs.readFileString(server.idFilename);
-
-  const { id } = yield* ServerIdFile.decodeEffect(contents).pipe(
-    Effect.catchTags({
-      SchemaError: (cause) =>
-        InvalidServerIdFileError.make({ message: `Could not read ${server.idFilename}`, cause }),
-    })
-  );
+  const { id } = yield* ServerIdFile.decodeEffect(contents);
 
   return id;
 });

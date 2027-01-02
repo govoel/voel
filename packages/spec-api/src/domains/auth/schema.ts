@@ -71,9 +71,7 @@ export class CreateUserInput extends Schema.Struct({
   name: User.fields.name,
   role: User.fields.role,
   password: NewPassword,
-}) {
-  public static readonly decodeEffect = Schema.decodeEffect(this);
-}
+}) {}
 
 export class UpdateUserInput extends Schema.Struct({
   username: User.fields.username,
@@ -90,11 +88,6 @@ export class ForbiddenError extends Schema.TaggedError<
   ForbiddenError,
   { readonly brand: unique symbol }
 >('@repo/spec-api/domains/auth/schema/ForbiddenError')('ForbiddenError', {}) {}
-
-export class SignUpClosedError extends Schema.TaggedError<
-  SignUpClosedError,
-  { readonly brand: unique symbol }
->('@repo/spec-api/domains/auth/schema/SignUpClosedError')('SignUpClosedError', {}) {}
 
 export class InvalidSetupCodeError extends Schema.TaggedError<
   InvalidSetupCodeError,
@@ -116,16 +109,12 @@ export class TooManyAttemptsError extends Schema.TaggedError<
 export class UserNotFoundError extends Schema.TaggedError<
   UserNotFoundError,
   { readonly brand: unique symbol }
->('@repo/spec-api/domains/auth/schema/UserNotFoundError')('UserNotFoundError', {
-  id: User.fields.id,
-}) {}
+>('@repo/spec-api/domains/auth/schema/UserNotFoundError')('UserNotFoundError', {}) {}
 
 export class UsernameConflictError extends Schema.TaggedError<
   UsernameConflictError,
   { readonly brand: unique symbol }
->('@repo/spec-api/domains/auth/schema/UsernameConflictError')('UsernameConflictError', {
-  username: User.fields.username,
-}) {}
+>('@repo/spec-api/domains/auth/schema/UsernameConflictError')('UsernameConflictError', {}) {}
 
 export class LastAdminError extends Schema.TaggedError<
   LastAdminError,
