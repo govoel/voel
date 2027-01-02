@@ -1,326 +1,167 @@
-import { BunPath } from '@effect/platform-bun';
-import { expect, it, vi } from '@effect/vitest';
-import { Effect, Layer } from 'effect';
-import { FetchHttpClient, HttpClient, HttpRouter } from 'effect/http';
+import { BunHttpServer } from '@effect/platform-bun';
+import { expect, it } from '@effect/vitest';
+import { Effect, Layer, Redacted } from 'effect';
+import { HttpApiMiddleware, HttpApiTest } from 'effect/http-api';
 import { Reactivity } from 'effect/reactivity';
-import { Assert } from 'effect/testing';
+import { Assert, TestClock } from 'effect/testing';
 
-import { AuthClient, createAuthClient } from '@repo/auth-api/client.ts';
-import { AuthUser } from '@repo/auth-api/shared.ts';
+import { Api } from '@repo/spec-api';
+import { AuthMiddleware } from '@repo/spec-api/domains/auth/http.ts';
+import { Device, User } from '@repo/spec-api/domains/auth/schema.ts';
 
 import { ApiConfig } from '#src/config.ts';
 import { AuthDatabase } from '#src/domains/auth/database/index.ts';
-import { AuthLayerNoDeps, AuthRouterLayerNoDeps } from '#src/domains/auth/http.ts';
+import {
+  AdminMiddlewareLayer,
+  AuthHandlersLayerNoDeps,
+  AuthMiddlewareLayerNoDeps,
+} from '#src/domains/auth/http.ts';
+import { AuthRepository } from '#src/domains/auth/repository.ts';
+import { AuthService } from '#src/domains/auth/service.ts';
+import { TestCryptoLayer, setupCode } from '#src/testing/http.ts';
 
-const TestServerLayer = Layer.effectDiscard(
-  Effect.gen(function* () {
-    const { handler, dispose } = HttpRouter.toWebHandler(
-      AuthRouterLayerNoDeps.pipe(
-        Layer.provide(AuthLayerNoDeps),
-        Layer.provide(AuthDatabase.layerNoDeps),
-        Layer.provide([ApiConfig.layerTest(), BunPath.layer, Reactivity.layer])
-      )
+const serverLayer = AuthHandlersLayerNoDeps.pipe(
+  Layer.provideMerge([AuthMiddlewareLayerNoDeps, AdminMiddlewareLayer]),
+  Layer.provideMerge(AuthService.layerNoDeps),
+  Layer.provide([AuthRepository.layerNoDeps, TestCryptoLayer]),
+  Layer.provideMerge(AuthDatabase.layerNoDeps),
+  Layer.provide(Reactivity.layer),
+  Layer.provideMerge(BunHttpServer.layerHttpServices)
+);
+
+const testLayer = serverLayer.pipe(Layer.provide(ApiConfig.layerTest()));
+
+const makeClient = (token = Redacted.make('')) =>
+  HttpApiTest.groups(Api, ['auth']).pipe(
+    Effect.provide(
+      HttpApiMiddleware.layerClientSecurity(AuthMiddleware, 'bearer', Effect.succeed(token))
+    )
+  );
+
+const adminInput = {
+  username: User.fields.username.make('admin'),
+  name: User.fields.name.make('Admin'),
+  password: Redacted.make('admin-password'),
+  deviceName: Device.fields.name.make('Admin phone'),
+};
+
+const readerInput = {
+  username: User.fields.username.make('reader'),
+  name: User.fields.name.make('Reader'),
+  role: User.fields.role.make('under18'),
+  password: Redacted.make('reader-password'),
+  deviceName: Device.fields.name.make('Reader phone'),
+};
+
+const setupAdmin = Effect.gen(function* () {
+  const guest = yield* makeClient();
+  const code = yield* setupCode;
+  const { token, user } = yield* guest.auth.signUp({ payload: { ...adminInput, setupCode: code } });
+  const admin = yield* makeClient(token);
+
+  return { guest, admin, user };
+});
+
+it.effect(
+  'sets up the first admin with the current setup code',
+  Effect.fnUntraced(function* () {
+    const oldSetupCode = yield* setupCode.pipe(Effect.provide(serverLayer, { local: true }));
+
+    yield* Effect.gen(function* () {
+      const guest = yield* makeClient();
+
+      const oldCode = yield* guest.auth
+        .signUp({ payload: { ...adminInput, setupCode: oldSetupCode } })
+        .pipe(Effect.flip);
+
+      Assert.hasTag(oldCode, 'InvalidSetupCodeError');
+
+      const { user } = yield* setupAdmin;
+      expect(user.role).toBe('admin');
+    }).pipe(Effect.provide(serverLayer, { local: true }));
+  }, Effect.provide(ApiConfig.layerTest()))
+);
+
+it.effect(
+  'only creates one admin from simultaneous sign-ups',
+  Effect.fnUntraced(function* () {
+    const guest = yield* makeClient();
+    const code = yield* setupCode;
+
+    const [created, rejected] = yield* Effect.partition(
+      ['first', 'second', 'third'],
+      (username) =>
+        guest.auth.signUp({
+          payload: {
+            ...adminInput,
+            username: User.fields.username.make(username),
+            setupCode: code,
+          },
+        }),
+      { concurrency: 'unbounded' }
     );
 
-    yield* Effect.addFinalizer(() => Effect.promise(dispose));
+    expect(created).toHaveLength(1);
+    expect(rejected).toHaveLength(2);
+  }, Effect.provide(testLayer))
+);
 
-    vi.stubGlobal('fetch', async (input: string | URL | Request, init?: RequestInit) => {
-      const request = input instanceof Request ? input : new Request(String(input), init);
+it.effect(
+  'signs in with any username casing and rejects unknown users like wrong passwords',
+  Effect.fnUntraced(function* () {
+    const { guest, user } = yield* setupAdmin;
+    const signedIn = yield* guest.auth.signIn({ payload: { ...adminInput, username: 'ADMIN' } });
+    expect(signedIn.user).toEqual(user);
 
-      return handler(request);
+    for (const username of ['admin', 'nobody']) {
+      const failure = yield* guest.auth
+        .signIn({ payload: { ...adminInput, username, password: Redacted.make('wrong-password') } })
+        .pipe(Effect.flip);
+
+      Assert.hasTag(failure, 'InvalidCredentialsError');
+    }
+  }, Effect.provide(testLayer))
+);
+
+it.effect(
+  'never stores a password or token that can be read back',
+  Effect.fnUntraced(function* () {
+    const guest = yield* makeClient();
+
+    const { token } = yield* guest.auth.signUp({
+      payload: { ...adminInput, setupCode: yield* setupCode },
     });
-    yield* Effect.addFinalizer(() => Effect.sync(() => vi.unstubAllGlobals()));
-  })
-);
 
-it.describe('auth customizations', () => {
-  it.effect(
-    'should not allow sign up when username is missing',
-    Effect.fnUntraced(
-      function* () {
-        const auth = yield* AuthClient.make({
-          createClient: () => createAuthClient({ baseURL: 'http://test/', plugins: [] }),
-        });
+    const sql = yield* AuthDatabase;
 
-        const response = yield* Effect.promise(async () =>
-          auth.rawClient.signUp.email({
-            name: 'Test User',
-            email: 'test@example.com',
-            password: 'password',
-          })
-        );
+    const [stored] = yield* sql`
+      select
+        *
+      from
+        "user"
+        cross join "session"
+    `.values;
 
-        expect(response.error).toMatchObject({
-          code: 'MUST_SIGN_UP_WITH_USERNAME',
-        });
-      },
-      (effect) => effect.pipe(Effect.provide(TestServerLayer))
-    )
-  );
-
-  it.effect(
-    'should reject sign up without a request body',
-    Effect.fnUntraced(
-      function* () {
-        const response = yield* HttpClient.post('http://test/api/auth/sign-up/email');
-        const body = yield* response.json;
-
-        expect(response.status).toBe(400);
-        expect(body).toMatchObject({ code: 'MUST_SIGN_UP_WITH_USERNAME' });
-      },
-      (effect) => effect.pipe(Effect.provide([TestServerLayer, FetchHttpClient.layer]))
-    )
-  );
-
-  it.effect(
-    'should disable unused auth endpoints',
-    Effect.fnUntraced(
-      function* () {
-        const disabledPaths = [
-          '/admin/ban-user',
-          '/admin/unban-user',
-          '/change-email',
-          '/request-password-reset',
-          '/send-verification-email',
-          '/sign-in/email',
-          '/verify-email',
-        ];
-
-        for (const path of disabledPaths) {
-          const response = yield* HttpClient.get(`http://test/api/auth${path}`);
-          expect(response.status).toBe(404);
-        }
-      },
-      (effect) => effect.pipe(Effect.provide([TestServerLayer, FetchHttpClient.layer]))
-    )
-  );
-
-  it.effect(
-    'should set role as admin for the first user',
-    Effect.fnUntraced(
-      function* () {
-        const auth = yield* AuthClient.make({
-          createClient: () => createAuthClient({ baseURL: 'http://test/', plugins: [] }),
-        });
-
-        const response = yield* auth.signUp.email({
-          name: 'Test User',
-          username: 'testuser',
-          email: 'test@example.com',
-          password: 'password',
-        });
-
-        expect(response.user.name).toBe('Test User');
-        expect(response.user.email).toBe('test@example.com');
-        Assert.defined(response.user.id);
-
-        const signInResponse = yield* auth.signIn.username({
-          username: 'testuser',
-          password: 'password',
-        });
-
-        expect(signInResponse.user.name).toBe('Test User');
-        expect(signInResponse.user.email).toBe('test@example.com');
-        Assert.defined(signInResponse.user.id);
-        expect(signInResponse.user.role).toBe('admin');
-      },
-      (effect) => effect.pipe(Effect.provide(TestServerLayer))
-    )
-  );
-
-  it.effect(
-    'should not allow sign up when one user exists',
-    Effect.fnUntraced(
-      function* () {
-        const auth = yield* AuthClient.make({
-          createClient: () => createAuthClient({ baseURL: 'http://test/', plugins: [] }),
-        });
-
-        const response = yield* auth.signUp.email({
-          name: 'Test User',
-          username: 'testuser',
-          email: 'test@example.com',
-          password: 'password',
-        });
-
-        expect(response.user.name).toBe('Test User');
-        expect(response.user.email).toBe('test@example.com');
-        Assert.defined(response.user.id);
-
-        const response2 = yield* auth.signUp
-          .email({
-            name: 'Test User 2',
-            username: 'testuser2',
-            email: 'test2@example.com',
-            password: 'password',
-          })
-          .pipe(Effect.flip);
-
-        expect(response2.reason).toMatchObject({
-          _tag: 'BetterAuthApiError',
-          code: 'EMAIL_PASSWORD_SIGN_UP_DISABLED',
-        });
-      },
-      (effect) => effect.pipe(Effect.provide(TestServerLayer))
-    )
-  );
-
-  it.effect(
-    'should only let one of several simultaneous first sign ups through',
-    Effect.fnUntraced(
-      function* () {
-        const auth = yield* AuthClient.make({
-          createClient: () => createAuthClient({ baseURL: 'http://test/', plugins: [] }),
-        });
-
-        const [created, rejected] = yield* Effect.partition(
-          ['first', 'second', 'third'],
-          (username) =>
-            auth.signUp.email({
-              name: username,
-              username,
-              email: `${username}@example.com`,
-              password: 'password',
-            }),
-          { concurrency: 'unbounded' }
-        );
-
-        expect(created).toMatchObject([{ user: { role: 'admin' } }]);
-        expect(rejected).toMatchObject([
-          { reason: { code: 'EMAIL_PASSWORD_SIGN_UP_DISABLED' } },
-          { reason: { code: 'EMAIL_PASSWORD_SIGN_UP_DISABLED' } },
-        ]);
-      },
-      (effect) => effect.pipe(Effect.provide(TestServerLayer))
-    )
-  );
-});
-
-const authenticatedClient = (token: string) =>
-  AuthClient.make({
-    createClient: () =>
-      createAuthClient({
-        baseURL: 'http://test/',
-        plugins: [
-          {
-            id: 'test-device',
-            fetchPlugins: [
-              {
-                id: 'test-device',
-                name: 'Test device',
-                hooks: {
-                  onRequest: (context) => {
-                    const headers = new Headers(context.headers);
-                    headers.set('authorization', `Bearer ${token}`);
-
-                    return { ...context, headers };
-                  },
-                },
-              },
-            ],
-          },
-        ] satisfies Parameters<typeof createAuthClient>[0]['plugins'],
-      }),
-  });
-
-const setupAdmin = Effect.fnUntraced(function* () {
-  const guest = yield* AuthClient.make({
-    createClient: () => createAuthClient({ baseURL: 'http://test/', plugins: [] }),
-  });
-
-  const { token, user } = yield* guest.signUp.email({
-    name: 'Admin',
-    username: 'admin',
-    email: 'admin@example.com',
-    password: 'password',
-  });
-
-  return { guest, admin: yield* authenticatedClient(token), user, token };
-});
-
-const createReader = (admin: Effect.Success<ReturnType<typeof setupAdmin>>['admin']) =>
-  admin.admin.createUser({
-    name: 'Reader',
-    username: 'reader',
-    email: 'reader@example.com',
-    password: 'reader-password',
-    role: AuthUser.fields.role.make('under18'),
-  });
-
-it.effect(
-  'denies admins permission to write ban fields through generic user endpoints',
-  Effect.fnUntraced(
-    function* () {
-      const { admin } = yield* setupAdmin();
-      const { user } = yield* createReader(admin);
-
-      for (const data of [
-        { banned: true },
-        { banReason: 'Reason' },
-        { banExpires: '2030-01-01T00:00:00.000Z' },
-      ]) {
-        const updated = yield* Effect.promise(async () =>
-          admin.rawClient.admin.updateUser({ userId: user.id, data })
-        );
-
-        expect(updated.error).toMatchObject({ status: 403 });
-
-        const created = yield* Effect.promise(async () =>
-          admin.rawClient.admin.createUser({
-            name: 'Blocked',
-            email: 'blocked@example.com',
-            password: 'password',
-            data,
-          })
-        );
-
-        expect(created.error).toMatchObject({ status: 403 });
-      }
-
-      expect((yield* admin.admin.listUsers({ limit: 10, offset: 0 })).total).toBe(2);
-    },
-    (effect) => effect.pipe(Effect.provide(TestServerLayer))
-  )
+    expect(stored).toContain('Admin phone');
+    expect(stored).not.toContain(Redacted.value(token));
+    expect(stored).not.toContain(Redacted.value(adminInput.password));
+  }, Effect.provide(testLayer))
 );
 
 it.effect(
-  'edits another user’s profile without allowing role fields through the profile adapter',
-  Effect.fnUntraced(
-    function* () {
-      const { admin, guest } = yield* setupAdmin();
-      const { user } = yield* createReader(admin);
+  'expires a device 90 days after its last use',
+  Effect.fnUntraced(function* () {
+    const auth = yield* AuthService;
+    yield* auth.createUser(readerInput);
+    const unused = yield* auth.signIn(readerInput);
+    const used = yield* auth.signIn(readerInput);
 
-      const input = {
-        userId: user.id,
-        name: 'Updated Reader',
-        username: 'updatedreader',
-        email: 'updated@example.com',
-      };
+    yield* TestClock.adjust('2 days');
+    yield* auth.authenticate(used.token);
+    yield* TestClock.adjust('88 days');
 
-      const updated = yield* admin.admin.updateUser(input);
-      expect(updated).toMatchObject({
-        name: input.name,
-        username: input.username,
-        email: input.email,
-        image: null,
-        role: 'under18',
-      });
-      const repeated = yield* admin.admin.updateUser(input);
-      expect(repeated.username).toBe(input.username);
-      const renamed = yield* admin.admin.updateUser({ ...input, name: 'Name only' });
-      expect(renamed).toMatchObject({ name: 'Name only', username: input.username });
-      const extraFields = { ...input, role: 'admin' };
-      const invalid = yield* admin.admin.updateUser(extraFields).pipe(Effect.flip);
-      Assert.hasTag(invalid.reason, 'InvalidAuthInputError');
-
-      const signedIn = yield* guest.signIn.username({
-        username: input.username,
-        password: 'reader-password',
-      });
-
-      const reader = yield* authenticatedClient(signedIn.token);
-      yield* reader.admin.updateUser(input).pipe(Effect.flip);
-    },
-    (effect) => effect.pipe(Effect.provide(TestServerLayer))
-  )
+    const expired = yield* auth.authenticate(unused.token).pipe(Effect.flip);
+    Assert.hasTag(expired, 'UnauthorizedError');
+    yield* auth.authenticate(used.token);
+  }, Effect.provide(testLayer))
 );
