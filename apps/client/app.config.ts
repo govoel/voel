@@ -10,10 +10,16 @@ export default {
   android: {
     package: 'app.voel.client',
     predictiveBackGestureEnabled: true,
+    permissions: ['android.permission.ACCESS_LOCAL_NETWORK'],
   },
   ios: {
     bundleIdentifier: 'app.voel.client',
     supportsTablet: true,
+    infoPlist: {
+      // iOS ignores NSAllowsArbitraryLoads beside the template's NSAllowsLocalNetworking, which this replaces.
+      NSAppTransportSecurity: { NSAllowsArbitraryLoads: true },
+      NSLocalNetworkUsageDescription: 'Voel connects to your media server on your local network.',
+    },
   },
   plugins: [
     [
@@ -30,6 +36,8 @@ export default {
         },
       },
     ],
+    ['expo-build-properties', { android: { usesCleartextTraffic: true } }],
+    ['expo-secure-store', { faceIDPermission: false }],
     './plugins/with-material.ts',
     './plugins/with-native-back.ts',
   ],

@@ -25,10 +25,13 @@
       "dependencies": {
         "@effect/ui-native": "4.2.3",
         "@expo/ui": "59.0.6",
+        "@repo/effect-turso-sync-rn": "workspace:*",
         "effect": "4.2.3",
         "expo": "59.0.7",
+        "expo-build-properties": "59.0.2",
         "expo-dev-client": "59.0.4",
         "expo-font": "59.0.1",
+        "expo-secure-store": "59.0.1",
         "react": "19.3.0",
         "react-native": "0.89.1",
         "react-native-screens": "5.0.0-beta.2",
@@ -987,6 +990,8 @@
 
     "expo-asset": ["expo-asset@59.0.2", "", { "dependencies": { "@expo/image-utils": "^0.13.1", "expo-constants": "~59.0.1" }, "peerDependencies": { "expo": "*", "react": "*", "react-native": "*" } }, "sha512-rLgtyH90ftJ258LtmQ2bZBJknQcjgbF9+foj3zbLZ0uqvYBImuG0WSoLfEsBJkPBrFmV4LEOP8OhrGVSlK/qVQ=="],
 
+    "expo-build-properties": ["expo-build-properties@59.0.2", "", { "dependencies": { "@expo/schema-utils": "^59.0.0", "resolve-from": "^5.0.0", "semver": "^7.7.4" }, "peerDependencies": { "expo": "*" } }, "sha512-GK8L5pefetCY0fB+RN2C+uX6Skc2jLAvkf3hWEZoF/yd8g7V2YhgLCFLN9foJDHh5d5k3UJH+yCxS3ntVnGY/A=="],
+
     "expo-constants": ["expo-constants@59.0.1", "", { "dependencies": { "@expo/env": "~2.7.0", "@expo/require-utils": "^59.0.0" }, "peerDependencies": { "expo": "*", "react-native": "*" } }, "sha512-bve+x2E+4sG0/zDqUezD8e49HFla1zhG/GYuDPPYkJ0Rqb/UdYDxmHZna0wj+RS2lCDh9xYryHuB9O93eXzjrA=="],
 
     "expo-dev-client": ["expo-dev-client@59.0.4", "", { "dependencies": { "expo-dev-launcher": "~59.0.4", "expo-dev-menu": "~59.0.1", "expo-dev-menu-interface": "~59.0.1", "expo-manifests": "~59.0.0", "expo-updates-interface": "~59.0.0" }, "peerDependencies": { "expo": "*" } }, "sha512-EkUQrYj/Gv/rdfXAjbJmltEg+jdqNqwJQEjIjYl9qRXdX/ewDmc3lAhQibqTE2US1P5gBz/w2On246j84oPTog=="],
@@ -1016,6 +1021,8 @@
     "expo-modules-jsi": ["expo-modules-jsi@59.0.4", "", { "peerDependencies": { "react-native": "*" } }, "sha512-sDbpAbeSHMKg5/5uThdITwBpdyCYeLBoz+cUIYUELeranePGOoxhYSs1qojJMu9aCcJUIpcQ9wnL011X9KbOhg=="],
 
     "expo-modules-macros": ["expo-modules-macros@0.50.0", "", { "optionalDependencies": { "@expo/modules-macros-linux-arm64": "0.50.0", "@expo/modules-macros-linux-x64": "0.50.0", "@expo/modules-macros-win32-arm64": "0.50.0", "@expo/modules-macros-win32-x64": "0.50.0" }, "bin": { "expo-modules-macros": "build/cli.js" } }, "sha512-snewcFhAtz/EoyvCOdDU216AKC/Xs5R86iDG29E57G0pmVzWf20MOC77grSCilKsq6Ea8m63hsJYjdHKuwSjyQ=="],
+
+    "expo-secure-store": ["expo-secure-store@59.0.1", "", { "peerDependencies": { "expo": "*" } }, "sha512-iIre7qpIjP12BqCCR9nZZPWVYCHn3Pe3GoqSBrW0+ebyv5EagFATiENodVZTxo3XACjb0x8KTtzpL84v9ck0Aw=="],
 
     "expo-server": ["expo-server@59.0.1", "", {}, "sha512-Bzc+aam/IQW1sCVJ7IOO532Wgknr38EFWOnh4jlaZizu7Mfzc1ynkAs/UMYy6VrTCdZ141hCCwPSV+d6275DTA=="],
 

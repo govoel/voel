@@ -379,3 +379,25 @@ index 85de1385ec55631bf00666a087f07b55944ee073..a1de1d956c2e6604dfd011bdc4ff5427
    /**
     * Read current row into an object
     *
+diff --git a/src/index.ts b/src/index.ts
+index 88aef00643eced0a22365325efb79428147a7f7e..96ef77b1e8453db77673566d5a1be5e6cdc6b42a 100644
+--- a/src/index.ts
++++ b/src/index.ts
+@@ -4,7 +4,7 @@
+  * Main entry point for the SDK. Supports both local-only and sync databases.
+  */
+ 
+-import { NativeModules } from 'react-native';
++import * as TurboModuleRegistry from 'react-native/Libraries/TurboModule/TurboModuleRegistry';
+ import { Database } from './Database';
+ import type {
+   DatabaseOpts,
+@@ -47,7 +47,7 @@ export { Statement } from './Statement';
+ export { setFileSystemImpl } from './internal/ioProcessor';
+ 
+ // Get the native module
+-const TursoNative: TursoNativeModule | undefined = NativeModules.Turso;
++const TursoNative: TursoNativeModule | undefined = TurboModuleRegistry.get('Turso');
+ 
+ // Check if native module is available
+ if (!TursoNative) {
