@@ -1,45 +1,47 @@
-import { Effect, Layer, Option } from 'effect';
-import { HttpRouter, HttpServerResponse } from 'effect/http';
+import { Effect, Layer, Schema } from 'effect';
 import type { HttpServerRequest } from 'effect/http';
+import {
+  HttpApi,
+  HttpApiBuilder,
+  HttpApiEndpoint,
+  HttpApiGroup,
+  HttpApiSchema,
+} from 'effect/http-api';
 
-import { AuthServerClient } from '@repo/auth-api/server.ts';
+import { AuthMiddleware } from '@repo/spec-api/domains/auth/http.ts';
 
-import { AuthLayer } from '#src/domains/auth/http.ts';
+import { AuthMiddlewareLayer } from '#src/domains/auth/http.ts';
 import { LibraryDatabase } from '#src/domains/library/database/index.ts';
 
-export const LibrarySyncRouterLayerNoDeps = HttpRouter.use(
-  Effect.fnUntraced(function* (router) {
-    const auth = yield* AuthServerClient;
-    const database = yield* LibraryDatabase;
-    const syncRouter = router.prefixed('/api/sync/library');
+const response = { success: Schema.Uint8Array.pipe(HttpApiSchema.asUint8Array()) };
 
-    const handleSyncRequest = Effect.fnUntraced(function* (
-      request: HttpServerRequest.HttpServerRequest
-    ) {
-      const session = yield* auth.api.getSession({ headers: request.headers }).pipe(
-        Effect.catchTags({
-          AuthError: Effect.die,
-        })
-      );
+const LibrarySyncApi = HttpApi.make('LibrarySyncApi').add(
+  HttpApiGroup.make('librarySync')
+    .add(
+      HttpApiEndpoint.options('probe', '/api/sync/library/pull-updates', response),
+      HttpApiEndpoint.post('pull', '/api/sync/library/pull-updates', response)
+    )
+    .middleware(AuthMiddleware)
+);
 
-      if (Option.isNone(session)) {
-        return HttpServerResponse.empty({ status: 401 });
-      }
+const LibrarySyncHandlersLayerNoDeps = HttpApiBuilder.group(
+  LibrarySyncApi,
+  'librarySync',
+  Effect.fnUntraced(function* (handlers) {
+    const { syncHandler } = yield* LibraryDatabase;
 
-      return yield* database.syncHandler(request).pipe(
-        Effect.catchTags({
-          HttpServerError: Effect.die,
-          SqlError: Effect.die,
-          TursoConfigError: Effect.die,
-        })
-      );
-    });
+    const sync = ({ request }: { readonly request: HttpServerRequest.HttpServerRequest }) =>
+      // Turso matches the path its client adds to the sync URL.
+      Effect.orDie(syncHandler(request.modify({ url: '/pull-updates' })));
 
-    yield* syncRouter.add('OPTIONS', '/pull-updates', handleSyncRequest);
-    yield* syncRouter.add('POST', '/pull-updates', handleSyncRequest);
+    return handlers.handleRaw('probe', sync).handleRaw('pull', sync);
   })
 );
 
-export const LibrarySyncRouterLayer = LibrarySyncRouterLayerNoDeps.pipe(
-  Layer.provide([AuthLayer, LibraryDatabase.layer])
+export const LibrarySyncRoutesLayerNoDeps = HttpApiBuilder.layer(LibrarySyncApi).pipe(
+  Layer.provide(LibrarySyncHandlersLayerNoDeps)
+);
+
+export const LibrarySyncRoutesLayer = LibrarySyncRoutesLayerNoDeps.pipe(
+  Layer.provide([AuthMiddlewareLayer, LibraryDatabase.layer])
 );
