@@ -1,6 +1,6 @@
 import { BunHttpServer } from '@effect/platform-bun';
 import { expect, it } from '@effect/vitest';
-import { Effect, FileSystem, Layer, Redacted } from 'effect';
+import { Effect, FileSystem, Layer } from 'effect';
 import { HttpBody, HttpClient, HttpRouter, HttpServer } from 'effect/http';
 import { Reactivity } from 'effect/reactivity';
 
@@ -13,7 +13,7 @@ import { AuthRepository } from '#src/domains/auth/repository.ts';
 import { AuthService } from '#src/domains/auth/service.ts';
 import { LibraryDatabase } from '#src/domains/library/database/index.ts';
 import { LibrarySyncRoutesLayerNoDeps } from '#src/domains/library/database/sync.ts';
-import { makeAuthedClient } from '#src/testing/http.ts';
+import { FastPasswordLayer, makeAuthedClient } from '#src/testing/http.ts';
 
 const TestServerLayer = HttpRouter.serve(LibrarySyncRoutesLayerNoDeps, {
   disableLogger: true,
@@ -21,7 +21,7 @@ const TestServerLayer = HttpRouter.serve(LibrarySyncRoutesLayerNoDeps, {
 }).pipe(
   Layer.provide(AuthMiddlewareLayerNoDeps),
   Layer.provideMerge(AuthService.layerNoDeps),
-  Layer.provide(AuthRepository.layerNoDeps),
+  Layer.provide([AuthRepository.layerNoDeps, FastPasswordLayer]),
   Layer.provideMerge(Layer.mergeAll(AuthDatabase.layerNoDeps, LibraryDatabase.layerNoDeps)),
   Layer.provide(ApiConfig.layerTest()),
   Layer.provideMerge(Reactivity.layer),
@@ -77,7 +77,7 @@ it.effect(
       const replica = yield* TursoSyncClient.make({
         path: `${directory}/replica.db`,
         url: `${baseURL}/api/sync/library`,
-        authToken: Effect.succeed(Redacted.value(token)),
+        authToken: Effect.succeed(token),
         longPollTimeoutMs: 10,
       });
 

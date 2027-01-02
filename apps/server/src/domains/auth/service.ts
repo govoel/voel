@@ -1,5 +1,5 @@
 import { BunCrypto } from '@effect/platform-bun';
-import { Array, Context, DateTime, Effect, Layer, Option, Redacted } from 'effect';
+import { Array, Context, DateTime, Effect, Equal, Layer, Option, Redacted } from 'effect';
 import { Digest, Kdf, Password, SecureRandom } from 'effect/crypto';
 import { Base64Url } from 'effect/encoding';
 
@@ -23,8 +23,6 @@ import type {
 
 import { AuthDatabase } from '#src/domains/auth/database/index.ts';
 import { AuthRepository } from '#src/domains/auth/repository.ts';
-
-const PasswordLayer = Password.layer({ algorithm: Kdf.argon2id() });
 
 const expiryCutoff = DateTime.subtract({ days: 90 });
 
@@ -58,10 +56,10 @@ export class AuthService extends Context.Service<AuthService>()(
 
       const setupCode = yield* Effect.when(
         random.intBetween(1_000_000_000, 9_999_999_999).pipe(
-          Effect.map((code) => `${code}`),
           Effect.tap((code) =>
             Effect.logInfo(`Setup code for creating the first Voel admin: ${code}`)
-          )
+          ),
+          Effect.map((code) => Redacted.make(`${code}`))
         ),
         Effect.map(repository.hasAdmin, (hasAdmin) => !hasAdmin)
       );
@@ -69,12 +67,18 @@ export class AuthService extends Context.Service<AuthService>()(
       const hashToken = (token: Redacted.Redacted) =>
         digest.digestHex(Digest.sha256, new TextEncoder().encode(Redacted.value(token)));
 
+      const hashPassword = (password: Redacted.Redacted) =>
+        passwords.hash(password).pipe(Effect.map(Redacted.make), Effect.orDie);
+
+      const verifyPassword = (password: Redacted.Redacted, hash: Redacted.Redacted) =>
+        Effect.orDie(passwords.verify(password, Redacted.value(hash)));
+
       const createUser = Effect.fnUntraced(function* ({
         password,
         ...user
       }: typeof CreateUserInput.Type) {
         const id = yield* Effect.map(random.uuidV7(), (uuid) => User.fields.id.make(uuid));
-        const passwordHash = yield* Effect.orDie(passwords.hash(password));
+        const passwordHash = yield* hashPassword(password);
 
         return yield* repository.createUser({ ...user, id, passwordHash });
       });
@@ -118,7 +122,7 @@ export class AuthService extends Context.Service<AuthService>()(
               return yield* SignUpClosedError.make({});
             }
 
-            if (enteredCode !== setupCode.value) {
+            if (!Equal.equals(enteredCode, setupCode.value)) {
               return yield* InvalidSetupCodeError.make({});
             }
 
@@ -142,9 +146,9 @@ export class AuthService extends Context.Service<AuthService>()(
 
           // Hashing for an unknown username takes as long as checking a wrong password.
           const isValid = yield* Option.match(account, {
-            onNone: () => Effect.as(passwords.hash(password), false),
-            onSome: ({ passwordHash }) => passwords.verify(password, passwordHash),
-          }).pipe(Effect.orDie);
+            onNone: () => Effect.as(hashPassword(password), false),
+            onSome: ({ passwordHash }) => verifyPassword(password, passwordHash),
+          });
 
           if (Option.isNone(account) || !isValid) {
             return yield* InvalidCredentialsError.make({});
@@ -154,7 +158,7 @@ export class AuthService extends Context.Service<AuthService>()(
           return yield* repository.getUserById({ id: account.value.user.id }).pipe(
             Effect.flatMap(Effect.fromOption),
             Effect.filterOrFail(
-              ({ passwordHash }) => passwordHash === account.value.passwordHash,
+              ({ passwordHash }) => Equal.equals(passwordHash, account.value.passwordHash),
               () => InvalidCredentialsError.make({})
             ),
             Effect.flatMap(({ user }) => createSession({ user, deviceName })),
@@ -220,13 +224,13 @@ export class AuthService extends Context.Service<AuthService>()(
 
             const isValid =
               Option.isSome(account) &&
-              (yield* Effect.orDie(passwords.verify(currentPassword, account.value.passwordHash)));
+              (yield* verifyPassword(currentPassword, account.value.passwordHash));
 
             if (!isValid) {
               return yield* InvalidCredentialsError.make({});
             }
 
-            const passwordHash = yield* Effect.orDie(passwords.hash(newPassword));
+            const passwordHash = yield* hashPassword(newPassword);
             yield* repository.updatePassword({ id: session.user.id, passwordHash });
 
             return yield* repository.deleteOtherSessions({
@@ -242,7 +246,7 @@ export class AuthService extends Context.Service<AuthService>()(
           id,
           password,
         }: typeof ResetPasswordInput.Type & Pick<typeof User.Type, 'id'>) {
-          const passwordHash = yield* Effect.orDie(passwords.hash(password));
+          const passwordHash = yield* hashPassword(password);
 
           return yield* repository
             .updatePassword({ id, passwordHash })
@@ -285,11 +289,14 @@ export class AuthService extends Context.Service<AuthService>()(
   }
 ) {
   public static readonly layerNoDeps = Layer.effect(this, this.make).pipe(
-    Layer.provide(PasswordLayer),
     Layer.provide(BunCrypto.layer)
   );
 
   public static readonly layer = this.layerNoDeps.pipe(
-    Layer.provide([AuthDatabase.layer, AuthRepository.layer])
+    Layer.provide([
+      AuthDatabase.layer,
+      AuthRepository.layer,
+      Password.layer({ algorithm: Kdf.argon2id() }).pipe(Layer.provide(BunCrypto.layer)),
+    ])
   );
 }

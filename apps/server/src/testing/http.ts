@@ -1,4 +1,6 @@
-import { Array, Effect, Option, Predicate, Redacted, String, pipe } from 'effect';
+import { BunCrypto } from '@effect/platform-bun';
+import { Array, Effect, Layer, Option, Predicate, Redacted, String, pipe } from 'effect';
+import { Kdf, Password } from 'effect/crypto';
 import { Headers } from 'effect/http';
 import { HttpApiMiddleware } from 'effect/http-api';
 import { TestConsole } from 'effect/testing';
@@ -8,6 +10,10 @@ import { CreateUserInput, Device } from '@repo/spec-api/domains/auth/schema.ts';
 
 import { AuthDatabase } from '#src/domains/auth/database/index.ts';
 import { AuthService } from '#src/domains/auth/service.ts';
+
+export const FastPasswordLayer = Password.layer({
+  algorithm: Kdf.argon2id({ memory: 8, passes: 1, parallelism: 1 }),
+}).pipe(Layer.provide(BunCrypto.layer));
 
 export const makeAuthedClient = Effect.fnUntraced(function* (
   input: Pick<typeof CreateUserInput.Encoded, 'username' | 'role'>
@@ -57,4 +63,6 @@ export const setupCodes = Effect.map(TestConsole.logLines, (lines) =>
   )
 );
 
-export const setupCode = Effect.map(setupCodes, (codes) => Option.getOrThrow(Array.last(codes)));
+export const setupCode = Effect.map(setupCodes, (codes) =>
+  Redacted.make(Option.getOrThrow(Array.last(codes)))
+);

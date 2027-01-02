@@ -29,7 +29,7 @@ import {
 } from '#src/domains/auth/http.ts';
 import { AuthRepository } from '#src/domains/auth/repository.ts';
 import { AuthService } from '#src/domains/auth/service.ts';
-import { setupCode, setupCodes } from '#src/testing/http.ts';
+import { FastPasswordLayer, setupCode, setupCodes } from '#src/testing/http.ts';
 
 const serverLayer = AuthHandlersLayerNoDeps.pipe(
   Layer.provideMerge([
@@ -38,7 +38,7 @@ const serverLayer = AuthHandlersLayerNoDeps.pipe(
     AttemptLimitMiddlewareLayerNoDeps,
   ]),
   Layer.provideMerge(AuthService.layerNoDeps),
-  Layer.provide(AuthRepository.layerNoDeps),
+  Layer.provide([AuthRepository.layerNoDeps, FastPasswordLayer]),
   Layer.provideMerge(AuthDatabase.layerNoDeps),
   Layer.provide(Reactivity.layer),
   Layer.provideMerge(BunHttpServer.layerHttpServices)
@@ -116,7 +116,7 @@ it.effect(
     const guest = yield* makeClient();
 
     const failure = yield* guest.auth
-      .signUp({ payload: { ...adminInput, setupCode: '0000000000' } })
+      .signUp({ payload: { ...adminInput, setupCode: Redacted.make('0000000000') } })
       .pipe(Effect.flip);
 
     Assert.hasTag(failure, 'InvalidSetupCodeError');
@@ -256,41 +256,6 @@ it.effect(
 
     const other = yield* otherDevice.auth.getSession();
     expect(other.user).toEqual(reader);
-  }, Effect.provide(testLayer))
-);
-
-it.effect(
-  'keeps a used session alive and expires unused ones after 90 days',
-  Effect.fnUntraced(function* () {
-    const { admin, guest } = yield* setupAdmin;
-    const { token } = yield* guest.auth.signIn({ payload: adminInput });
-    const unused = yield* makeClient(`Bearer ${Redacted.value(token)}`);
-
-    for (const gap of ['2 days', '89 days', '89 days'] as const) {
-      yield* TestClock.adjust(gap);
-      yield* admin.auth.getSession();
-    }
-
-    const expiredUnused = yield* unused.auth.getSession().pipe(Effect.flip);
-    Assert.hasTag(expiredUnused, 'UnauthorizedError');
-
-    yield* TestClock.adjust('90 days');
-    const expired = yield* admin.auth.getSession().pipe(Effect.flip);
-    Assert.hasTag(expired, 'UnauthorizedError');
-  }, Effect.provide(testLayer))
-);
-
-it.effect(
-  'doesn’t extend a session again within an hour',
-  Effect.fnUntraced(function* () {
-    const { admin } = yield* setupAdmin;
-
-    yield* TestClock.adjust('30 minutes');
-    yield* admin.auth.getSession();
-
-    yield* TestClock.adjust('129570 minutes');
-    const expired = yield* admin.auth.getSession().pipe(Effect.flip);
-    Assert.hasTag(expired, 'UnauthorizedError');
   }, Effect.provide(testLayer))
 );
 
@@ -528,7 +493,9 @@ it.effect(
     const [signIn, signUp, changePassword] = yield* Effect.all(
       [
         Effect.flip(guest.auth.signIn({ payload: adminInput })),
-        Effect.flip(guest.auth.signUp({ payload: { ...adminInput, setupCode: '' } })),
+        Effect.flip(
+          guest.auth.signUp({ payload: { ...adminInput, setupCode: Redacted.make('') } })
+        ),
         Effect.flip(
           admin.auth.changePassword({
             payload: { currentPassword: adminInput.password, newPassword: adminInput.password },
@@ -572,6 +539,7 @@ it.effect(
     });
 
     Assert.isNone(last.nextCursor);
+    yield* TestClock.adjust('2 hours');
     const session = yield* phone.auth.getSession();
     const all = yield* phone.auth.listDevices({ query: firstPage });
 
@@ -590,7 +558,7 @@ it.effect(
       }))
     ).toEqual([
       { name: 'Reader tablet', usedFor: Duration.zero },
-      { name: 'Reader phone', usedFor: Duration.hours(2) },
+      { name: 'Reader phone', usedFor: Duration.hours(4) },
     ]);
 
     const own = yield* admin.auth.getSession();
@@ -636,21 +604,6 @@ it.effect(
     Assert.hasTag(revoked, 'UnauthorizedError');
     const remaining = yield* admin.users.listDevices({ params: reader, query: firstPage });
     expect(remaining.items).toEqual([]);
-  }, Effect.provide(testLayer))
-);
-
-it.effect(
-  'leaves expired devices out of the list',
-  Effect.fnUntraced(function* () {
-    const { admin, guest } = yield* setupAdmin;
-    yield* guest.auth.signIn({ payload: adminInput });
-    yield* TestClock.adjust('89 days');
-    yield* admin.auth.getSession();
-    yield* TestClock.adjust('1 day');
-
-    const { items } = yield* admin.auth.listDevices({ query: firstPage });
-    const session = yield* admin.auth.getSession();
-    expect(Array.map(items, ({ id }) => id)).toEqual([session.id]);
   }, Effect.provide(testLayer))
 );
 

@@ -20,6 +20,8 @@ class SessionRow extends Schema.Struct({
   lastUsedAt: Device.fields.lastUsedAt,
 }) {}
 
+const PasswordHash = Schema.RedactedFromValue(Schema.NonEmptyString);
+
 export class AuthRepository extends Context.Service<AuthRepository>()(
   '@repo/server/domains/auth/repository/AuthRepository',
   {
@@ -72,7 +74,7 @@ export class AuthRepository extends Context.Service<AuthRepository>()(
 
         getUserByUsername: SqlSchema.findOneOption({
           Request: Schema.Struct({ username: Schema.String }),
-          Result: Schema.Struct({ ...User.fields, passwordHash: Schema.NonEmptyString }),
+          Result: Schema.Struct({ ...User.fields, passwordHash: PasswordHash }),
           execute: ({ username }) => sql`
             select
               id,
@@ -89,7 +91,7 @@ export class AuthRepository extends Context.Service<AuthRepository>()(
 
         getUserById: SqlSchema.findOneOption({
           Request: Schema.Struct({ id: User.fields.id }),
-          Result: Schema.Struct({ ...User.fields, passwordHash: Schema.NonEmptyString }),
+          Result: Schema.Struct({ ...User.fields, passwordHash: PasswordHash }),
           execute: ({ id }) => sql`
             select
               id,
@@ -105,7 +107,7 @@ export class AuthRepository extends Context.Service<AuthRepository>()(
         }),
 
         createUser: SqlSchema.findOne({
-          Request: Schema.Struct({ ...User.fields, passwordHash: Schema.NonEmptyString }),
+          Request: Schema.Struct({ ...User.fields, passwordHash: PasswordHash }),
           Result: User,
           execute: (user) => sql`
             insert into
@@ -136,7 +138,7 @@ export class AuthRepository extends Context.Service<AuthRepository>()(
         }),
 
         updatePassword: SqlSchema.findOne({
-          Request: Schema.Struct({ id: User.fields.id, passwordHash: Schema.NonEmptyString }),
+          Request: Schema.Struct({ id: User.fields.id, passwordHash: PasswordHash }),
           Result: Schema.Struct({ id: User.fields.id }),
           execute: ({ id, passwordHash }) => sql`
             update "user"

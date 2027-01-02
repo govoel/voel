@@ -41,7 +41,7 @@ const NewPassword = Schema.RedactedFromValue(
 );
 
 export class SignUpInput extends Schema.Struct({
-  setupCode: Schema.String,
+  setupCode: Schema.RedactedFromValue(Schema.String),
   username: User.fields.username,
   name: User.fields.name,
   password: NewPassword,

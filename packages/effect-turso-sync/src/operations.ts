@@ -1,4 +1,4 @@
-import { Effect, Exit, Fiber, Scope, Semaphore } from 'effect';
+import { Effect, Exit, Fiber, Redacted, Scope, Semaphore } from 'effect';
 
 import type { TursoSyncClientOptions } from '#src/index.ts';
 
@@ -32,7 +32,11 @@ export const makeSyncOperations = Effect.fnUntraced(function* <R>({
     ).pipe(Semaphore.withPermit(semaphore));
 
   return {
-    ...(authToken !== void 0 ? { authToken: async () => runPromise(authToken, { signal }) } : {}),
+    ...(authToken !== void 0
+      ? {
+          authToken: async () => runPromise(Effect.map(authToken, Redacted.value), { signal }),
+        }
+      : {}),
     withSyncOperation,
   };
 });

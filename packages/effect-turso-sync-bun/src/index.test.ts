@@ -11,6 +11,7 @@ import {
   Fiber,
   FileSystem,
   Layer,
+  Redacted,
   Schema,
 } from 'effect';
 import { HttpEffect, HttpServerRequest } from 'effect/http';
@@ -684,7 +685,7 @@ describe('TursoSyncClient', () => {
       const replica = yield* TursoSyncClient.make({
         path: `${dir}/replica.db`,
         url: 'http://sync.test',
-        authToken: Effect.succeed('test-token'),
+        authToken: Effect.succeed(Redacted.make('test-token')),
         longPollTimeoutMs: 10,
         fetch: makeSyncFetch(source, (request) => {
           authorizationHeaders.push(request.headers.get('authorization'));
@@ -788,7 +789,7 @@ describe('TursoSyncClient', () => {
 
       yield* source`create table synced (id integer primary key)`;
       const waiting = yield* Deferred.make<true>();
-      const token = yield* Deferred.make<string>();
+      const token = yield* Deferred.make<Redacted.Redacted>();
       let needsToken = false;
       const headers: Array<string | null> = [];
 
@@ -799,7 +800,7 @@ describe('TursoSyncClient', () => {
         authToken: Effect.suspend(() =>
           needsToken
             ? Deferred.succeed(waiting, true).pipe(Effect.andThen(Deferred.await(token)))
-            : Effect.succeed('initial-token')
+            : Effect.succeed(Redacted.make('initial-token'))
         ),
         fetch: makeSyncFetch(source, (request) => {
           headers.push(request.headers.get('authorization'));
@@ -826,7 +827,7 @@ describe('TursoSyncClient', () => {
 
       expect(rows).toEqual([]);
       expect(headers).toHaveLength(requestsBeforePull);
-      yield* Deferred.succeed(token, 'rotated-token');
+      yield* Deferred.succeed(token, Redacted.make('rotated-token'));
       const pullValue = yield* Fiber.join(pull);
       expect(pullValue).toBe(true);
 
@@ -879,7 +880,7 @@ describe('TursoSyncClient', () => {
                   )
                 )
               )
-            : Effect.succeed('token');
+            : Effect.succeed(Redacted.make('token'));
         }),
         fetch: makeSyncFetch(source),
       });
@@ -950,7 +951,7 @@ describe('TursoSyncClient', () => {
 
       const replica = yield* TursoSyncClient.make({
         ...options,
-        authToken: Effect.succeed('token'),
+        authToken: Effect.succeed(Redacted.make('token')),
       });
 
       const rows = yield* replica`
