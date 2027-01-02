@@ -1,4 +1,4 @@
-import { Context, Effect, Layer, Schema } from 'effect';
+import { Context, Effect, Layer, Option, Schema } from 'effect';
 import { SqlSchema } from 'effect/sql';
 
 import {
@@ -104,6 +104,29 @@ export class AuthRepository extends Context.Service<AuthRepository>()(
           `,
         }),
 
+        updatePassword: SqlSchema.findOne({
+          Request: Schema.Struct({ id: User.fields.id, passwordHash: Schema.NonEmptyString }),
+          Result: Schema.Struct({ id: User.fields.id }),
+          execute: ({ id, passwordHash }) => sql`
+            update "user"
+            set
+              "passwordHash" = ${passwordHash}
+            where
+              id = ${id}
+            returning
+              id
+          `,
+        }),
+
+        deleteUser: SqlSchema.void({
+          Request: Schema.Struct({ id: User.fields.id }),
+          execute: ({ id }) => sql`
+            delete from "user"
+            where
+              id = ${id}
+          `,
+        }),
+
         getSession: SqlSchema.findOneOption({
           Request: Schema.Struct({
             tokenHash: SessionRow.fields.tokenHash,
@@ -161,6 +184,19 @@ export class AuthRepository extends Context.Service<AuthRepository>()(
               id = ${id}
           `,
         }),
+
+        deleteOtherSessions: SqlSchema.void({
+          Request: Schema.Struct({
+            id: SessionRow.fields.id,
+            userId: SessionRow.fields.userId,
+          }),
+          execute: ({ id, userId }) => sql`
+            delete from "session"
+            where
+              "userId" = ${userId}
+              and id <> ${id}
+          `,
+        }),
       };
 
       return {
@@ -170,7 +206,12 @@ export class AuthRepository extends Context.Service<AuthRepository>()(
         ),
         listUsers: Effect.orDie(queries.listUsers()),
         getUserByUsername: (request: Parameters<typeof queries.getUserByUsername>[0]) =>
-          queries.getUserByUsername(request).pipe(Effect.orDie),
+          queries
+            .getUserByUsername(request)
+            .pipe(
+              Effect.map(Option.map(({ passwordHash, ...user }) => ({ passwordHash, user }))),
+              Effect.orDie
+            ),
         createUser: (request: Parameters<typeof queries.createUser>[0]) =>
           queries.createUser(request).pipe(
             Effect.catchReason('SqlError', 'UniqueViolation', () =>
@@ -193,6 +234,16 @@ export class AuthRepository extends Context.Service<AuthRepository>()(
               SqlError: Effect.die,
             })
           ),
+        updatePassword: (request: Parameters<typeof queries.updatePassword>[0]) =>
+          queries.updatePassword(request).pipe(
+            Effect.catchTags({
+              NoSuchElementError: () => UserNotFoundError.make({ id: request.id }),
+              SchemaError: Effect.die,
+              SqlError: Effect.die,
+            })
+          ),
+        deleteUser: (request: Parameters<typeof queries.deleteUser>[0]) =>
+          queries.deleteUser(request).pipe(Effect.orDie),
         getSession: (request: Parameters<typeof queries.getSession>[0]) =>
           queries.getSession(request).pipe(Effect.orDie),
         createSession: (request: Parameters<typeof queries.createSession>[0]) =>
@@ -201,6 +252,8 @@ export class AuthRepository extends Context.Service<AuthRepository>()(
           queries.renewSession(request).pipe(Effect.orDie),
         deleteSession: (request: Parameters<typeof queries.deleteSession>[0]) =>
           queries.deleteSession(request).pipe(Effect.orDie),
+        deleteOtherSessions: (request: Parameters<typeof queries.deleteOtherSessions>[0]) =>
+          queries.deleteOtherSessions(request).pipe(Effect.orDie),
       };
     }),
   }

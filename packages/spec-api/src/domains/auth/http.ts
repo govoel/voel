@@ -8,16 +8,19 @@ import {
 } from 'effect/http-api';
 
 import {
+  ChangePasswordInput,
   CreateUserInput,
   ForbiddenError,
   InvalidCredentialsError,
   InvalidSetupCodeError,
   LastAdminError,
+  ResetPasswordInput,
   Session,
   SignInInput,
   SignUpClosedError,
   SignUpInput,
   SignedIn,
+  TooManyAttemptsError,
   UnauthorizedError,
   UpdateUserInput,
   User,
@@ -47,6 +50,11 @@ export class AdminMiddleware extends HttpApiMiddleware.Service<
   error: ForbiddenError.pipe(HttpApiSchema.status(403)),
 }) {}
 
+export class AttemptLimitMiddleware extends HttpApiMiddleware.Service<AttemptLimitMiddleware>()(
+  '@repo/spec-api/domains/auth/http/AttemptLimitMiddleware',
+  { error: TooManyAttemptsError.pipe(HttpApiSchema.status(429)) }
+) {}
+
 export const protocolVersion = 1;
 
 export class ServerInfo extends Schema.Struct({
@@ -71,13 +79,21 @@ export const AuthApi = HttpApiGroup.make('auth').add(
       InvalidSetupCodeError.pipe(HttpApiSchema.status(403)),
       SignUpClosedError.pipe(HttpApiSchema.status(403)),
     ],
-  }),
+  }).middleware(AttemptLimitMiddleware),
 
   HttpApiEndpoint.post('signIn', '/api/auth/sign-in', {
     payload: SignInInput,
     success: SignedIn,
     error: InvalidCredentialsError.pipe(HttpApiSchema.status(401)),
-  }),
+  }).middleware(AttemptLimitMiddleware),
+
+  HttpApiEndpoint.put('changePassword', '/api/auth/password', {
+    payload: ChangePasswordInput,
+    success: HttpApiSchema.NoContent,
+    error: InvalidCredentialsError.pipe(HttpApiSchema.status(403)),
+  })
+    .middleware(AttemptLimitMiddleware)
+    .middleware(AuthMiddleware),
 
   HttpApiEndpoint.get('getSession', '/api/auth/session', {
     success: Session,
@@ -107,6 +123,19 @@ export const UsersApi = HttpApiGroup.make('users')
         UsernameConflictError.pipe(HttpApiSchema.status(409)),
         LastAdminError.pipe(HttpApiSchema.status(409)),
       ],
+    }),
+
+    HttpApiEndpoint.put('resetPassword', '/api/users/:id/password', {
+      params: Schema.Struct({ id: User.fields.id }),
+      payload: ResetPasswordInput,
+      success: HttpApiSchema.NoContent,
+      error: UserNotFoundError.pipe(HttpApiSchema.status(404)),
+    }),
+
+    HttpApiEndpoint.delete('delete', '/api/users/:id', {
+      params: Schema.Struct({ id: User.fields.id }),
+      success: HttpApiSchema.NoContent,
+      error: LastAdminError.pipe(HttpApiSchema.status(409)),
     })
   )
   .middleware(AdminMiddleware)

@@ -43,6 +43,13 @@ export class SignInInput extends Schema.Struct({
   password: Schema.RedactedFromValue(Schema.String),
 }) {}
 
+export class ChangePasswordInput extends Schema.Struct({
+  currentPassword: Schema.RedactedFromValue(Schema.String),
+  newPassword: NewPassword,
+}) {}
+
+export class ResetPasswordInput extends Schema.Struct({ password: NewPassword }) {}
+
 export class SignedIn extends Schema.Struct({
   token: Schema.RedactedFromValue(Schema.NonEmptyString),
   user: User,
@@ -87,6 +94,13 @@ export class InvalidCredentialsError extends Schema.TaggedError<
   InvalidCredentialsError,
   { readonly brand: unique symbol }
 >('@repo/spec-api/domains/auth/schema/InvalidCredentialsError')('InvalidCredentialsError', {}) {}
+
+export class TooManyAttemptsError extends Schema.TaggedError<
+  TooManyAttemptsError,
+  { readonly brand: unique symbol }
+>('@repo/spec-api/domains/auth/schema/TooManyAttemptsError')('TooManyAttemptsError', {
+  retryAfter: Schema.DurationFromMillis,
+}) {}
 
 export class UserNotFoundError extends Schema.TaggedError<
   UserNotFoundError,

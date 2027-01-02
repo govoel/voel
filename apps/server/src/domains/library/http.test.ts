@@ -24,7 +24,11 @@ import { Library } from '@repo/spec-api/domains/library/schema.ts';
 
 import { ApiConfig } from '#src/config.ts';
 import { AuthDatabase } from '#src/domains/auth/database/index.ts';
-import { AdminMiddlewareLayer, AuthMiddlewareLayerNoDeps } from '#src/domains/auth/http.ts';
+import {
+  AdminMiddlewareLayer,
+  AttemptLimitMiddlewareLayerNoDeps,
+  AuthMiddlewareLayerNoDeps,
+} from '#src/domains/auth/http.ts';
 import { AuthRepository } from '#src/domains/auth/repository.ts';
 import { AuthService } from '#src/domains/auth/service.ts';
 import { LibraryDatabase } from '#src/domains/library/database/index.ts';
@@ -39,6 +43,7 @@ import { makeAuthedClient } from '#src/testing/http.ts';
 const testDependenciesLayer = Layer.mergeAll(
   AuthMiddlewareLayerNoDeps,
   AdminMiddlewareLayer,
+  AttemptLimitMiddlewareLayerNoDeps,
   LibraryRepository.layerNoDeps,
   pluginLayer
 ).pipe(

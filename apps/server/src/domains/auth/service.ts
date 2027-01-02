@@ -13,7 +13,9 @@ import {
   User,
 } from '@repo/spec-api/domains/auth/schema.ts';
 import type {
+  ChangePasswordInput,
   CreateUserInput,
+  ResetPasswordInput,
   SignInInput,
   SignUpInput,
 } from '@repo/spec-api/domains/auth/schema.ts';
@@ -73,6 +75,20 @@ export class AuthService extends Context.Service<AuthService>()(
         return { token, user };
       });
 
+      const setPassword = Effect.fnUntraced(function* ({
+        userId,
+        password,
+        currentSession,
+      }: {
+        readonly userId: typeof User.Type.id;
+        readonly password: typeof ResetPasswordInput.Type.password;
+        readonly currentSession: typeof Session.Type;
+      }) {
+        const passwordHash = yield* Effect.orDie(passwords.hash(password));
+        yield* repository.updatePassword({ id: userId, passwordHash });
+        yield* repository.deleteOtherSessions({ id: currentSession.id, userId });
+      });
+
       return {
         hasAdmin: repository.hasAdmin,
         listUsers: repository.listUsers,
@@ -112,9 +128,20 @@ export class AuthService extends Context.Service<AuthService>()(
             return yield* InvalidCredentialsError.make({});
           }
 
-          const { passwordHash: _, ...user } = account.value;
-
-          return yield* createSession(user);
+          // The password can change while the old one is being checked.
+          return yield* repository.getUserByUsername({ username }).pipe(
+            Effect.flatMap(Effect.fromOption),
+            Effect.filterOrFail(
+              ({ passwordHash }) => passwordHash === account.value.passwordHash,
+              () => InvalidCredentialsError.make({})
+            ),
+            Effect.flatMap(({ user }) => createSession(user)),
+            sql.withTransaction,
+            Effect.catchTags({
+              NoSuchElementError: () => InvalidCredentialsError.make({}),
+              SqlError: Effect.die,
+            })
+          );
         }),
 
         authenticate: Effect.fnUntraced(function* (token: Redacted.Redacted) {
@@ -136,6 +163,49 @@ export class AuthService extends Context.Service<AuthService>()(
         }),
 
         signOut: ({ id }: typeof Session.Type) => repository.deleteSession({ id }),
+
+        changePassword: Effect.fnUntraced(
+          function* ({
+            session,
+            currentPassword,
+            newPassword,
+          }: typeof ChangePasswordInput.Type & { readonly session: typeof Session.Type }) {
+            const { username, id: userId } = session.user;
+            const account = yield* repository.getUserByUsername({ username });
+
+            const isValid =
+              Option.isSome(account) &&
+              (yield* Effect.orDie(passwords.verify(currentPassword, account.value.passwordHash)));
+
+            if (!isValid) {
+              return yield* InvalidCredentialsError.make({});
+            }
+
+            return yield* setPassword({ userId, password: newPassword, currentSession: session });
+          },
+          sql.withTransaction,
+          Effect.catchTags({ UserNotFoundError: Effect.die, SqlError: Effect.die })
+        ),
+
+        resetPassword: (request: Parameters<typeof setPassword>[0]) =>
+          setPassword(request).pipe(
+            sql.withTransaction,
+            Effect.catchTags({ SqlError: Effect.die })
+          ),
+
+        deleteUser: Effect.fnUntraced(
+          function* (request: Parameters<typeof repository.deleteUser>[0]) {
+            yield* repository.deleteUser(request);
+
+            if (!(yield* repository.hasAdmin)) {
+              return yield* LastAdminError.make({});
+            }
+
+            return void 0;
+          },
+          sql.withTransaction,
+          Effect.catchTags({ SqlError: Effect.die })
+        ),
 
         updateUser: Effect.fnUntraced(
           function* (user: typeof User.Type) {
