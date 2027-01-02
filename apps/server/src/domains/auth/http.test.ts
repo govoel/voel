@@ -1,6 +1,6 @@
 import { BunHttpServer } from '@effect/platform-bun';
 import { expect, it } from '@effect/vitest';
-import { Effect, Fiber, Latch, Layer, Option, Redacted } from 'effect';
+import { Array, Effect, Fiber, Latch, Layer, Option, Redacted } from 'effect';
 import { Password } from 'effect/crypto';
 import { HttpApiMiddleware, HttpApiTest } from 'effect/http-api';
 import { Reactivity } from 'effect/reactivity';
@@ -175,17 +175,20 @@ it.effect(
   'expires a device 90 days after its last use',
   Effect.fnUntraced(function* () {
     const auth = yield* AuthService;
-    yield* auth.createUser(readerInput);
+    const { id: userId } = yield* auth.createUser(readerInput);
     const unused = yield* auth.signIn(readerInput);
     const used = yield* auth.signIn(readerInput);
 
     yield* TestClock.adjust('2 days');
-    yield* auth.authenticate(used.token);
+    const { id } = yield* auth.authenticate(used.token);
     yield* TestClock.adjust('88 days');
 
     const expired = yield* auth.authenticate(unused.token).pipe(Effect.flip);
     Assert.hasTag(expired, 'UnauthorizedError');
     yield* auth.authenticate(used.token);
+
+    const { items } = yield* auth.listDevices({ ...firstPage, userId });
+    expect(Array.map(items, (device) => device.id)).toEqual([id]);
   }, Effect.provide(testLayer))
 );
 
@@ -201,6 +204,49 @@ it.effect(
     Assert.hasTag(signedOut, 'UnauthorizedError');
     const { user } = yield* tablet.auth.getSession();
     expect(user).toEqual(reader);
+  }, Effect.provide(testLayer))
+);
+
+it.effect(
+  'lists your own devices, newest first, and revokes only those',
+  Effect.fnUntraced(function* () {
+    const { admin, guest, readerClient } = yield* setupReader;
+    yield* TestClock.adjust('2 hours');
+
+    const { token } = yield* guest.auth.signIn({
+      payload: { ...readerInput, deviceName: Device.fields.name.make('Reader tablet') },
+    });
+
+    const tablet = yield* makeClient(token);
+    const first = yield* tablet.auth.listDevices({ query: { ...firstPage, limit: 1 } });
+    expect(Array.map(first.items, ({ name }) => name)).toEqual(['Reader tablet']);
+
+    const phone = yield* readerClient.auth.getSession();
+    const last = yield* tablet.auth.listDevices({ query: { cursor: first.nextCursor, limit: 1 } });
+    expect(last).toMatchObject({ items: [{ id: phone.id, name: 'Reader phone' }] });
+    Assert.isNone(last.nextCursor);
+
+    const adminSession = yield* admin.auth.getSession();
+    yield* tablet.auth.revokeDevice({ params: adminSession });
+    yield* admin.auth.getSession();
+
+    yield* tablet.auth.revokeDevice({ params: phone });
+    const revoked = yield* readerClient.auth.getSession().pipe(Effect.flip);
+    Assert.hasTag(revoked, 'UnauthorizedError');
+  }, Effect.provide(testLayer))
+);
+
+it.effect(
+  'lets admins list and revoke another user’s devices',
+  Effect.fnUntraced(function* () {
+    const { admin, reader, readerClient } = yield* setupReader;
+    const { id: deviceId } = yield* readerClient.auth.getSession();
+    const { items } = yield* admin.users.listDevices({ params: reader, query: firstPage });
+    expect(Array.map(items, ({ id }) => id)).toEqual([deviceId]);
+
+    yield* admin.users.revokeDevice({ params: { id: reader.id, deviceId } });
+    const revoked = yield* readerClient.auth.getSession().pipe(Effect.flip);
+    Assert.hasTag(revoked, 'UnauthorizedError');
   }, Effect.provide(testLayer))
 );
 

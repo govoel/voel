@@ -217,6 +217,40 @@ export class AuthRepository extends Context.Service<AuthRepository>()(
           Effect.orDie
         ),
 
+        listSessions: flow(
+          SqlSchema.findAll({
+            Request: Schema.Struct({
+              userId: SessionRow.fields.userId,
+              usedAfter: SessionRow.fields.lastUsedAt,
+              cursor: Schema.Option(SessionRow.fields.id),
+              limit: Schema.Natural,
+            }),
+            Result: Device,
+            execute: ({ userId, usedAfter, cursor, limit }) => sql`
+              select
+                id,
+                "deviceName" as name,
+                "createdAt",
+                "lastUsedAt"
+              from
+                "session"
+              where
+                "userId" = ${userId}
+                and "lastUsedAt" > ${usedAfter} ${Option.match(cursor, {
+                  onNone: () => sql.literal(''),
+                  onSome: (id) => sql`
+                    and id <= ${id}
+                  `,
+                })}
+              order by
+                id desc
+              limit
+                ${limit}
+            `,
+          }),
+          Effect.orDie
+        ),
+
         createSession: flow(
           SqlSchema.void({
             Request: SessionRow,
