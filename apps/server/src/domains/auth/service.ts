@@ -104,6 +104,8 @@ export class AuthService extends Context.Service<AuthService>()(
       });
 
       return {
+        hasAdmin: repository.hasAdmin,
+
         signUp: Effect.fnUntraced(
           function* ({ setupCode: enteredCode, deviceName, ...input }: typeof SignUpInput.Type) {
             if (!Option.contains(setupCode, enteredCode) || (yield* repository.hasAdmin)) {

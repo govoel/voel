@@ -6,9 +6,13 @@ import {
   AdminMiddleware,
   AuthMiddleware,
   CurrentSession,
+  protocolVersion,
 } from '@repo/spec-api/domains/auth/http.ts';
 import { ForbiddenError } from '@repo/spec-api/domains/auth/schema.ts';
 
+import { version } from '#package.json' with { type: 'json' };
+import { ApiConfig } from '#src/config.ts';
+import { loadServerId } from '#src/domains/auth/server-id.ts';
 import { AuthService } from '#src/domains/auth/service.ts';
 
 export const AuthMiddlewareLayerNoDeps = Layer.effect(
@@ -40,6 +44,25 @@ export const AdminMiddlewareLayer = Layer.succeed(
   )
 );
 
+const ServerHandlersLayerNoDeps = HttpApiBuilder.group(
+  Api,
+  'server',
+  Effect.fnUntraced(function* (handlers) {
+    const auth = yield* AuthService;
+    const serverId = yield* loadServerId;
+
+    return handlers.handle('info', () =>
+      Effect.map(auth.hasAdmin, (hasAdmin) => ({
+        server: 'voel' as const,
+        serverId,
+        version,
+        protocol: protocolVersion,
+        needsSetup: !hasAdmin,
+      }))
+    );
+  })
+);
+
 const SessionHandlersLayerNoDeps = HttpApiBuilder.group(
   Api,
   'auth',
@@ -56,8 +79,11 @@ const SessionHandlersLayerNoDeps = HttpApiBuilder.group(
   })
 );
 
-export const AuthHandlersLayerNoDeps = Layer.mergeAll(SessionHandlersLayerNoDeps);
+export const AuthHandlersLayerNoDeps = Layer.mergeAll(
+  ServerHandlersLayerNoDeps,
+  SessionHandlersLayerNoDeps
+);
 
 export const AuthHandlersLayer = AuthHandlersLayerNoDeps.pipe(
-  Layer.provide([AuthService.layer, AuthMiddlewareLayer])
+  Layer.provide([AuthService.layer, AuthMiddlewareLayer, AdminMiddlewareLayer, ApiConfig.layer])
 );

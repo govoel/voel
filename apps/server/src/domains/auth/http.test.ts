@@ -32,7 +32,7 @@ const serverLayer = AuthHandlersLayerNoDeps.pipe(
 const testLayer = serverLayer.pipe(Layer.provide(ApiConfig.layerTest()));
 
 const makeClient = (token = Redacted.make('')) =>
-  HttpApiTest.groups(Api, ['auth']).pipe(
+  HttpApiTest.groups(Api, ['server', 'auth']).pipe(
     Effect.provide(
       HttpApiMiddleware.layerClientSecurity(AuthMiddleware, 'bearer', Effect.succeed(token))
     )
@@ -63,21 +63,30 @@ const setupAdmin = Effect.gen(function* () {
 });
 
 it.effect(
-  'sets up the first admin with the current setup code',
+  'sets up the first admin with the current setup code and keeps the server ID across restarts',
   Effect.fnUntraced(function* () {
-    const oldSetupCode = yield* setupCode.pipe(Effect.provide(serverLayer, { local: true }));
+    const first = yield* Effect.gen(function* () {
+      const guest = yield* makeClient();
+      const info = yield* guest.server.info();
+
+      return { info, code: yield* setupCode };
+    }).pipe(Effect.provide(serverLayer, { local: true }));
+
+    expect(first.info.needsSetup).toBe(true);
 
     yield* Effect.gen(function* () {
       const guest = yield* makeClient();
 
       const oldCode = yield* guest.auth
-        .signUp({ payload: { ...adminInput, setupCode: oldSetupCode } })
+        .signUp({ payload: { ...adminInput, setupCode: first.code } })
         .pipe(Effect.flip);
 
       Assert.hasTag(oldCode, 'InvalidSetupCodeError');
 
       const { user } = yield* setupAdmin;
       expect(user.role).toBe('admin');
+      const info = yield* guest.server.info();
+      expect(info).toEqual({ ...first.info, needsSetup: false });
     }).pipe(Effect.provide(serverLayer, { local: true }));
   }, Effect.provide(ApiConfig.layerTest()))
 );
